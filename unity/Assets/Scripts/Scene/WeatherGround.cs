@@ -168,7 +168,7 @@ namespace HvGame.Game
             var material = Cover(name, SceneLooks.PuddleResource, GroundLook.SitePixels, GroundLook.SiteM, opacity);
             if (material != null)
             {
-                var (down, most, through) = _air.Water;
+                var (down, most, through) = Atmosphere.Water;
                 material.SetFloat(Mirror, (float)down);
                 material.SetFloat(Most, (float)most);
                 material.SetFloat(Through, (float)through);

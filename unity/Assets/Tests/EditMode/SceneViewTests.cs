@@ -393,6 +393,20 @@ namespace HvGame.Tests
             Assert.AreEqual((0f, 0f), storm.Van.Lit);
         }
 
+        /// <summary>T-475: without it everything would be shown pale, and nothing else would tell.</summary>
+        [Test]
+        public void TheCamerasGetTheCurve()
+        {
+            var (_, view) = Build(0);
+            var curve = view.GetComponentsInChildren<SceneCurve>().Single();
+            Assert.IsTrue(curve.Works);
+            Assert.AreEqual(0, curve.gameObject.layer, "where the cameras look for volumes");
+            var table = SceneCurve.Picture();
+            Assert.IsFalse(table.isDataSRGB);
+            Assert.AreEqual((ToneMap.TableSide * ToneMap.TableSide, ToneMap.TableSide), (table.width, table.height));
+            UnityEngine.Object.DestroyImmediate(table);
+        }
+
         [Test]
         public void TheAtmosphereIsTheFairDayAndFollowsTheQuality()
         {

@@ -105,28 +105,21 @@ namespace HvGame.SceneData
             stations.Select(s => new Point2(s.Approach.X, s.Approach.Z)).Prepend(new Point2(gate.A, gate.B - 1.2)).ToList();
 
         /// <summary>
-        /// The snow's own colour, linear, on the ground and on level tops, where it is thicker and whiter. They show as version 3's do, about 205 and 228 of 255: this
-        /// renderer's curve flattens near white, so the numbers are higher than its and may be above 1.
+        /// The snow's own colour, linear, on the ground and on level tops, where it is thicker and whiter: the numbers of version 3's <c>GroundCover</c>, as its renderer
+        /// takes them (<see cref="ToneMap.Written"/>). They show about 205 and 230 of 255.
         /// </summary>
-        public static readonly Point3 SnowColour = new Point3(1.02, 1.07, 1.15), SnowOnTops = new Point3(1.7, 1.77, 1.88);
+        public static readonly Point3 SnowColour = ToneMap.Written(new Point3(0.84, 0.862, 0.89)), SnowOnTops = ToneMap.Written(new Point3(0.975, 0.985, 1));
 
         /// <summary>
-        /// The ash's own colour, linear: gray, lighter than the gravel, so that the site shows as version 3's does; the yellow light gives it its slight brown
-        /// tint.
+        /// The ash's own colour, linear, from version 3 in the same way: gray, lighter than the gravel; the yellow light gives it its slight brown tint.
         /// </summary>
-        public static readonly Point3 AshColour = new Point3(0.48, 0.47, 0.46);
+        public static readonly Point3 AshColour = ToneMap.Written(new Point3(0.68, 0.68, 0.675));
 
         /// <summary>How much of a surface the thickest film hides: less than 1 mm, so the ground and the paint stay recognisable.</summary>
         public const double AshHides = 0.8;
 
-        /// <summary>
-        /// What soaked ground keeps of its light, and its roughness. Version 3's shader takes 0.56, but its curve lets dark ground sink nearly to black, which
-        /// this renderer's does not: gravel shows 18 of 255 there below a near storm and 60 after it.
-        /// </summary>
-        public const double WetShare = 0.08, WetRoughness = 0.42;
-
-        // Walls and leaves are lighter, there the two agree.
-        private const double WetShareAbove = 0.56;
+        /// <summary>What soaked ground keeps of its colour as version 3 writes it (<see cref="ToneMap.WrittenFactor"/>), and its roughness.</summary>
+        public const double WetShare = 0.56, WetRoughness = 0.42;
 
         // The patches repeat every 8 m, the small ones 13 times in 16 m: whole numbers of both fit in either picture.
         private const int PatchPixels = 128;
@@ -163,8 +156,7 @@ namespace HvGame.SceneData
         /// <summary>The factor on the colour of a kind of ground, linear: darker when wet, bleached in the heat.</summary>
         public static Point3 Tint(Atmosphere air, GroundKind kind)
         {
-            var share = On(air, kind).Wet;
-            var wet = kind is GroundKind.Walls or GroundKind.Line or GroundKind.Plants ? 1 + (WetShareAbove - 1) * share : Math.Pow(WetShare, share);
+            var wet = 1 + (WetShare - 1) * On(air, kind).Wet;
             var dry = kind switch
             {
                 GroundKind.Grass => air.DryGrass,
@@ -172,7 +164,7 @@ namespace HvGame.SceneData
                 GroundKind.Gravel => air.Dry,
                 _ => new Point3(1, 1, 1),
             };
-            return new Point3(wet * dry.X, wet * dry.Y, wet * dry.Z);
+            return new Point3(ToneMap.WrittenFactor(wet * dry.X), ToneMap.WrittenFactor(wet * dry.Y), ToneMap.WrittenFactor(wet * dry.Z));
         }
 
         /// <summary>The roughness of a kind of ground that is <paramref name="dry"/> on a dry day.</summary>
@@ -189,8 +181,7 @@ namespace HvGame.SceneData
             return Smooth(1 - share - 0.12, 1 - share + 0.16, 0.6 * large + 0.4 * small) * (1 - Cleared(x, z, small, clear)) * 0.96;
         }
 
-        /// <summary>How much of a place the ash hides, 0-1: thick in the hollows, thin with the ground in it between them. Version 3's shader varies less, but its curve has
-        /// more contrast; with <see cref="AshShade"/> both show the same range from dark to light. <paramref name="clear"/> are the working places.</summary>
+        /// <summary>How much of a place the ash hides, 0-1: thick in the hollows, thinner between them. <paramref name="clear"/> are the working places.</summary>
         public static double AshAt(double x, double z, double film, IReadOnlyList<Point2> clear, GroundRoof? roof)
         {
             if (film <= 0 || (roof?.Covers(x, 0, z) ?? false))
@@ -198,12 +189,11 @@ namespace HvGame.SceneData
                 return 0;
             }
             var (large, small) = At(x, z);
-            return Math.Min(AshHides * film * (0.62 + 0.18 * large + 0.46 * small), 0.9) * (1 - Cleared(x, z, small, clear));
+            return Math.Min(AshHides * film * (0.78 + 0.3 * large + 0.14 * (small - 0.5)), 0.9) * (1 - Cleared(x, z, small, clear));
         }
 
         /// <summary>
-        /// The film on the meadow outside, 0-1: version 3's even one (the formula of <c>LandCover.shader</c>). The patches repeat every few metres; seen flat over the wide
-        /// meadow, the strong ones of <see cref="AshAt"/> made a pattern of tiles (T-457).
+        /// The film on the meadow outside, 0-1 (the formula of <c>LandCover.shader</c>): <see cref="AshAt"/> with larger patches, because the others repeat every few metres.
         /// </summary>
         public static double AshOutside(double x, double z, double film)
         {
@@ -223,10 +213,10 @@ namespace HvGame.SceneData
             * (Patch((0.8 * x - 0.6 * z) / WideM, (0.6 * x + 0.8 * z) / WideM) - 0.5);
 
         /// <summary>The lightest patch of ash over <see cref="AshColour"/>.</summary>
-        public const double AshLightest = 1.22;
+        public static readonly double AshLightest = ToneMap.WrittenFactor(1.07);
 
         /// <summary>The factor on <see cref="AshColour"/> at a place, up to <see cref="AshLightest"/>.</summary>
-        public static double AshShade(double x, double z) => AshLightest - 0.26 * (1 - At(x, z).Small);
+        public static double AshShade(double x, double z) => ToneMap.WrittenFactor(0.93 + 0.14 * At(x, z).Small);
 
         /// <summary><see cref="AshShade"/> as a share of <see cref="AshLightest"/>, in the numbers of a picture (sRGB).</summary>
         public static double AshShadeSeen(double x, double z) => 1.055 * Math.Pow(AshShade(x, z) / AshLightest, 1 / 2.4) - 0.055;

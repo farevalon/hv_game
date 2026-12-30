@@ -73,7 +73,7 @@ namespace HvGame.SceneData.Tests
 
         /// <summary>
         /// Snow reads as snow, as in version 3: its tops show about 225 to 230 of 255, clearly whiter than bare steel (112 115 121) and the sky (192 200 207), and the
-        /// ground is a little less white, so that white signs stand out from it. This renderer's curve flattens near white, so the colours are above 1.
+        /// ground is a little less white, so that white signs stand out from it.
         /// </summary>
         [Test]
         public void SnowIsWhiterThanSteelAndSky()

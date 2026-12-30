@@ -70,10 +70,10 @@ Shader "HvGame/AshFilm"
             {
                 float3 normal = normalize(input.normalWS);
                 float place = SAMPLE_TEXTURE2D(_Patches, sampler_Patches, input.positionWS.xz / 1.7).r;
-                float alpha = saturate(_Amount * smoothstep(0.42, 0.88, normal.y) * (0.8 + 0.35 * place) * step(_Low, input.positionWS.y));
+                float alpha = saturate(_Amount * smoothstep(0.42, 0.88, normal.y) * (0.92 + 0.12 * place) * step(_Low, input.positionWS.y));
                 clip(alpha - 0.004);
                 float3 light = max(SampleSH(normal), 0.0) + _MainLightColor.rgb * saturate(dot(normal, _MainLightPosition.xyz));
-                float3 colour = _Colour.rgb * (0.84 + 0.32 * place) * light;
+                float3 colour = _Colour.rgb * pow(0.9 + 0.2 * place, 2.2) * light;
                 // The fog of the scene, linear, without a shader variant of its own.
                 float clear = saturate(-TransformWorldToView(input.positionWS).z * unity_FogParams.z + unity_FogParams.w);
                 return half4(lerp(unity_FogColor.rgb, colour, clear), alpha);

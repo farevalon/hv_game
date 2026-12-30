@@ -27,10 +27,10 @@ namespace HvGame.Game
         public const string Textures = "Scene/Textures/";
 
         // How bright the wires, the land behind them and the gravel are seen (ToneMap.Opacity).
-        private const double WireSeen = 0.53, LandSeen = 0.35;
+        private const double WireSeen = 0.62, LandSeen = 0.3;
 
         /// <summary>How bright the ground of the site is seen, for <see cref="ToneMap.Opacity"/>.</summary>
-        internal const double GravelSeen = 0.6;
+        internal const double GravelSeen = 0.55;
 
         /// <summary>The stripes are version 1's and stay in its material.</summary>
         private const string Stripes = "Materials/HazardStripes";
@@ -163,6 +163,28 @@ namespace HvGame.Game
             });
             material.mainTextureScale = new Vector2((float)(1 / SurfacePictures.DirtM), 1);
             Dull(material);
+        });
+
+        /// <summary>
+        /// A rough wall with the picture of a look, whose light changes only with the height: <paramref name="shade"/> (twice the value, 0-1) from the ground up to
+        /// <paramref name="topM"/> metres. Without relief: nobody comes near.
+        /// </summary>
+        public Material? Plaster(string name, SceneLook look, Color colour, byte[] shade, float topM) => _copy(name, Surface, material =>
+        {
+            var tile = (float)look.TileM!.Value;
+            material.color = colour;
+            material.mainTexture = Load(look.Textures!.Albedo);
+            material.mainTextureScale = Vector2.one / tile; // the mesh has metres
+            material.SetTexture(DetailMap, Picture(name, () =>
+            {
+                var picture = new Texture2D(1, shade.Length, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp };
+                picture.SetPixels32(Array.ConvertAll(shade, v => new Color32(v, v, v, 255)));
+                picture.Apply(false, true);
+                return picture;
+            }));
+            material.SetTextureScale(DetailMap, new Vector2(0, tile / topM)); // on top of the main scale
+            material.SetFloat(Smoothness, 0.05f);
+            material.SetFloat(Metallic, 0);
         });
 
         /// <inheritdoc/>

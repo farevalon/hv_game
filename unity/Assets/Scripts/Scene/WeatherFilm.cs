@@ -157,7 +157,7 @@ namespace HvGame.Game
                 var (ash, snow) = (GroundLook.AshColour, GroundLook.SnowOnTops);
                 if (Snow)
                 {
-                    material.SetVector(ColourId, new Vector4((float)snow.X, (float)snow.Y, (float)snow.Z, 1)); // linear, above 1
+                    material.SetVector(ColourId, new Vector4((float)snow.X, (float)snow.Y, (float)snow.Z, 1)); // linear
                 }
                 else
                 {

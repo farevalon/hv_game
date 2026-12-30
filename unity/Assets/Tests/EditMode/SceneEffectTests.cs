@@ -173,13 +173,13 @@ namespace HvGame.Tests
             land.Finish(); // the game waits for the painter's thread
             Assert.IsTrue(land.Painted);
             var renderers = land.GetComponentsInChildren<MeshRenderer>();
-            Assert.AreEqual(4 + Land.Tones, renderers.Length, "grass, edges, building with towers, line, plants: one draw call each, and one for the patches");
+            Assert.AreEqual(5 + Land.Tones, renderers.Length, "grass, edges, roof with towers, walls, line, plants: one draw call each, and one for the patches");
             foreach (var renderer in renderers)
             {
                 Assert.IsTrue(renderer.enabled, renderer.name);
                 foreach (var material in renderer.sharedMaterials)
                 {
-                    Assert.AreEqual("Universal Render Pipeline/Simple Lit", material.shader.name, renderer.name);
+                    Assert.AreEqual(renderer.name == "Walls" ? "Universal Render Pipeline/Lit" : "Universal Render Pipeline/Simple Lit", material.shader.name, renderer.name);
                     Assert.IsNotNull(material.mainTexture, renderer.name);
                 }
             }

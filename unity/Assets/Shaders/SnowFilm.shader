@@ -97,7 +97,7 @@ Shader "HvGame/SnowFilm"
                 float alpha = saturate(_Amount * max(lies, hangs) * step(_Low, at.y));
                 clip(alpha - 0.004);
                 float3 light = max(SampleSH(normal), 0.0) + _MainLightColor.rgb * saturate(dot(normal, _MainLightPosition.xyz));
-                float3 colour = _Colour.rgb * (0.96 + 0.04 * place) * light;
+                float3 colour = _Colour.rgb * pow(0.96 + 0.04 * place, 2.2) * light;
                 // The fog of the scene, linear, without a shader variant of its own.
                 float clear = saturate(-TransformWorldToView(input.positionWS).z * unity_FogParams.z + unity_FogParams.w);
                 return half4(lerp(unity_FogColor.rgb, colour, clear), alpha);

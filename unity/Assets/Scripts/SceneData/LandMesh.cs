@@ -39,6 +39,9 @@ namespace HvGame.SceneData
         /// <summary>A colour <c>#rrggbb</c> as a linear one.</summary>
         public static Vector3 Linear(string hex) => Linear(Convert.ToUInt32(hex.Substring(1), 16));
 
+        /// <summary>The linear colour that version 3 shows for this colour of a mesh (<see cref="ToneMap.Written"/>).</summary>
+        public static Vector3 Written(Vector3 colour) => Of(ToneMap.Written(new Point3(colour.X, colour.Y, colour.Z)));
+
         /// <summary>A linear value as an sRGB byte.</summary>
         public static byte Byte(double linear)
         {
