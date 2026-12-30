@@ -137,7 +137,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   click elsewhere. Unity's `DropdownField` would open outside `Light.uss`.
 - **Letters (T-477):** the panels bring their own font, `Resources/Fonts/HvTrainerSans-*.ttf`: Godot's Open Sans SemiBold with the game's symbols, made by `scripts/unity_font.py` ([changes and licence](assets.md)). Before,
   Unity took whatever the computer had, so that ticks and warning signs were missing. Bold is a file, never `-unity-font-style: bold`. White words on a dark fill have the thinner files `OnDark`, because Unity mixes
-  light. `PanelFonts` gives the kiosk's screen and the banner the same letters. A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
+  light. `PanelFonts` gives the kiosk's screen and the banner the same letters, and `SceneView.SignFont` the signs in the world (T-482). A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
 - **Automatic 3D resolution (T-435):** the project measures the graphics card (`enableFrameTimingStats`); a step up then needs 8 s of even play instead of 20 s, one of four steps at a time, and
   the size reached is the next start's first. The log line `[Display] graphics card:` says whether the driver gives a time.
   Some drivers do not. Then `DesktopDisplay` draws the first view of a run five times at 100 % beside the window, without waiting for the screen, and
@@ -174,13 +174,15 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3 and as dark, also at a thin post
   (T-475). Posts that stand inside one another get one rim together.
   `SceneAtmosphere.Shade` makes the rims again after every effect, so C01's barrier leaves none where it stood (T-441).
+- **Steps (T-481):** `WorkerBlend.WalkPace` and `RunPace` play the clips as fast as the feet move over the ground (1.31 and 3.13 m/s at their own pace, version 3's), so the standing foot does not slide. The sounds
+  follow the drawn ankles. Version 2 keeps player.js's 1.8 and 3.6 (`PlayerView.FirmFeet` is off there).
 - **The worker's mood** ([design](worker-mood.md), T-471): `WorkerMood`, `MoodCalm`, `MoodBody` and `WorkerThumb` in `SceneData/Worker` and `MoodVoice`, `MoodSounds`, `Mumbling` and `MoodRun` in `Scripts/Audio` are version 3's,
   compared frame by frame and sample by sample in `MoodTests`. `WorkerGestures` puts shoulders, head, arms and the thumbs-up on the bones at the end of `WorkerPose`; `WorkerView` adds the springy walk and the bottle.
   `GameRunner.Mood` holds it, `AudioDirector.Prepare` makes its sounds before the play, and `WeatherAmbience` lets the weather dip while he hums or mumbles.
   How loud he is stands in `MoodSounds.Ear`, how often in `MoodVoice`, the steps in `WeatherAmbience.StepLevel` (T-473). In ash the same voices come through the dust mask (`MoodSounds.Muffle`), only while it is worn. The draw is `DesktopSettings.MoodFor`, never the seed's.
 - **Single stops** (T-462): a sky or volcano picture that holds the game up for 15 ms or more writes a `[Scene] ... ms` line, so that a stop in `--benchmark` has a name.
   The time that the sounds of the weather, the steps and the voice take at the start is there too.
-- **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
+- **Exact colours:** signs, displays, flames, the sky, the frame around the aimed part (`AimPanel.MarkPaint`), the disc and the cone of the route use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
 - **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the
   same here; letters, covers and smoke use it. Two cases are exact for every background: `ToneMap.Shadow` for black (rims, dirt at the foot of steel), and `ToneMap.Veil` for the fence (T-475). With an opacity
@@ -213,6 +215,7 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 |---|---|---|
 | Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
 | Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); new picture |
+| Far trees in haze | a little less green: Godot adds the sun's light after the haze, Unity before it | open: it would need a haze of its own for the plants |
 | Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | corrected (T-475); new picture |
 | Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; new picture |
 | Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; new picture |
@@ -225,8 +228,10 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Prompt | in the middle; Godot begins it at the middle and goes to the right, clear of the worker | corrected (T-477); new picture |
 | SCADA screen | two lines below the picture are missing (time of the emergency, legend) | accepted: both are in the picture, which is larger here and needs no scrolling |
 | Inventory | shows what each item is for under its name; Godot does not | accepted |
-| Viewfinder in the panel | a fifth smaller and lower | accepted |
-| Frame around the aimed part | dark turquoise instead of light blue | accepted |
+| Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; new picture |
+| Frame around the aimed part, disc at the next station, cone over the target | dark turquoise, and in the shade darker, instead of light blue | corrected (T-482): Godot's colour without light; new picture |
+| Worker walks | the feet slide a little: the clip played at 1.8 instead of 1.31 m/s | corrected (T-481) |
+| Signs in the world | another font, the computer's | corrected (T-482): the panels' letters; new picture |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
 | Emergency with the camera in hand | the camera's picture in the panel is black. The scripted play had not drawn it; the views `heat-*` are right | the scripted play is corrected (T-463); new picture, and once in a window |
 | Heat picture, stations and transformer, rain and ash | none in colours; Unity's own views stand closer | accepted |

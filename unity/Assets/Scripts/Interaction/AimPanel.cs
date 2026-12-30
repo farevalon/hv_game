@@ -44,6 +44,12 @@ namespace HvGame.Game
         private MaterialPropertyBlock? _block;
 
         /// <summary>
+        /// The desktop game's paint for the edges around every aimed part (T-482), version 3's colour without light: then nothing is tinted, and the
+        /// edges follow a turned box. Null: version 2's cyan.
+        /// </summary>
+        public Material? MarkPaint { get; set; }
+
+        /// <summary>
         /// E on the SCADA screen: the <see cref="ScadaPanel"/> (T-192) subscribes and opens the full-screen view
         /// (main.js <c>ui.scada</c>).
         /// </summary>
@@ -179,10 +185,10 @@ namespace HvGame.Game
             }
             AimedHit = Aiming.HitFor(game, Aimed);
             var renderer = AimedObject != null ? AimedObject.GetComponent<Renderer>() : null;
-            SetTint(renderer);
+            SetTint(MarkPaint == null ? renderer : null);
             // main.js outlines every aimed object (BoxHelper); here a mesh is tinted and a pick volume without one
             // (a point target such as C01's barrier spot or E04's smoke_panel) gets the outline box.
-            SetHighlight(AimedObject != null && renderer == null ? AimedObject.GetComponent<Collider>() : null);
+            SetHighlight(AimedObject != null && (renderer == null || MarkPaint != null) ? AimedObject.GetComponent<Collider>() : null);
             if (Aimed?.Kind == AimKind.Screen)
             {
                 Show(Aiming.ScreenPrompt, true);
@@ -336,8 +342,13 @@ namespace HvGame.Game
                 _highlight = BuildHighlight();
             }
             var bounds = collider.bounds;
-            _highlight.transform.position = bounds.center;
-            var size = bounds.size;
+            var (centre, size, turn) = (bounds.center, bounds.size, Quaternion.identity);
+            if (MarkPaint != null && collider is BoxCollider box)
+            {
+                var place = box.transform;
+                (centre, size, turn) = (place.TransformPoint(box.center), Vector3.Scale(box.size, place.lossyScale), place.rotation);
+            }
+            _highlight.transform.SetPositionAndRotation(centre, turn);
             var edges = _highlight.transform;
             var i = 0;
             // Four edges along each axis, at the corners of the other two.
@@ -360,10 +371,10 @@ namespace HvGame.Game
             _highlight.SetActive(true);
         }
 
-        private static GameObject BuildHighlight()
+        private GameObject BuildHighlight()
         {
             var root = new GameObject("Aim highlight");
-            var material = SiteBuilder.MaterialFor(TintColour, HighlightMaterials);
+            var material = MarkPaint != null ? MarkPaint : SiteBuilder.MaterialFor(TintColour, HighlightMaterials);
             for (var i = 0; i < 12; i++)
             {
                 var edge = GameObject.CreatePrimitive(PrimitiveType.Cube);

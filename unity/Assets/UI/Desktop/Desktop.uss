@@ -20,8 +20,8 @@
     -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-Regular.ttf"); -unity-font-style: normal; letter-spacing: 0;
 }
 .dt-bold, .dt-key, .dt-button { -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-Bold.ttf"); }
-.dt-ink-on-fill { -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-OnDark.ttf"); }
-.dt-bold.dt-ink-on-fill, .dt-bold.dt-viewfinder-text, .dt-button--primary {
+.dt-ink-on-fill, .dt-viewfinder-text { -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-OnDark.ttf"); }
+.dt-bold.dt-ink-on-fill, .dt-button--primary {
     -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-OnDarkBold.ttf");
 }
 
@@ -70,9 +70,10 @@
 
 /* The status panel, right. */
 .dt-hud { position: absolute; right: 12px; top: 12px; width: 368px; }
+.dt-hud .dt-gap { margin-bottom: 2px; } /* its last line stays above the viewfinder */
 
 /* The distance meter in it: always the same box, so that nothing moves when a zone begins; the state fills it. */
-.dt-meter { background-color: var(--field); border-left-width: 5px; border-radius: 4px; padding: 4px 8px; margin: 4px 0 8px 0; }
+.dt-meter { background-color: var(--field); border-left-width: 5px; border-radius: 4px; padding: 4px 8px; margin: 2px 0 4px 0; }
 
 /* The message line, in the gap between the two; the prompt, at the bottom right of the middle. */
 .dt-message-area { position: absolute; left: 408px; right: 392px; top: 12px; align-items: center; }
@@ -198,13 +199,13 @@
 /* The signs above the stations (Guide me). */
 .dt-marker { position: absolute; border-radius: 50%; align-items: center; justify-content: center; }
 
-/* The thermographic camera's viewfinder (C12), above the prompt. */
+/* The thermographic camera's viewfinder (C12), above the prompt: the picture's lower edge is 130 above the bottom, as in Godot. */
 .dt-viewfinder {
-    position: absolute; right: 12px; bottom: 130px; overflow: hidden; border-width: 5px; border-color: var(--frame); border-radius: 6px;
+    position: absolute; right: 12px; bottom: 125px; overflow: hidden; border-width: 5px; border-color: var(--frame); border-radius: 6px;
 }
-.dt-viewfinder-spot { border-width: 1px; border-color: var(--text); opacity: 0.8; }
+.dt-viewfinder-spot { border-width: 1.4px; border-color: var(--text); opacity: 0.8; }
 .dt-viewfinder-band { background-color: var(--panel); opacity: 0.6; }
-.dt-bold.dt-viewfinder-text { -unity-text-outline-width: 1px; -unity-text-outline-color: var(--panel); }
+.dt-text.dt-viewfinder-text { padding: 0; -unity-text-outline-width: 1px; -unity-text-outline-color: var(--panel); }
 
 /* The colours over the whole view: a violation, and the heat of a fire at the edge. */
 .dt-wash { opacity: 0; }

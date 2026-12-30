@@ -15,7 +15,7 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class ViewfinderPanel : VisualElement
     {
-        private const float Unit = 0.52f; // panel units per pixel of the 480 x 360 canvas: 250 x 187
+        private const float Unit = (float)(ViewfinderModel.HeightShare * DesktopWindow.MinHeight / ViewfinderModel.Height); // panel units per pixel of the canvas: 326 x 245
         private const float Frame = 5; // .dt-viewfinder's border, around the picture
 
         private readonly VisualElement _site, _heat, _spot, _band, _scale, _texts;
@@ -93,7 +93,7 @@ namespace HvGame.Game
                 var line = Lines[i];
                 var label = i < _texts.childCount ? (Label)_texts[i] : Text();
                 label.text = line.Text;
-                label.style.fontSize = Mathf.Max(11, line.Px * Unit);
+                label.style.fontSize = line.Px * Unit;
                 label.style.left = (float)line.X * Unit;
                 label.style.top = (float)line.Y * Unit; // the baseline: the label ends a little below it
                 label.style.translate = new Translate(Length.Percent(line.Centred ? -50 : 0), Length.Percent(-80));
@@ -115,7 +115,7 @@ namespace HvGame.Game
 
         private Label Text()
         {
-            var label = Dt.Text("", Dt.Small, bold: true, wrap: false).In(_texts, "dt-viewfinder-text");
+            var label = Dt.Text("", Dt.Small, wrap: false).In(_texts, "dt-viewfinder-text");
             label.style.position = Position.Absolute;
             return label;
         }

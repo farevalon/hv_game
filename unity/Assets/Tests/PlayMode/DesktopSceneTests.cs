@@ -195,6 +195,8 @@ namespace HvGame.Tests
             Assert.IsTrue(ui.Signs.Beacon.activeSelf, "the disc at station 1");
             Assert.IsFalse(ui.Signs.Cone.activeSelf, "the target only at the station");
             Assert.IsNull(ui.Signs.Beacon.GetComponent<Collider>());
+            Assert.AreEqual("HvGame/Display", ui.Signs.Beacon.GetComponent<Renderer>().sharedMaterial.shader.name, "its colour without light");
+            Assert.AreEqual("#56B4E9", $"#{ColorUtility.ToHtmlStringRGB(ui.Signs.MarkPaint.GetColor("_EmissionColor"))}", "the edges around the aimed part");
         }
 
         // A batchmode Editor has no focused Game view and no devices: route all input to the game and add them.

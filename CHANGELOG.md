@@ -27,6 +27,15 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop: camera, aim frame, steps and signs as in Godot (T-481, T-482) (link follows)
+
+- The picture of the thermographic camera has Godot's size and place; the status panel above it is a little shorter, so that they do not overlap.
+- The frame around the aimed part, the disc at the next station and the cone over the target have Godot's light blue, also in the shade.
+- The worker's feet no longer slide over the ground, and he breathes slower when he stands. The steps still sound when a foot comes down.
+- The signs in the world have the letters of the panels, the same on every computer.
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: compared with Godot picture by picture (T-463) ([#110](https://github.com/farevalon/hv_game/pull/110))
 
 - Fixed: the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher had a spike from their corner.

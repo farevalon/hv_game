@@ -24,6 +24,7 @@ namespace HvGame.Game
         private readonly GameObject _root = new GameObject("Route signs");
         private readonly List<Object> _made = new List<Object>(); // kept: at the end of the scene the objects may be gone first
         private readonly List<GuideLabel?> _shown = new List<GuideLabel?>();
+        private readonly Material? _see; // the cues' colour without light, a little transparent
         private GameObject? _stormLine;
         private double _time;
 
@@ -46,6 +47,9 @@ namespace HvGame.Game
                 AddMarker();
             }
             _layer.In(panel);
+            var colour = PictogramView.InkOf(Palette.Token("accent-held"));
+            _see = Keep(GlowMaterial.SeeThrough(colour, (float)RouteCues.Opacity));
+            MarkPaint = Keep(GlowMaterial.Of(null, colour));
             Beacon = Part("Beacon", Disc((float)RouteCues.BeaconRadiusM, (float)RouteCues.BeaconRadiusM, (float)RouteCues.BeaconHeightM));
             Cone = Part("Target cone", Disc((float)RouteCues.ConeRadiusM, 0, (float)RouteCues.ConeHeightM)); // the tip points down
         }
@@ -55,6 +59,18 @@ namespace HvGame.Game
             var disc = Dt.Box("dt-marker").In(_layer);
             Dt.Show(disc, false);
             _markers.Add((disc, Dt.Text("", Dt.Lead, bold: true, wrap: false).In(disc)));
+        }
+
+        /// <summary>What the edges around the aimed part are painted with (T-482), or null without the asset.</summary>
+        public Material? MarkPaint { get; }
+
+        private Material? Keep(Material? material)
+        {
+            if (material != null)
+            {
+                _made.Add(material);
+            }
+            return material;
         }
 
         /// <summary>The line to the van, or null before a storm came near (T-450).</summary>
@@ -184,13 +200,8 @@ namespace HvGame.Game
             part.transform.SetParent(_root.transform, false);
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = part.AddComponent<MeshRenderer>();
-            var material = SiteBuilder.MaterialFor(PictogramView.InkOf(Palette.Token("accent-held")), new Dictionary<Color32, Material>());
-            renderer.sharedMaterial = material;
+            renderer.sharedMaterial = _see;
             _made.Add(mesh);
-            if (material != null)
-            {
-                _made.Add(material);
-            }
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             part.SetActive(false);
             return part; // no collider: never in the way of the player or the aim
