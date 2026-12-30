@@ -18,6 +18,15 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop: letters and symbols of the panels as in Godot (T-477) (link follows)
+
+- The panels have the same letters as the Godot game, in the same size, weight and line height: Open Sans SemiBold (SIL Open Font License 1.1), changed by `scripts/unity_font.py`. Until now Unity took a font of the
+  computer, thinner and narrower, and different on every computer.
+- Every state has its symbol again: tick, cross, warning sign, no entry, clock and hearts. A new test fails when a character of a panel is missing in the font.
+- Start screen: weather and worker's mood stand beside each other. The prompt no longer lies over the worker, and the world behind a dialog is as dark as in Godot.
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: compared with Godot picture by picture (T-463) (link follows)
 
 - Fixed: the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher had a spike from their corner.

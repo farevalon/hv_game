@@ -134,7 +134,10 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | walls outside | `Land.Walls`, `SceneSurfaces.Plaster` |
 
 - **Lists (T-435):** weather and 3D resolution are a `DropList`: its list lies over the whole dialog in the panels' own colours (`ListPlace` keeps it in the window); arrows, Enter, Esc or a
-  click elsewhere. Unity's `DropdownField` would open outside `Light.uss`. Bold words get their weight from an outline in their own colour and `letter-spacing: -5px` (hundredths of the size).
+  click elsewhere. Unity's `DropdownField` would open outside `Light.uss`.
+- **Letters (T-477):** the panels bring their own font, `Resources/Fonts/HvTrainerSans-*.ttf`: Godot's Open Sans SemiBold with the game's symbols, made by `scripts/unity_font.py` ([changes and licence](assets.md)). Before,
+  Unity took whatever the computer had, so that ticks and warning signs were missing. Bold is a file, never `-unity-font-style: bold`. White words on a dark fill have the thinner files `OnDark`, because Unity mixes
+  light. `PanelFonts` gives the kiosk's screen and the banner the same letters. A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
 - **Automatic 3D resolution (T-435):** the project measures the graphics card (`enableFrameTimingStats`); a step up then needs 8 s of even play instead of 20 s, one of four steps at a time, and
   the size reached is the next start's first. The log line `[Display] graphics card:` says whether the driver gives a time.
   Some drivers do not. Then `DesktopDisplay` draws the first view of a run five times at 100 % beside the window, without waiting for the screen, and
@@ -215,7 +218,15 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; new picture |
 | Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476), a third lighter since the first pictures (T-475); new picture |
 | Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | a deliberate difference (T-478), as Godot 3.3.0 is frozen; new picture |
-| Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | open, T-477 |
+| Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | corrected (T-477): the same font, weight and line height; new picture |
+| Panels, every state | the symbol is missing: tick at "DONE", "ON", "SAFE" and finished steps, warning sign at "WARNING", "VICINITY ZONE" and "Emergency" | corrected (T-477); clock, no entry and information are now in the colour of their words, Godot shows small coloured pictures; new picture |
+| Start screen | the worker's mood falls into a line of its own | corrected (T-477): beside the weather, as in Godot; release and order of the stations share one line, so that everything is in view; new picture |
+| Dialogs | the world behind them is lighter | corrected (T-477): 0.8 in Unity looks like Godot's 0.6; new picture |
+| Prompt | in the middle; Godot begins it at the middle and goes to the right, clear of the worker | corrected (T-477); new picture |
+| SCADA screen | two lines below the picture are missing (time of the emergency, legend) | accepted: both are in the picture, which is larger here and needs no scrolling |
+| Inventory | shows what each item is for under its name; Godot does not | accepted |
+| Viewfinder in the panel | a fifth smaller and lower | accepted |
+| Frame around the aimed part | dark turquoise instead of light blue | accepted |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
 | Emergency with the camera in hand | the camera's picture in the panel is black. The scripted play had not drawn it; the views `heat-*` are right | the scripted play is corrected (T-463); new picture, and once in a window |
 | Heat picture, stations and transformer, rain and ash | none in colours; Unity's own views stand closer | accepted |
