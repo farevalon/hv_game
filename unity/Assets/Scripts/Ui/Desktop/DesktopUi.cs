@@ -224,6 +224,9 @@ namespace HvGame.Game
             Sync();
         }
 
+        /// <summary>The kiosk's alarm lamp is lit at this moment of its blinking.</summary>
+        internal bool LampLit => _world?.LampLight is { } lamp && lamp != null && lamp.activeInHierarchy;
+
         private void OnEvent(GameEvent e)
         {
             Flow?.Handle(e);

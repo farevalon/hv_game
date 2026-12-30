@@ -162,6 +162,8 @@ namespace HvGame.UnityUi.Tests
             var times = Enumerable.Range(1, 900).Select(i => i % 100 == 0 ? 60.0 + i / 100 : 10 + i % 7).ToList();
             Assert.That(FrameTimes.Summary(times), Is.EqualTo(V3.FrameTimes.Summary(times)));
             Assert.That(FrameTimes.Hitches(times), Is.EqualTo(V3.BenchmarkPlan.Hitches(times)).And.Contains("and 3 more"));
+            Assert.That(FrameTimes.Worst(new[] { 10.0, 90, 200, 10 }), Is.EqualTo("200 ms at 0.3 s"));
+            Assert.That(FrameTimes.Worst(new double[0]), Is.EqualTo("0 ms at 0.0 s"));
             Assert.That((FrameTimes.Summary(new double[0]), FrameTimes.Hitches(new double[0])), Is.EqualTo(("no frames", "none")));
         }
 

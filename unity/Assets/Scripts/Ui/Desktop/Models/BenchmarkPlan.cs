@@ -15,6 +15,9 @@ namespace HvGame.Game
         /// <summary>The options: what is turned off, and the station where it is measured (else the start).</summary>
         public const string OffOption = "--off", ViewOption = "--view";
 
+        /// <summary>The quality that is changed on the start screen to the one that is measured (T-462).</summary>
+        public const string FromOption = "--from";
+
         /// <summary>The feature that is measured with the thermographic camera in the hand.</summary>
         public const string Heat = "heat";
 
