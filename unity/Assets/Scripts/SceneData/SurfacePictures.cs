@@ -82,9 +82,24 @@ namespace HvGame.SceneData
             return next;
         }
 
-        /// <summary>The opacity of a pixel as a byte that looks as in version 3 (<see cref="ToneMap.Opacity"/>).</summary>
-        public static byte Fitted(byte opacity, double over, double behind) =>
-            (byte)Math.Round(255 * ToneMap.Opacity(opacity / 255.0, over, behind));
+        /// <summary>
+        /// The wires' picture for every share of a pixel (0-255) that is wire: the gray of the pixel, for a material <see cref="ToneMap.MostGain"/> times as bright, and its opacity
+        /// (<see cref="ToneMap.Veil"/>). <paramref name="over"/> is the light of the wires.
+        /// </summary>
+        public static (byte Gray, byte Opacity)[] Veils(double over)
+        {
+            var behind = Array.ConvertAll(LandBehind, seen => ToneMap.Written(new Point3(seen, seen, seen)).X);
+            var veils = new (byte, byte)[256];
+            for (var i = 0; i < veils.Length; i++)
+            {
+                var (gain, opacity) = ToneMap.Veil(i / 255.0, over, behind);
+                veils[i] = ((byte)Math.Round(255 * ToneMap.Seen(gain / ToneMap.MostGain)), (byte)Math.Round(255 * opacity));
+            }
+            return veils;
+        }
+
+        // What is behind the fence as the numbers of a picture: from the meadow in the shade up to the sky, most of it dark.
+        private static readonly double[] LandBehind = { 0.03, 0.12, 0.22, 0.32, 0.42, 0.55, 0.75 };
 
         /// <summary>What a pixel of the size <paramref name="level"/> (0: the full one) shows of the wire.</summary>
         public static byte Boosted(byte wire, int level) => (byte)Math.Min(255, Math.Round(wire * (1 + WireBoost * level)));
@@ -133,8 +148,58 @@ namespace HvGame.SceneData
         };
 
         /// <summary>
-        /// The slow change of a surface as grey bytes for Unity's detail map: twice the value (0-1, linear) times the texture. The mean is a
-        /// half, so the surface keeps its colour.
+        /// What version 3 divides a surface's colour by, so that the change of <see cref="Patches"/> would keep it on average (its <c>Weathering.Mean</c>).
+        /// </summary>
+        public static double Mean(SceneSurface surface) => surface switch
+        {
+            SceneSurface.Gravel => 0.81,
+            SceneSurface.Path => 0.92,
+            SceneSurface.Concrete => 0.88,
+            SceneSurface.PaintedSteel => 0.97,
+            SceneSurface.Weathered => 0.93,
+            SceneSurface.Galvanised or SceneSurface.Steel => 0.97,
+            _ => 1,
+        };
+
+        /// <summary>
+        /// What <see cref="Patches"/> leave of a surface's colour on average (T-475). Less than 1, because version 3's renderer takes the change for sRGB: its gravel is a
+        /// quarter darker than its colour says.
+        /// </summary>
+        public static double Worn(SceneSurface surface) => surface switch
+        {
+            SceneSurface.Gravel => 0.75,
+            SceneSurface.Path => 0.9,
+            SceneSurface.Concrete => 0.85,
+            SceneSurface.PaintedSteel => 0.97,
+            SceneSurface.Weathered => 0.91,
+            SceneSurface.Galvanised or SceneSurface.Steel => 0.96,
+            _ => 1,
+        };
+
+        /// <summary>The middle of a surface's picture in linear light (red, green, blue), without its tint; white for one without a picture.</summary>
+        public static Point3 Middle(SceneSurface surface) => ToneMap.Written(surface switch
+        {
+            SceneSurface.Gravel => Rgb(0xa9a79b),
+            SceneSurface.Path => Rgb(0x7a705e),
+            SceneSurface.Concrete => Rgb(0x78715e),
+            SceneSurface.PaintedSteel => Rgb(0xc8c8c8),
+            SceneSurface.Weathered => Rgb(0xc8c8ca),
+            SceneSurface.Galvanised or SceneSurface.Steel => Rgb(0x7e8894),
+            _ => new Point3(1, 1, 1),
+        });
+
+        private static Point3 Rgb(int rgb) => new Point3((rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0);
+
+        /// <summary>The tint (linear) that gives a surface in Unity's Lit shader the look that <paramref name="tint"/> gives it in version 3 (<see cref="ToneMap.OnLit"/>).</summary>
+        public static Point3 OnLit(SceneSurface surface, Point3 tint)
+        {
+            var (middle, worn) = (Middle(surface), Worn(surface));
+            double Of(double colour, double own) => ToneMap.OnLit(colour * own * worn) / (own * worn);
+            return new Point3(Of(tint.X, middle.X), Of(tint.Y, middle.Y), Of(tint.Z, middle.Z));
+        }
+
+        /// <summary>
+        /// The slow change of a surface as grey bytes for Unity's detail map: twice the value (0-1, linear) times the texture, <see cref="Worn"/> on average.
         /// </summary>
         public static byte[] Patches(SceneSurface surface)
         {
@@ -151,11 +216,12 @@ namespace HvGame.SceneData
                     {
                         patches = 0.6 * patches + 0.4 * Noise(u, v, 3, 3); // raked, trodden, washed out
                     }
-                    sum += shade[y * PatchSize + x] = 1 - range * (1 - patches);
+                    var written = 1 - range * (1 - patches);
+                    sum += shade[y * PatchSize + x] = ToneMap.Written(new Point3(written, written, written)).X;
                 }
             }
-            var mean = sum / shade.Length;
-            return Array.ConvertAll(shade, s => (byte)Math.Round(255 * Limit(0.5 * s / mean)));
+            var level = 0.5 * Worn(surface) * shade.Length / sum;
+            return Array.ConvertAll(shade, s => (byte)Math.Round(255 * Limit(level * s)));
         }
 
         /// <summary>How dark the dirt at the foot of a surface is, 0-1; 0 for one without.</summary>
@@ -168,7 +234,7 @@ namespace HvGame.SceneData
         };
 
         /// <summary>
-        /// The dirt splashed up by rain as opacity bytes: rows from the ground up to <see cref="DirtTopM"/>, the top one clear.
+        /// The dirt splashed up by rain as opacity bytes (<see cref="ToneMap.Shadow"/>): rows from the ground up to <see cref="DirtTopM"/>, the top one clear.
         /// </summary>
         public static byte[] Dirt(double strength)
         {
@@ -180,7 +246,7 @@ namespace HvGame.SceneData
                 {
                     var patches = 0.65 * Noise((x + 0.5) / DirtWidth, 0.5, 3, 4) + 0.35 * Noise((x + 0.5) / DirtWidth, height, 8, 5);
                     var fade = 1 - Math.Pow(height / DirtTopM, 4);
-                    pixels[y * DirtWidth + x] = (byte)Math.Round(255 * Limit(1.13 * strength * Math.Exp(-height / 0.2) * (0.5 + patches) * fade));
+                    pixels[y * DirtWidth + x] = (byte)Math.Round(255 * ToneMap.Shadow(1.13 * strength * Math.Exp(-height / 0.2) * (0.5 + patches) * fade));
                 }
             }
             return pixels;

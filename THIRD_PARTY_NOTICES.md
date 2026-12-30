@@ -56,6 +56,14 @@ Copyright © 2005-2026 Unity Technologies. All rights reserved.*
 To do before a release of version 3 or 4: put the notices into the package itself (MIT asks for its text to go along), and for Unity check section
 2.2, which wants recipients bound by terms that protect Unity as its own do.
 
+## Letters
+
+| Part | Where | Licence |
+|---|---|---|
+| [Open Sans](https://github.com/googlefonts/opensans) SemiBold, © 2020 The Open Sans Project Authors | version 4: changed and named "HV Trainer Sans", `unity/Assets/Resources/Fonts/` ([changes](docs/assets.md)). Version 3: unchanged, inside Godot | [SIL Open Font License 1.1](LICENSES/OFL-1.1.txt); its text is beside the files and inside the built game |
+
+Open Sans is a trademark of Google. The licence names no reserved font name; the changed files have a name of their own all the same.
+
 ## Models, textures and music
 
 All are [CC0 1.0](LICENSES/CC0-1.0.txt): no credit is required, we give it anyway. Sources, files and changes: [docs/assets.md](docs/assets.md).

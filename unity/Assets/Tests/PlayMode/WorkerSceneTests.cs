@@ -80,7 +80,7 @@ namespace HvGame.Tests
             yield return Seconds(0.4f);
             var body = view.Model!.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.name.StartsWith("Worker_Body"));
             var glove = body.sharedMaterials.Single(m => m.name == $"Worker {WorkerHands.GloveMaterial}");
-            Assert.AreEqual((Color32)WorkerMaterials.Srgb(0xc62828), (Color32)glove.color); // a material rounds its colour
+            Assert.AreEqual((Color32)WorkerMaterials.OnLit(WorkerMaterials.Srgb(0xc62828)), (Color32)glove.color); // a material rounds its colour
             Assert.IsTrue(worker.Visor.gameObject.activeInHierarchy);
             Assert.IsTrue(worker.Tool.gameObject.activeInHierarchy);
 
@@ -88,12 +88,12 @@ namespace HvGame.Tests
             var player = runner.Player!.transform;
             var (wrist, tool) = (Bone(view, "WristR"), worker.Tool.transform);
             Assert.Less(Vector3.Distance(wrist.position, tool.position), 0.2f, "in the hand");
-            var at = player.InverseTransformPoint(tool.position);
+            var at = player.InverseTransformPoint(tool.position) - view.Stand; // in the frame of the body
             Assert.Greater(at.x, 0.05f, $"at the right side: {at}");
             Assert.Greater(at.z, 0f, $"before the body: {at}");
             Assert.That(at.y, Is.InRange(0.7f, 1.5f), $"{at}");
             Assert.AreEqual(1f, tool.lossyScale.x, 0.01f, "in metres");
-            var shield = player.InverseTransformPoint(worker.Visor.bounds.center);
+            var shield = player.InverseTransformPoint(worker.Visor.bounds.center) - view.Stand;
             Assert.That(shield.y, Is.InRange(1.4f, 1.75f), $"{shield}");
             Assert.Greater(shield.z, 0.05f, $"{shield}");
 
@@ -108,7 +108,7 @@ namespace HvGame.Tests
             game.Equipped.Add("co2_extinguisher"); // only what is taken along is shown in the hand
             game.Held = "co2_extinguisher";
             yield return Seconds(0.4f);
-            var nozzle = player.InverseTransformPoint(worker.Nozzle!.Value);
+            var nozzle = player.InverseTransformPoint(worker.Nozzle!.Value) - view.Stand;
             Assert.That(nozzle.y, Is.InRange(0.3f, 0.8f), $"{nozzle}");
             Assert.Greater(nozzle.z, 0.1f, $"{nozzle}");
 
@@ -172,7 +172,7 @@ namespace HvGame.Tests
             var (player, view, worker) = (runner.Player!.transform, runner.View!, runner.Worker!);
             Vector3 Wrist()
             {
-                var at = player.InverseTransformPoint(Bone(view, "WristR").position);
+                var at = player.InverseTransformPoint(Bone(view, "WristR").position) - view.Stand; // in the frame of the body
                 return new Vector3(at.x, at.y, -at.z); // the plan looks along -z
             }
             float Off(System.Numerics.Vector3 to) => Vector3.Distance(Wrist(), new Vector3(to.X, to.Y, to.Z));

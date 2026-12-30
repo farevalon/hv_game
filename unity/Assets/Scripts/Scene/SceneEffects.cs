@@ -64,7 +64,14 @@ namespace HvGame.Game
         public EmergencyView Emergency { get; private set; } = null!;
 
         /// <summary>The player whose falls are shown.</summary>
-        public void Follow(PlayerView player) => _player = player;
+        public void Follow(PlayerView player)
+        {
+            _player = player;
+            Shade = player.Model != null && player.ModelFromGlb ? new PersonShade(player.Model, transform, _cards) : null;
+        }
+
+        /// <summary>The dark spots under the worker's shoes, or under the body on the ground (T-483); null without the model.</summary>
+        public PersonShade? Shade { get; private set; }
 
         /// <summary>The rules' event <c>effect</c>: a step on <paramref name="target"/> is done. The fire goes out under the extinguisher's cloud.</summary>
         public void Done(int station, string target)
@@ -136,6 +143,11 @@ namespace HvGame.Game
 
         private void LateUpdate()
         {
+            Shade?.Follow(); // after the clips, the fall and WorkerView
+            foreach (var casualty in _casualties)
+            {
+                casualty?.Shade?.Follow();
+            }
             var eye = Camera.main;
             if (eye != null)
             {

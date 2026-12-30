@@ -22,6 +22,12 @@ namespace HvGame.Game
         // The size the letters are drawn at in the picture of the font, pixels.
         private const int LetterPixels = 64;
 
+        /// <summary>The letters on the signs: the panels' font (T-482), the same on every computer.</summary>
+        private const string SignFont = "Fonts/HvTrainerSans-OnDarkBold";
+
+        // BOLD_WIDER_EM of scripts/unity_font.py.
+        private const double BoldWiderEm = 0.0125;
+
         // The dirt lies this far before the surface: less would flicker in the distance.
         private const double DirtLiftM = 0.002;
 
@@ -175,7 +181,7 @@ namespace HvGame.Game
             _looks = new SceneLooks(run.File, air);
             _ground = new WeatherGround(air, _looks, GroundLook.ClearSpots(run.File.Site.Gate, run.Game.Stations), roof);
             _cards = new SceneCards(_looks);
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _font = Resources.Load<Font>(SignFont);
             Font.textureRebuilt += OnFontRebuilt;
             var shapes = new ShapeBook(run.File);
             Heat = HeatView.Build(run.File, run.Game.Weather?.Id, _looks, shapes, transform);
@@ -415,11 +421,11 @@ namespace HvGame.Game
         {
             if (_font == null)
             {
-                Debug.LogWarning("[Scene] no built-in font: the signs have no text");
+                Debug.LogWarning("[Scene] the font Resources/" + SignFont + " is missing: the signs have no text");
                 return;
             }
             // All letters first: asking for more later could move those already used.
-            _font.RequestCharactersInTexture(string.Concat(_signs.Select(s => s.Sign.Text.Replace("\n", ""))), LetterPixels, FontStyle.Bold);
+            _font.RequestCharactersInTexture(string.Concat(_signs.Select(s => s.Sign.Text.Replace("\n", ""))), LetterPixels, FontStyle.Normal);
             foreach (var (sign, mesh) in _signs)
             {
                 Fill(mesh, SignText.Letters(sign, LetterPixels, Letter).InUnity());
@@ -453,12 +459,14 @@ namespace HvGame.Game
 
         private Glyph? Letter(char letter)
         {
-            if (!_font!.GetCharacterInfo(letter, out var info, LetterPixels, FontStyle.Bold))
+            if (!_font!.GetCharacterInfo(letter, out var info, LetterPixels, FontStyle.Normal))
             {
                 return null;
             }
             static Point2 At(Vector2 uv) => new Point2(uv.x, uv.y);
-            return new Glyph(info.minX, info.maxX, info.minY, info.maxY, info.advance,
+            // Version 3 makes these letters bold with a rim, which leaves them as far apart as regular ones.
+            const double wider = BoldWiderEm * LetterPixels;
+            return new Glyph(info.minX - wider / 2, info.maxX - wider / 2, info.minY, info.maxY, info.advance - wider,
                 new[] { At(info.uvBottomLeft), At(info.uvBottomRight), At(info.uvTopRight), At(info.uvTopLeft) });
         }
 

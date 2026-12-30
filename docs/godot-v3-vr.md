@@ -3,8 +3,8 @@
 Status: in development (T-304 to T-306). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
 headset yet: what CI and the tests cannot show is listed [below](#what-only-the-headset-can-show).
 
-One standalone app for **Quest 2, 3, 3S and Pro**; the Quest 2 sets the minimum (72 pictures a second). The original
-Quest is not supported.
+One standalone app for the **Quest 3** (maintainer decision 2026-12-30), at 72 pictures a second or more. Other headsets are
+neither supported nor tested. The app was begun for the Quest 2 and newer: what it still does for the Quest 2 is removed with T-484.
 
 ## Install from Linux over USB
 

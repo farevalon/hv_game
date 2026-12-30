@@ -26,6 +26,9 @@ unity/**/*.[wW][eE][bB][mM] filter=lfs diff=lfs merge=lfs -text
 unity/**/*.[tT][tT][fF] filter=lfs diff=lfs merge=lfs -text
 unity/**/*.[oO][tT][fF] filter=lfs diff=lfs merge=lfs -text
 
+# The panels' letters (T-477) are small and made by scripts/unity_font.py: plain git, so that the tests can read them in CI, which has no LFS files
+unity/Assets/Resources/Fonts/*.ttf -filter -diff -merge -text
+
 # Unity YAML (Force Text serialization): plain text with LF endings (as Unity writes them on every OS, and so
 # core.autocrlf cannot rewrite them), diffable and mergeable, never LFS
 unity/**/*.unity text eol=lf

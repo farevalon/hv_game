@@ -197,6 +197,7 @@ namespace HvGame.Game
     {
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
+        private static readonly int InkSeenId = Shader.PropertyToID("_InkSeen"), BehindSeenId = Shader.PropertyToID("_BehindSeen");
 
         /// <summary>A copy that shows <paramref name="picture"/> times <paramref name="colour"/>; the caller destroys it.</summary>
         public static Material? Of(Texture? picture, Color colour)
@@ -210,6 +211,22 @@ namespace HvGame.Game
             var material = new Material(asset) { name = "Picture", color = Color.black };
             material.SetTexture(EmissionMapId, picture);
             material.SetColor(EmissionId, colour);
+            return material;
+        }
+
+        /// <summary>A copy that shows <paramref name="colour"/> over the ground with <paramref name="opacity"/>, as version 3 mixes it (T-482); the caller destroys it.</summary>
+        public static Material? SeeThrough(Color colour, float opacity)
+        {
+            var asset = Resources.Load<Material>(SceneLooks.LettersResource);
+            if (asset == null)
+            {
+                Debug.LogError($"[Scene] material Resources/{SceneLooks.LettersResource} is missing");
+                return null;
+            }
+            var material = new Material(asset) { name = "Cue" };
+            SceneLooks.Shine(material, colour, opacity);
+            material.SetFloat(InkSeenId, colour.grayscale);
+            material.SetFloat(BehindSeenId, (float)SceneSurfaces.GravelSeen);
             return material;
         }
     }

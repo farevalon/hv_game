@@ -41,7 +41,7 @@ namespace HvGame.SceneData.Tests
         }
 
         [Test]
-        public void ASurfaceChangesFromPlaceToPlaceAsInGodotAndKeepsItsColour([Values] SceneSurface surface)
+        public void ASurfaceChangesFromPlaceToPlaceAsInGodotAndGetsAsDark([Values] SceneSurface surface)
         {
             var godot = Enum.Parse<Surface>(surface.ToString());
             Assert.That(SurfacePictures.Range(surface) > 0, Is.EqualTo(Weathering.Has(godot)));
@@ -50,10 +50,12 @@ namespace HvGame.SceneData.Tests
                 return;
             }
             var ours = SurfacePictures.Patches(surface).Select(b => 2 * b / 255.0).ToArray();
-            // High above the ground there is no dirt.
+            // High above the ground there is no dirt. The renderer of version 3 takes the colours of the corners for sRGB (T-475).
             var theirs = (from x in Enumerable.Range(0, 120) from z in Enumerable.Range(0, 120)
-                select (double)Weathering.Shade(godot, new System.Numerics.Vector3(x * 0.37f, 40, z * 0.37f)).X / Weathering.Mean(godot)).ToArray();
-            Assert.That(ours.Average(), Is.EqualTo(1).Within(0.01));
+                select PictureModel.Linear(Weathering.Shade(godot, new System.Numerics.Vector3(x * 0.71f, 40, z * 0.71f)).X) / Weathering.Mean(godot)).ToArray();
+            Assert.That(SurfacePictures.Mean(surface), Is.EqualTo(Weathering.Mean(godot)));
+            Assert.That(ours.Average(), Is.EqualTo(theirs.Average()).Within(0.02));
+            Assert.That(ours.Average(), Is.EqualTo(SurfacePictures.Worn(surface)).Within(0.01));
             Assert.That(Spread(ours), Is.EqualTo(Spread(theirs)).Within(0.05).And.GreaterThan(0));
             var side = SurfacePictures.PatchSize;
             var seam = Enumerable.Range(0, side).Max(y => Math.Abs(ours[y * side] - ours[y * side + side - 1]));
@@ -72,7 +74,7 @@ namespace HvGame.SceneData.Tests
             var strength = SurfacePictures.DirtOn(surface);
             var dirt = SurfacePictures.Dirt(strength);
             double Row(int y) => dirt.Skip(y * SurfacePictures.DirtWidth).Take(SurfacePictures.DirtWidth).Average(b => b / 255.0);
-            Assert.That(Row(0), Is.EqualTo(1.13 * strength).Within(0.25 * strength));
+            Assert.That(Row(0), Is.EqualTo(ToneMap.Shadow(1.13 * strength)).Within(0.3 * strength));
             Assert.That(Row(0), Is.GreaterThan(Row(20)));
             Assert.That(Row(SurfacePictures.DirtHeight - 1), Is.Zero);
         }

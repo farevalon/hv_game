@@ -195,6 +195,8 @@ namespace HvGame.Tests
             Assert.IsTrue(ui.Signs.Beacon.activeSelf, "the disc at station 1");
             Assert.IsFalse(ui.Signs.Cone.activeSelf, "the target only at the station");
             Assert.IsNull(ui.Signs.Beacon.GetComponent<Collider>());
+            Assert.AreEqual("HvGame/Display", ui.Signs.Beacon.GetComponent<Renderer>().sharedMaterial.shader.name, "its colour without light");
+            Assert.AreEqual("#56B4E9", $"#{ColorUtility.ToHtmlStringRGB(ui.Signs.MarkPaint.GetColor("_EmissionColor"))}", "the edges around the aimed part");
         }
 
         // A batchmode Editor has no focused Game view and no devices: route all input to the game and add them.
@@ -424,6 +426,26 @@ namespace HvGame.Tests
             Assert.IsTrue(start.Q<OptionsBox.Option>("order-free").On);
             Submit(start.Q("weather-heavy_rain"));
             Assert.AreEqual("?seed=7&weather=heavy_rain&order=free", start.ReloadQuery);
+        }
+
+        /// <summary>T-477: the panels' own letters, not the computer's, which had no ticks and warning signs.</summary>
+        [UnityTest]
+        public IEnumerator ThePanelsHaveTheirOwnLetters()
+        {
+            yield return LoadBoot("?seed=7&weather=snow&order=free");
+            var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            yield return null;
+            foreach (var (part, file) in new (VisualElement, string)[]
+                     {
+                         (start.Q<Label>("start-weather-name"), "HvTrainerSans-Bold"), (start.Q("mood").Q<Label>(), "HvTrainerSans-Regular"),
+                         (start.StartButton, "HvTrainerSans-OnDarkBold"), (start.Q<Button>("desktop-quit-button"), "HvTrainerSans-Bold"),
+                     })
+            {
+                var font = part.resolvedStyle.unityFontDefinition.font;
+                Assert.IsNotNull(font, file);
+                Assert.AreEqual(file, font.name);
+                Assert.IsTrue("\u2713\u2717\u26A0\u26D4\u2139\u23F1".All(font.HasCharacter), file);
+            }
         }
 
         [UnityTest]

@@ -21,11 +21,11 @@ If two pages disagree: the safety basis first, then the frozen Godot game, then 
 | Cases | all 12, and all 4 emergencies | the same | the same |
 | Rules, points, texts, weather, order of stations | as Godot 3.3.0 | as Godot 3.3.0 | as Godot 3.3.0 |
 | Sounds and the worker's mood | as Godot 3.3.0, final | as Godot 3.3.0, final | the same sounds; of the worker one sees only the hands, so the mood is only heard |
-| Platform | Windows; Linux for tests | Windows is the goal, Linux works today; where the Windows build is made is open | Meta Quest 2, 3, 3S and Pro, one app on the headset |
+| Platform | Windows; Linux for tests | Windows is the goal, Linux works today; where the Windows build is made is open | Meta Quest 3 only (maintainer, 2026-12-30), one app on the headset |
 | Input | keyboard, mouse, gamepad, remote desktop | the same | two controllers, own steps, teleport |
-| Speed | 60 pictures a second at 1920 x 1080 | the same | 72 pictures a second on a Quest 2 |
+| Speed | 60 pictures a second at 1920 x 1080 | the same | 72 pictures a second on a Quest 3 |
 
-**Not included:** the safety assistant, web versions, the first Quest (2019), a realistic model of a person, and anything Godot 3.3.0 does not have.
+**Not included:** the safety assistant, web versions, any other headset than the Quest 3, a realistic model of a person, and anything Godot 3.3.0 does not have.
 
 **New wishes.** A wish for one desktop game counts for all of them, with the same values and texts. Unity and Unreal get it directly. The frozen Godot game changes only
 if the maintainer says so, as a new version (3.3.1 for a correction); its folder in `builds/` never changes.
@@ -109,13 +109,13 @@ From the play tests of December 2026, some quotes shortened. These points were w
 2. **Unreal desktop:** rounder worker with cloth and face, comparison picture by picture, every case and emergency to the report, Windows build, play test, release.
 3. **Godot VR (3.1.0):** first try on a headset (T-461), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). The simulated headset on GitHub (T-425) comes last.
 4. **Unity VR, then Unreal VR:** same controls, boards and comfort rules as Godot's app. No work before Godot's app has passed on a headset.
+5. **Godot 3.3.1:** small corrections, collected, only when the maintainer asks for them (T-480).
 
 A version is finished when section 13 of the [specification](desktop-spec.md#13-when-a-feature-is-finished) holds for each feature and the maintainer has accepted it. Then it gets
 a tag and, if wished, a folder in `builds/`, and is frozen.
 
 ## 6. Open questions for the maintainer
 
-- Which headset will be used for the first VR test?
 - Are dust mask and goggles worn under an arc face shield? Today: no.
 - Can damp ash on a 24 kV insulator cause a flashover, and who cleans the neighbouring bay? The texts hold either way.
 - Where is the Windows version of the Unreal game built?

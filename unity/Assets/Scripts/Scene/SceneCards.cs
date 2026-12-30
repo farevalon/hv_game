@@ -18,7 +18,7 @@ namespace HvGame.Game
         private readonly List<Card> _all = new List<Card>();
         private readonly List<Texture2D> _pictures = new List<Texture2D>();
         private Mesh? _middle, _foot;
-        private Texture2D? _spot;
+        private Texture2D? _spot, _shade;
 
         /// <summary>The cards of a scene; their materials are among <see cref="SceneLooks.Made"/>.</summary>
         public SceneCards(SceneLooks looks) => _looks = looks;
@@ -71,6 +71,21 @@ namespace HvGame.Game
             return card;
         }
 
+        /// <summary>A soft dark spot on the ground, hidden at first; it does not turn to the camera, whoever has it lays it down (T-483).</summary>
+        public MeshRenderer Flat(string name, Transform parent)
+        {
+            if (_shade == null)
+            {
+                _shade = Picture("Contact spot", 64, 64, (x, y) => new Color(0, 0, 0, (float)ShadeSpots.Pixel(Mathf.Sqrt(x * x + y * y))));
+            }
+            var renderer = SceneView.Renderer(name, parent, _middle ??= Quad("Card", -0.5f));
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.sharedMaterial = _looks.Shade(name, _shade);
+            renderer.enabled = false;
+            return renderer;
+        }
+
         /// <summary>A flame (T-417); <paramref name="seed"/> makes each another one.</summary>
         public Flame MakeFlame(string name, Transform parent, IReadOnlyList<Color> colours, double seed)
         {
@@ -112,7 +127,7 @@ namespace HvGame.Game
             {
                 SiteBuilder.DestroyNow(picture);
             }
-            foreach (var made in new UnityEngine.Object?[] { _middle, _foot, _spot })
+            foreach (var made in new UnityEngine.Object?[] { _middle, _foot, _spot, _shade })
             {
                 SiteBuilder.DestroyNow(made);
             }

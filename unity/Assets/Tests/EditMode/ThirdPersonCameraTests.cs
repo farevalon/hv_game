@@ -115,6 +115,8 @@ namespace HvGame.Tests
             Assert.AreEqual(0.7f, WorkerBlend.WalkTimeScale(0.5f), Eps);
             Assert.AreEqual(PlayerMotion.WalkSpeed / 1.8f, WorkerBlend.WalkTimeScale(PlayerMotion.WalkSpeed), Eps);
             Assert.AreEqual(1.0f, WorkerBlend.RunTimeScale(PlayerMotion.RunSpeed), Eps);
+            Assert.AreEqual(PlayerMotion.WalkSpeed / 1.31f, WorkerBlend.WalkPace(PlayerMotion.WalkSpeed), Eps); // the desktop game's (T-481)
+            Assert.AreEqual(PlayerMotion.RunSpeed / 3.13f, WorkerBlend.RunPace(PlayerMotion.RunSpeed), Eps);
         }
 
         [TestCase("CharacterArmature|Idle", "Idle", true)]

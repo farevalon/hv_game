@@ -64,6 +64,11 @@ namespace HvGame.UnityUi.Tests
 
             public ViewMode View { get; private set; } = ViewMode.Third;
 
+            /// <summary>The worker glides, as in T-483.</summary>
+            public bool Glides { get; init; }
+
+            public double? Stride => View == ViewMode.First ? null : Glides ? 0.1 : 0.4 * Math.Sin(2 * Math.PI * (_mover.X + _mover.Z) / 1.75);
+
             public double FrameSeconds => 1.0 / 60;
 
             public bool IsFree(double x, double z) => _mover.IsFree(x, z);
@@ -126,7 +131,7 @@ namespace HvGame.UnityUi.Tests
                         game.UseHeldTool(Aiming.HitFor(game, Aimed()), _mover.X, _mover.Z);
                         break;
                     case PlayKey.View when !flow.BlocksPlay:
-                        View = ViewMode.First;
+                        View = View == ViewMode.First ? ViewMode.Third : ViewMode.First;
                         break;
                     case >= PlayKey.Digit1:
                         game.SelectSlot(key - PlayKey.Digit1 + 1);
@@ -245,13 +250,22 @@ namespace HvGame.UnityUi.Tests
             }
         }
 
-        private static PureDriver Driver(long seed, string? release, bool blind = false, bool stuck = false,
+        /// <summary>T-483: all was right but the legs, and no test saw it.</summary>
+        [Test]
+        public void AWorkerWhoGlidesFailsTheRun()
+        {
+            var bot = new PlaythroughBot();
+            var error = Assert.ThrowsAsync<PlaythroughFailed>(() => bot.Play(Driver(42, "v2.0", glides: true)));
+            Assert.That(error!.Message, Does.Contain("glides"));
+        }
+
+        private static PureDriver Driver(long seed, string? release, bool blind = false, bool stuck = false, bool glides = false,
             string? weather = null, bool freeOrder = false, Action<string, UiFlow>? seen = null)
         {
             var pool = RepoData.Pool;
             var (cases, emergency) = Selection.SelectRun(pool, seed, release);
             return new PureDriver(RunPlan.For(pool, cases, emergency, seed, Scene.Value,
-                weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck, Seen = seen };
+                weather == null ? null : Selection.RunWeather(pool, seed, weather), freeOrder), $"seed {seed}") { Blind = blind, ContinueIsStuck = stuck, Glides = glides, Seen = seen };
         }
 
         /// <summary>The seeds of the whole pool's traces: between them every case and every emergency.</summary>

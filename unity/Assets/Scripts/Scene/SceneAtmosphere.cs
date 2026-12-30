@@ -476,10 +476,8 @@ namespace HvGame.Game
             var mesh = _rims = new Mesh { name = "Contact shade" };
             Shade(run);
             _made.Add(mesh);
-            const int columns = ContactRim.Columns, rows = ContactRim.Rows;
-            var fade = new Texture2D(columns, rows, TextureFormat.RGBA32, false) { name = "Contact shade", wrapMode = TextureWrapMode.Clamp };
-            fade.SetPixels32(Enumerable.Range(0, columns * rows)
-                .Select(i => new Color32(0, 0, 0, (byte)(255 * ToneMap.Opacity(ContactRim.Pixel(i % columns, i / columns), 0, SceneSurfaces.GravelSeen)))).ToArray());
+            var fade = new Texture2D(1, ContactRim.Rows, TextureFormat.RGBA32, false) { name = "Contact shade", wrapMode = TextureWrapMode.Clamp };
+            fade.SetPixels32(Enumerable.Range(0, ContactRim.Rows).Select(row => new Color32(0, 0, 0, (byte)(255 * ContactRim.Pixel(row)))).ToArray());
             fade.Apply(false, true);
             _made.Add(fade);
             var renderer = SceneView.Renderer("Contact shade", transform, mesh);
