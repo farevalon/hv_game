@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity desktop: compared with Godot picture by picture (T-463) (link follows)
+
+- Fixed: the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher had a spike from their corner.
+- Fixed: the pictures of the scripted play show what the thermographic camera sees; until now that part was black.
+- New table in [Unity for the desktop](https://farevalon.github.io/hv_game/unity-desktop/): every difference between the two games, accepted, corrected or with a task (T-475 to T-477).
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Guidelines for Unity, Unreal and the VR versions (T-474)
 
 - New page [Guidelines](https://farevalon.github.io/hv_game/desktop-guidelines/): what belongs to each version, how it is developed, how code is commented, and what the maintainer said in the play tests

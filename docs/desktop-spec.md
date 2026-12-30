@@ -183,7 +183,7 @@ still near danger. It is for the eye and the ear only and never comes from the s
 | Quiet volcano | ✅ T-451 | ✅ T-452 | 🔨 in review (T-18) |
 | Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | 🔨 in review (T-20, T-31) |
 | Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | 🔨 in review (T-15) |
-| Heat map of everything | ✅ T-444 | ✅ T-445 | 🔨 in review (T-17) |
+| Heat map of everything | ✅ T-444 | 🔨 T-445: right in its own views, not yet seen in the panel (T-463) | 🔨 in review (T-17) |
 
 The numbers in the Unreal column belong to the task board of its own repository.
 

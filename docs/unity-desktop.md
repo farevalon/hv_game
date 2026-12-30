@@ -187,6 +187,35 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
   needs the emission flag; `tests/test_unity_stripping.py` checks it.
 
+### Comparison with Godot 3.3.0, picture by picture
+
+State: 2026-12-30 (T-463). Godot's pictures are CI's of the frozen version (run 52723507635). CI draws no pictures of Unity, so Unity's are from the graphics card, of the builds of December 29 and 30: older
+than today's code. Rows with "new picture" wait for pictures of a build of today. Same seed (42), same places. Numbers are the brightness or colour on the screen, 0 to 255, the median of a small area.
+
+| View | Difference in Unity | Decision |
+|---|---|---|
+| Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
+| Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | open, T-475 |
+| Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | open, T-475 |
+| Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | open, T-475 |
+| Station, gate | almost no dark rim at the feet of fence posts and masts | open, T-475 |
+| Building outside the fence | a smooth gray wall instead of rough beige plaster | open, T-476 |
+| Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | open, T-477 |
+| Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
+| Emergency with the camera in hand | the camera's picture in the panel is black. The scripted play had not drawn it; the views `heat-*` are right | the scripted play is corrected (T-463); new picture, and once in a window |
+| Heat picture, stations and transformer, rain and ash | none in colours; Unity's own views stand closer | accepted |
+| Haze | the volcano is not to be seen; the picture is older than the volcano (T-452) | new picture |
+| Heavy rain | puddles mirror more sky and are lighter than the ground; Godot's are darker | accepted: tone curve and wet ground (below) |
+| After the thunderstorm | puddles look like shadows, without the sky in them; the picture is older than the last change of the reflections | new picture |
+| Snow, ash | patches are larger and softer, the snow is an even light gray | accepted: tone curve |
+| Snow in front of the control kiosk | the ground under its roof is bare; Godot draws snow there | accepted: nothing lies under a roof ([Weather](weather.md)) |
+| Snow, ash, equipment | none that matters: insulators and warm transformers carry no snow, ash lies on them | accepted |
+| Eruption | the glow in the column is a little redder | accepted |
+| Van | its stripe is yellow, Godot's looks orange; both have the same colour in the code | accepted; T-475 may change it |
+| Worker: face, mask and goggles, four gestures (hands, thumb, forehead, drink), burning on the ground | none that matters besides the trousers | accepted |
+
+Not compared yet, because no picture of Unity exists: the stations of C02, C03, C04, C08, C09, C10 and C12, the emergencies E01, E02 and E03, the gestures in rain and ash, the mood list on the start screen, and the panels in today's build.
+
 ### The thermographic camera's picture
 
 With the thermographic camera in hand (first person or third), its viewfinder shows the heat of the whole site as in version 3 (T-445, `Scripts/Scene/HeatView.cs`):
@@ -319,5 +348,5 @@ project that links these files, as `godot/tests` does.
 | Numbers in the file have five decimals, the traces more | compare station input within 0.00001 m, not exactly; the rules themselves stay at 1e-9 |
 | Something is mirrored only half | tests on text sides, headings and the worked example; then a screenshot next to version 3 |
 | Thousands of small parts slow the game down | share meshes and materials, join the details of a station into one mesh per look; measure in T-416 |
-| Materials look different from Godot | expected: compare picture by picture in T-421 |
+| Materials look different from Godot | see the comparison with Godot 3.3.0 above; open points T-475 to T-477 |
 | The file also lands in the WebGL build | about 0.4 MB before compression; leave it out there if the 40 MB budget gets tight |

@@ -62,9 +62,6 @@ namespace HvGame.Game
                         case PictureStepKind.Line:
                             painter.LineTo(At(step.End));
                             break;
-                        case PictureStepKind.Quadratic:
-                            painter.QuadraticCurveTo(At(step.First), At(step.End));
-                            break;
                         case PictureStepKind.Cubic:
                             painter.BezierCurveTo(At(step.First), At(step.Second), At(step.End));
                             break;

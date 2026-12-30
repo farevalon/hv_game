@@ -16,9 +16,6 @@ namespace HvGame.Game
         /// <summary>A straight line to the end point.</summary>
         Line,
 
-        /// <summary>A quadratic curve with one control point.</summary>
-        Quadratic,
-
         /// <summary>A cubic curve with two control points.</summary>
         Cubic,
 
@@ -44,7 +41,7 @@ namespace HvGame.Game
         /// <summary>Where it ends.</summary>
         public (double X, double Y) End { get; }
 
-        /// <summary>The first control point.</summary>
+        /// <summary>The first control point of a cubic curve.</summary>
         public (double X, double Y) First { get; }
 
         /// <summary>The second control point of a cubic curve.</summary>
@@ -200,8 +197,9 @@ namespace HvGame.Game
                     case 'Q':
                     case 'T': // the control point mirrored at the last end
                         control = command == 'Q' ? (Next(), Next()) : (2 * at.X - control.X, 2 * at.Y - control.Y);
+                        var from = at;
                         at = (Next(), Next());
-                        steps.Add(new PictureStep(PictureStepKind.Quadratic, at, control));
+                        steps.Add(new PictureStep(PictureStepKind.Cubic, at, Third(from, control), Third(at, control)));
                         curved = true;
                         break;
                     case 'Z':
@@ -219,6 +217,11 @@ namespace HvGame.Game
             }
             return steps;
         }
+
+        // The same curve as a cubic one: its control points lie two thirds of the way from each end to the quadratic one's. Unity's painter gets no quadratic
+        // curves: a closed outline that began with one had a spike to the corner of the picture (seen in the pictures of T-463: helmet, face shield, camera).
+        private static (double X, double Y) Third((double X, double Y) end, (double X, double Y) control) =>
+            (end.X + (control.X - end.X) * 2 / 3, end.Y + (control.Y - end.Y) * 2 / 3);
 
         private static List<PictureStep> Rect(double x, double y, double w, double h, double r)
         {

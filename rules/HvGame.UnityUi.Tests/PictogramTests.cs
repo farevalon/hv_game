@@ -60,6 +60,30 @@ namespace HvGame.UnityUi.Tests
         }
 
         /// <summary>
+        /// Curves with one control point reach Unity's painter as the same curve with two (T-463): with the painter's own quadratic curve, closed
+        /// outlines had a spike to the corner of the picture.
+        /// </summary>
+        [Test]
+        public void AQuadraticCurveIsDrawnAsTheSameCubicOne()
+        {
+            var steps = PictureShapes.Parse("<svg viewBox=\"0 0 64 64\"><path d=\"M10 40Q10 4 34 10T60 40Z\" fill=\"#FF0000\"/></svg>").Single().Steps;
+            Assert.That(steps.Select(s => s.Kind), Is.EqualTo(new[] { PictureStepKind.Move, PictureStepKind.Cubic, PictureStepKind.Cubic, PictureStepKind.Close }));
+            var from = (X: 10.0, Y: 40.0);
+            foreach (var (step, control) in new[] { (steps[1], (X: 10.0, Y: 4.0)), (steps[2], (X: 58.0, Y: 16.0)) }) // T mirrors the control point
+            {
+                for (var t = 0.0; t <= 1; t += 0.125)
+                {
+                    var u = 1 - t;
+                    double Cubic(double a, double b, double c, double d) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+                    double Quadratic(double a, double b, double c) => u * u * a + 2 * u * t * b + t * t * c;
+                    Assert.That(Cubic(from.X, step.First.X, step.Second.X, step.End.X), Is.EqualTo(Quadratic(from.X, control.X, step.End.X)).Within(1e-9));
+                    Assert.That(Cubic(from.Y, step.First.Y, step.Second.Y, step.End.Y), Is.EqualTo(Quadratic(from.Y, control.Y, step.End.Y)).Within(1e-9));
+                }
+                from = step.End;
+            }
+        }
+
+        /// <summary>
         /// All pictures at the sizes of the cards and the status panel on a 1280 and a 1920 pixel wide screen, to look at:
         /// HVGAME_ICON_SHEET=/tmp/icons.svg dotnet test tests --filter ContactSheet
         /// </summary>
@@ -99,7 +123,6 @@ namespace HvGame.UnityUi.Tests
                 {
                     PictureStepKind.Move => "M" + P(s.End),
                     PictureStepKind.Line => "L" + P(s.End),
-                    PictureStepKind.Quadratic => $"Q{P(s.First)} {P(s.End)}",
                     PictureStepKind.Cubic => $"C{P(s.First)} {P(s.Second)} {P(s.End)}",
                     _ => "Z",
                 }));
