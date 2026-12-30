@@ -32,7 +32,8 @@ CONTROLS = {
     "joy:DpadLeft": "dpad/left",
     "joy:DpadRight": "dpad/right",
 }
-# Godot's action, Unity's. A button is a value above zero, which CycleTool takes as the wheel turned up: the previous tool.
+# Godot's action, Unity's. A button is a value above zero, which CycleTool takes as the wheel turned up:
+# the previous tool.
 NAMES = {
     "Forward": "Move",
     "Back": "Move",

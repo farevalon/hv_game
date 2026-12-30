@@ -27,8 +27,8 @@ It prints the player's log and needs no Editor.
 
 ``shots`` (T-421) starts it with ``-batchmode --shots=FOLDER`` (``SceneShots.cs``): 1920 x 1080 pictures of the start,
 every station, the transformer and the land outside, to compare with version 3's. It needs a GPU but opens no window;
-``--window`` opens one. ``--pool-views`` (T-499) takes every station and emergency of the whole pool instead. The log and every picture are checked; the
-same time limit.
+``--window`` opens one. ``--pool-views`` (T-499) takes every station and emergency of the whole pool instead. The log
+and every picture are checked; the same time limit.
 
 ``playthrough`` (T-419) starts it with ``-batchmode --playthrough=FOLDER`` (``DesktopPlaythrough.cs``), which plays the
 run of ``--seed`` and ``--release`` with the player's own input to a passed report. It fails like ``smoke``, on less
@@ -740,7 +740,9 @@ def build_parser() -> argparse.ArgumentParser:
     shots.add_argument("folder", type=Path)
     shots.add_argument("--seed", type=int, default=42)
     shots.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
-    shots.add_argument("--pool-views", action="store_true", help="every station and emergency of the whole pool, not one run")
+    shots.add_argument(
+        "--pool-views", action="store_true", help="every station and emergency of the whole pool, not one run"
+    )
     shots.add_argument("--window", action="store_true", help="in a window, if the player finds no GPU without one")
     play = sub.add_parser("playthrough", help="play a run of a built desktop player to its report (no Editor)")
     play.add_argument("player", type=Path)
@@ -766,7 +768,8 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             return command_smoke(player_of(args), args.seed, args.release, limit)
         if args.command == "shots":
             limit = timeout_seconds(env, DEFAULT_SMOKE_TIMEOUT_S, "HVGAME_UNITY_SMOKE_S")
-            seed, release = (1, "") if args.pool_views else (args.seed, args.release)  # the first run of ShotPlan.PoolSeeds
+            # --pool-views starts with the first run of ShotPlan.PoolSeeds
+            seed, release = (1, "") if args.pool_views else (args.seed, args.release)
             return command_shots(player_of(args), args.folder.resolve(), seed, release, args.window, limit)
         if args.command == "playthrough":
             limit = timeout_seconds(env, DEFAULT_PLAY_TIMEOUT_S, "HVGAME_UNITY_PLAY_S")

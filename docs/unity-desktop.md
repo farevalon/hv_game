@@ -265,7 +265,30 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Van | its stripe is yellow, Godot's looks orange; both have the same colour in the code | Godot's curve is used now (T-475); new picture |
 | Worker: face, mask and goggles, four gestures (hands, thumb, forehead, drink), burning on the ground | none that matters besides the trousers | accepted |
 
-Not compared yet, because no picture of Unity exists: the stations of C02, C03, C04, C08, C09, C10 and C12, the emergencies E01, E02 and E03, the gestures in rain and ash, the mood list on the start screen, and the panels in today's build.
+The other stations of the whole pool (T-499), the build of 2026-12-30 beside CI's pictures of Godot of the same day:
+
+| View | Result |
+|---|---|
+| C03, C08, C09 and C10 from the approach, same seed and place | no difference in shapes, colours, signs and shadows; Unity's pictures have no panels and no frame around the aimed part |
+| Heat picture of C02, C03, C04, C08, C10, C12, E01 and E03 | the same colours for the same parts; the places differ, so sizes and edges are not compared |
+| C02, C04, C12, E01, E02 and E03 from the approach | only looked at in Unity, nothing wrong seen; no picture of Godot from the same place yet |
+
+Not compared yet, they need a build with `--pool-views`: the approaches of C04 and C12, every working place, the open disconnector (C02), the back of C12, the casualty's poses (C10), lamp
+and effect of the emergencies, the dark section, the heat picture of C09 and E02, and the heat picture in its panel. Also open: the gestures in rain and ash, the mood list on the start screen, and the
+panels in today's build.
+
+### Speed on a graphics card
+
+`--benchmark` at 1920 x 1080 in high quality, seed 42, release v2.0, without a window, build of 2026-12-30 (T-462). Without a window nothing waits for a screen, so these figures show the reserve, not what a player sees.
+
+| Weather | Pictures a second, slowest and fastest view | With the camera in hand | Longest picture in the measured views | Longest in the first 2 s |
+|---|---|---|---|---|
+| Extreme heat | 1126 to 1187 | 1175 | 10 ms | **278 ms** |
+| Volcanic ash | 1233 to 1300 | 1167 | 10 ms | **171 ms** |
+
+The long first picture is above the limit of 100 ms. Probable cause, not proven: the benchmark pressed Start at once, so the materials were prepared in the first picture of the run and not behind the start
+screen. It waits for them now; a new build has to show whether the long picture is gone. Not measured yet: the other five weathers, medium quality, a change of the quality before the run, and a window.
+The sounds of a run take 23 to 28 ms and the worker's voice 94 ms on a quiet PC.
 
 ### The thermographic camera's picture
 
