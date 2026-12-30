@@ -128,7 +128,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | cost of each graphics level | `Scripts/Scene/SceneQuality` (the table), `Settings/URP-Desktop-*.asset` (the renderer's part) |
 | surfaces: textures, relief, gloss, wear | `SceneSurfaces`, painted parts in `SceneData/SurfacePictures` |
 | sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
-| what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces |
+| what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces, which mirror it 1.75 times as strong (T-496) |
 | the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
 | tone mapping | `ToneMap` (Godot's curve), `SceneCurve` (gives it to the renderer), `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
 | walls outside | `Land.Walls`, `SceneSurfaces.Plaster` |
@@ -200,7 +200,10 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **The slow change of a surface** (T-475): Godot takes these colours for sRGB too, so its gravel keeps only 0.75 of its colour, slabs 0.85, the walkway 0.9 (`SurfacePictures.Worn`). `SurfacePictures.OnLit` and
   `ToneMap.OnLit` take 0.02 from every colour that is no metal: Unity's Lit shader mirrors 0.04 of the light on every surface, Godot far less, which made dark surfaces light.
 - **Calculated before it is drawn** (T-475): `PictureTests` compares both games' colours of the main surfaces in every weather, in sun and shade (`PictureModel`: both renderers' formulas). In the shade they differ by less than 13 of 255 in
-  brightness, in the sun by less than 18: Godot adds the sun to the finished picture, Unity adds light. The gravel is also compared with measured areas of Godot's pictures.
+  brightness, in the sun by less than 20: Godot adds the sun to the finished picture, Unity adds light. The gravel is also compared with measured areas of Godot's pictures.
+- **Mirrored sky** (T-496): Godot's pictures show it stronger than its formula says: three times on paint and gravel (its own `SceneLightTests`), twice on steel, measured on the gate post in seven weathers. The cause is
+  not known. `SkyMirror.RoughStrength` does the same for everything rougher than 0.35; puddles and glass show the sky itself. Gravel, slabs and walkway give up 5 to 10 % of their own colour for it.
+- **Haze** (T-496): Godot's rises as an S-curve, the renderer's as a straight line. `Atmosphere.FogFromM` and `FogFullM` are the ends of the line that comes closest, 0.04 at most.
 - **Back of the head** (T-478): the face is laid on from the front. In Godot it goes right through, so that a mouth shows on the neck. Here `WorkerShape.Turned` puts the back on the second half of
   `WorkerPaint.Head`, plain skin with the neck's shade. The casualty uses the same.
 - **Plaster outside** (T-476): the walls of the building have the concrete picture in metres, in Godot's colour. A small detail picture makes them darker at the foot and below the roof. Nothing lies on them; snow and ash hang over the
@@ -220,7 +223,10 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 |---|---|---|
 | Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
 | Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); new picture |
-| Far trees in haze | a little less green: Godot adds the sun's light after the haze, Unity before it | open: it would need a haze of its own for the plants |
+| Far trees in haze | darker, as the haze rose as a straight line instead of an S-curve | corrected (T-496); new picture |
+| Sunny side of far trees in haze | a little less green: Godot adds the sun's light after the haze, Unity before it | open: it would need a haze of its own for the plants |
+| Posts, masts, housings in the shade | darker and browner: a steel face in the shade 80 88 100 instead of 96 105 115 | corrected (T-496): rough surfaces mirror more sky; new picture |
+| Walkway and slabs in the sun | yellower and up to a tenth lighter (157 156 154 instead of 136 141 143) | partly corrected (T-496); new picture |
 | Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | corrected (T-475); new picture |
 | Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; new picture |
 | Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; new picture |
@@ -238,7 +244,7 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Worker walks after V, V or the van | glides in one pose | corrected (T-483); new picture |
 | Ground under the shoes and a lying body | no dark contact spot | corrected (T-483): Godot's spots; new picture |
 | Worker's place | 9 cm too far forward | corrected (T-483) |
-| Meadow behind the fence in normal weather | browner, Godot is dark olive | open: the wires in front of it mix with its colour |
+| Meadow behind the fence in normal weather | browner, Godot is dark olive | corrected (T-496): its green was 4 to 14 of 255 too low, the wires were right; new picture |
 | Worker walks | the feet slide a little: the clip played at 1.8 instead of 1.31 m/s | corrected (T-481) |
 | Signs in the world | another font, the computer's | corrected (T-482): the panels' letters; new picture |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |

@@ -100,6 +100,18 @@ namespace HvGame.SceneData
         /// <summary>From here on everything has the colour of the haze, metres.</summary>
         public double HazeFullM { get; private set; }
 
+        /// <summary>The part of the way that is cut off at both ends (<see cref="FogFromM"/>).</summary>
+        private const double HazeEnds = 0.11;
+
+        /// <summary>
+        /// Where the renderer's even haze begins and is full (T-475): version 3's rises slowly, then fast, then slowly (smoothstep), and the straight line that comes closest to it,
+        /// 0.04 at most, begins later and is full earlier. With the same ends the far woods were too dark and near things a little pale.
+        /// </summary>
+        public double FogFromM => HazeFromM + HazeEnds * (HazeFullM - HazeFromM);
+
+        /// <inheritdoc cref="FogFromM"/>
+        public double FogFullM => HazeFullM - HazeEnds * (HazeFullM - HazeFromM);
+
         /// <summary>How wet the ground is, 0-1.</summary>
         public double Wetness { get; private set; }
 

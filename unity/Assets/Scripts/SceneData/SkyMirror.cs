@@ -28,7 +28,8 @@ namespace HvGame.SceneData
 
     /// <summary>
     /// The sky of an <see cref="Atmosphere"/> as the six pictures that metal and gloss mirror (T-421), with a smaller and softer one for every step of
-    /// roughness. They hold the light that is shown as the sky's colour (<see cref="ToneMap"/>), so a perfect mirror shows the sky itself. Pure.
+    /// roughness. They hold the light that is shown as the sky's colour (<see cref="ToneMap"/>), so a perfect mirror shows the sky itself; rough things mirror it stronger
+    /// (<see cref="RoughStrength"/>). Pure.
     /// </summary>
     public static class SkyMirror
     {
@@ -63,7 +64,25 @@ namespace HvGame.SceneData
             {
                 sharp.Add(Half(sharp[sharp.Count - 1], s));
             }
-            return sharp.Select((picture, level) => level == 0 ? picture : Soften(sharp, side, level)).ToList();
+            return sharp.Select((picture, level) => level == 0 ? picture : Stronger(Soften(sharp, side, level), Strength(level))).ToList();
+        }
+
+        /// <summary>
+        /// Rough things mirror the sky this much stronger than it is (T-475). Version 3's pictures show its own mirrored sky two to three times as strong as its formula says
+        /// (measured, the cause is not known); without it posts, housings and gravel are too dark and too brown in the shade. Fitted in <c>PictureTests</c>.
+        /// </summary>
+        public const double RoughStrength = 1.75;
+
+        /// <summary>The strength of a level: mirrors and puddles (the first two) show the sky itself, from the fourth on (roughness 0.35: all paint and zinc) it is <see cref="RoughStrength"/>.</summary>
+        public static double Strength(int level) => 1 + (RoughStrength - 1) * Math.Max(0, Math.Min(1, (level - 1) / 2.0));
+
+        private static float[] Stronger(float[] picture, double strength)
+        {
+            for (var i = 0; i < picture.Length; i++)
+            {
+                picture[i] *= i % Channels == Channels - 1 ? 1 : (float)strength;
+            }
+            return picture;
         }
 
         /// <summary>The pictures between two skies of the same size: <paramref name="share"/> 0 is the first, 1 the second.</summary>

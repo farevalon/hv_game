@@ -110,8 +110,8 @@ namespace HvGame.Game
             _ambient = Probe(For(air).Ambient.GetAwaiter().GetResult().Probe);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = (float)air.HazeFromM;
-            RenderSettings.fogEndDistance = (float)air.HazeFullM;
+            RenderSettings.fogStartDistance = (float)air.FogFromM;
+            RenderSettings.fogEndDistance = (float)air.FogFullM;
             _storm = (0, 0);
             Follow();
             ShowSky(false); // at once, if it is there
@@ -379,8 +379,8 @@ namespace HvGame.Game
             RenderSettings.ambientProbe = (near > 0 ? _ambient * (1 - near) + _nearAmbient * near : _ambient) * (share * (1 + AmbientLift * light));
             ShowMirror(false);
             RenderSettings.reflectionIntensity = Mathf.Min(share * (float)StormMirror.Of(near, _nearShare).Strength * (1 + MirrorLift * light), 1);
-            RenderSettings.fogStartDistance = Between(Air.HazeFromM, there.HazeFromM);
-            RenderSettings.fogEndDistance = Between(Air.HazeFullM, there.HazeFullM);
+            RenderSettings.fogStartDistance = Between(Air.FogFromM, there.FogFromM);
+            RenderSettings.fogEndDistance = Between(Air.FogFullM, there.FogFullM);
             RenderSettings.fogColor = Behind(Air.Haze, there.Haze, near, share); // with the sky, so that the horizon stays closed
             if (_sky != null)
             {

@@ -12,6 +12,14 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop: steel, meadow and haze as in Godot (T-496) (link follows)
+
+- Posts, masts, housings and the walkway mirror more of the sky: in the shade they are lighter and bluer, as in the Godot game. Its pictures show the sky two to three times as strong as its own formula says.
+- The meadow behind the fence is greener, no longer brown.
+- The haze rises slowly, then fast, as in Godot: far woods are paler, near things a little clearer.
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: the worker walks instead of gliding (T-483) ([#111](https://github.com/farevalon/hv_game/pull/111))
 
 - Fixed: after first person (V) or the van the worker glided over the ground without moving the legs, until the next run. Unity stops the animation of a model that is switched off; it is started again now.
