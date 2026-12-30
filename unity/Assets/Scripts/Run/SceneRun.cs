@@ -79,6 +79,11 @@ namespace HvGame.Game
             Site.Obstacles().Values.Concat(Stations.SelectMany(s => s.Obstacles().Values)).Select(b => b.ToRules())
                 .Concat(Game.Shelter is { } van ? new[] { van.Box } : Array.Empty<Box>()).ToList();
 
+        /// <summary>What has a dark rim on the ground where it stands now (<see cref="ContactRim"/>): the site, the equipment and the van, but not a casualty (T-499).</summary>
+        public List<Extent> Shaded() =>
+            Site.Obstacles().Values.Concat(Stations.SelectMany(s => s.Equipment()))
+                .Concat(Game.Shelter is { } van ? new[] { Van.Of(van).Ground } : Array.Empty<Extent>()).ToList();
+
         /// <summary>
         /// The rules' event <c>effect</c>: changes the station and gives the rules its targets again, as they may have moved
         /// (main.js <c>Object.assign(game.stations[i].targets, ...)</c>). Returns the station.

@@ -214,6 +214,7 @@ namespace HvGame.SceneData.Tests
         [Test]
         public void NoRimAroundTheCasualty()
         {
+            static string Text(Extent box) => FormattableString.Invariant($"{box.Low.X} {box.Low.Y} {box.Low.Z} {box.High.X} {box.High.Y} {box.High.Z}");
             var pool = SceneFixtures.GamePool;
             foreach (var kase in pool.Cases)
             {
@@ -226,6 +227,11 @@ namespace HvGame.SceneData.Tests
                         run.ApplyEffect(0, target);
                     }
                     Assert.That(station.Obstacles().Count - station.Equipment().Count(), Is.EqualTo(kase.Id == "C10" ? 1 : 0), $"{kase.Id} {target}");
+                    var casualty = station.Obstacles().Values.Except(station.Equipment()).Select(Text).Where(b => !station.Equipment().Select(Text).Contains(b)).ToList();
+                    var shaded = run.Shaded().Select(Text).ToList();
+                    Assert.That(casualty, Has.Count.EqualTo(kase.Id == "C10" ? 1 : 0));
+                    Assert.That(shaded.Intersect(casualty), Is.Empty, $"{kase.Id} {target}: what the view draws");
+                    Assert.That(station.Equipment().Select(Text), Is.SubsetOf(shaded));
                     Assert.That(station.Equipment().Any(ContactRim.Stands), $"{kase.Id} {target}: the equipment keeps its rim");
                 }
             }
