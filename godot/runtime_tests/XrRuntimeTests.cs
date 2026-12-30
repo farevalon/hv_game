@@ -79,12 +79,12 @@ namespace HvGame.RuntimeTests
             AssertThat(struck).IsEqual(0);
         }
 
-        /// <summary>The main scene with a headset whose signals the test sends, in play.</summary>
-        private static async Task<(Main Main, OpenXRInterface Xr, XrRig Rig)> Headset()
+        /// <summary>The main scene with a headset whose signals the test sends, in play, in the weather <paramref name="weather"/> (null: the seed's).</summary>
+        private static async Task<(Main Main, OpenXRInterface Xr, XrRig Rig)> Headset(string? weather = null)
         {
             var xr = new OpenXRInterface();
             var main = AutoFree(GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<Main>())!;
-            main.Settings = new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2")));
+            main.Settings = new UserSettings(new XrSettings(new MemorySettingsStore())) { WeatherAsked = weather };
             main.HeadsetOf = parent =>
             {
                 var session = XrSession.Of(xr);
@@ -99,6 +99,99 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
             AssertThat(main.World.Actions.Running).IsTrue();
             return (main, xr, rig);
+        }
+
+        [TestCase]
+        public async Task TheQualitiesOfTheHeadsetKeepThePictureInOnePass()
+        {
+            var (main, _, _) = await Headset("normal");
+            var world = main.World!;
+            Node3D? Ground() => world.GetNodeOrNull<Node3D>("Ground shadow");
+            async Task Choose(QualityLevel level)
+            {
+                world.SetQuality(level);
+                await RuntimeWorld.PhysicsFrames(2);
+                AssertThat(main.GetViewport().Msaa3D).IsEqual(Viewport.Msaa.Msaa4X);
+                AssertThat(main.GetViewport().Scaling3DScale).IsEqual(1f); // another size would need a second pass; XrHeadset.PictureScale does not
+                AssertThat(world.Environment.SsaoEnabled).IsFalse();
+            }
+            AssertThat(main.Ui.Settings.Quality).IsEqual(XrHeadset.Quality);
+            AssertThat(Ground() != null).IsTrue(); // as the player finds it
+            await Choose(QualityLevel.High);
+            AssertThat(world.Sun.ShadowEnabled && world.Environment.AdjustmentEnabled).IsTrue();
+            AssertThat(Ground() == null).IsTrue();
+            await Choose(QualityLevel.Low);
+            AssertThat(world.Sun.ShadowEnabled || world.Environment.AdjustmentEnabled || Ground() != null).IsFalse();
+            await Choose(QualityLevel.Medium);
+            AssertThat(world.Sun.ShadowEnabled || world.Environment.AdjustmentEnabled).IsFalse();
+            AssertThat(Ground()!.GetChild(Ground()!.GetChildCount() - 1) is Node3D { Visible: false }).IsTrue(); // no rim without a body
+        }
+
+        [TestCase("normal", false)]
+        [TestCase("haze", false)]
+        [TestCase("heavy_rain", true)]
+        [TestCase("thunderstorm", true)]
+        [TestCase("extreme_heat", true)]
+        [TestCase("snow", true)]
+        [TestCase("volcanic_ash", true)]
+        public async Task EveryWeatherIsThereWithItsHeatPictureAndTheMoodsVoice(string weather, bool extreme)
+        {
+            var (main, _, rig) = await Headset(weather);
+            var (world, game) = (main.World!, main.World!.Run.Game);
+            AssertThat(game.Weather!.Id).IsEqual(weather);
+            AssertThat(world.Precipitation != null).IsEqual(weather is "heavy_rain" or "thunderstorm" or "snow" or "volcanic_ash");
+            AssertThat(world.Film != null).IsEqual(weather is "snow" or "volcanic_ash");
+            AssertThat(world.Storm != null).IsEqual(weather == "thunderstorm");
+            AssertThat(world.Shimmer == null).IsTrue(); // never in a headset
+            AssertThat(world.GetNodeOrNull("Ground shadow") != null).IsEqual(world.Look.Shadows); // no sun, no shadow
+            AssertThat(MoodChoice.ShowsIn(game.Weather.Id)).IsEqual(extreme);
+            AssertThat(main.Ui.Mood != null).IsTrue();
+            var (view, x, z) = (rig.Camera.GlobalTransform, world.Actions.X, world.Actions.Z);
+
+            game.Equipped.Add(ViewfinderModel.Tool); // the picture looks where the right hand points
+            game.Held = ViewfinderModel.Tool;
+            rig.Pointer.Transform = new Transform3D(new Basis(Vector3.Up, 1), new Vector3(0.2f, 1.2f, -0.3f));
+            AssertThat(await RuntimeWorld.Until(() => main.Ui.Finder.Visible)).IsTrue();
+            var camera = RuntimeWorld.All<Camera3D>(world.Heat).Find(c => (c.CullMask & HeatView.Layer) != 0)!;
+            AssertThat((double)camera.GlobalPosition.DistanceTo(rig.Pointer.GlobalPosition)).IsLess(0.05);
+            AssertThat((double)camera.GlobalBasis.Z.Dot(rig.Pointer.GlobalBasis.Z)).IsGreater(0.99);
+            AssertThat((rig.Camera.CullMask & HeatView.Layer) == 0).IsTrue();
+            NoKeys(rig.Screen!);
+
+            if (world.Storm != null) // it darkens, rains and passes; nothing of it moves the view
+            {
+                foreach (var (phase, seconds) in new[] { ("near", 90.0), ("sheltered", 4.0), ("passed", 6.0) })
+                {
+                    main.Ui.ShowStorm(phase, seconds);
+                    await RuntimeWorld.Frames(3);
+                }
+            }
+            AssertThat(System.Math.Abs(world.Actions.X - x) + System.Math.Abs(world.Actions.Z - z)).IsLess(0.01);
+            AssertThat((double)rig.Camera.GlobalPosition.DistanceTo(view.Origin)).IsLess(0.01);
+            AssertThat((double)rig.Camera.GlobalBasis.Z.Dot(view.Basis.Z)).IsGreater(0.9999);
+        }
+
+        [TestCase]
+        public async Task TheHandsRayChoosesWeatherMoodAndOrder()
+        {
+            var (main, _, _) = await Headset("snow");
+            main.StartRun(42); // back on the start screen
+            await RuntimeWorld.Frames(3);
+            AssertThat(main.Ui.Flow!.Dialog).IsEqual(Dialog.Start);
+            Button Of(string name) => RuntimeWorld.All<Button>(main.Ui.PanelOf(Dialog.Start)).Find(b => b.Name == name)!;
+            var before = main.World;
+            Of("Weather").EmitSignal(BaseButton.SignalName.Pressed); // a list cannot open there: the button goes to the next one
+            AssertThat(await RuntimeWorld.Until(() => main.World != before)).IsTrue();
+            await RuntimeWorld.Frames(2);
+            AssertThat(main.World!.Run.Game.Weather!.Id).IsEqual("volcanic_ash");
+            var mood = Of("Mood").Text;
+            Of("Mood").EmitSignal(BaseButton.SignalName.Pressed);
+            AssertThat(Of("Mood").Text == mood).IsFalse();
+            before = main.World;
+            RuntimeWorld.All<CheckBox>(main.Ui.PanelOf(Dialog.Start)).Find(b => b.Text == StartModel.FreeLabel)!.ButtonPressed = true;
+            AssertThat(await RuntimeWorld.Until(() => main.World != before)).IsTrue();
+            AssertThat(main.World!.Run.Game.FreeOrder).IsTrue();
+            AssertThat(main.Ui.Flow!.Release == null).IsTrue(); // all 12 cases
         }
 
         [TestCase]
@@ -165,9 +258,9 @@ namespace HvGame.RuntimeTests
         {
             var (world, rig) = await Load();
             var ui = new UiRoot();
-            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))))!;
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!;
             await RuntimeWorld.Add(screen);
-            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
+            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore())));
             world.Connect(ui);
             rig.Screen = screen;
             AssertThat(await RuntimeWorld.Until(() => screen.Dialogs.Visible)).IsTrue();
@@ -440,9 +533,9 @@ namespace HvGame.RuntimeTests
             world.Headset!.Input = () => default;
             await RuntimeWorld.Add(world);
             var ui = new UiRoot();
-            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))))!; // the rig does not know it: the test places the boards
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!; // the rig does not know it: the test places the boards
             await RuntimeWorld.Add(screen);
-            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore(), XrHeadset.Of("Quest 2"))));
+            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore())));
             world.Connect(ui);
             await RuntimeWorld.Frames(3);
             return (world, ui, screen);

@@ -405,7 +405,9 @@ namespace HvGame.Run
                 }
                 Volcano.Show(GraphicsQuality.Of(level).Drops / 100);
                 WetGround?.UseMaps(Materials.HasNormalMaps, Materials.HasRoughnessMaps);
-                UseGroundShadow(level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
+                UseGroundShadow(Headset != null
+                    ? Look.Shadows && XrHeadset.GroundShadow(level)
+                    : level == QualityLevel.Medium && GraphicsQuality.GroundShadowOnMedium);
                 if (_warmUp != null && IsInstanceValid(_warmUp))
                 {
                     _warmUp.QueueFree();
@@ -453,7 +455,7 @@ namespace HvGame.Run
                 Graphics.UseShadows(_sun, false);
                 if (_groundShadow == null)
                 {
-                    _groundShadow = GroundShadow.Of(this, (Node3D)Player);
+                    _groundShadow = GroundShadow.Of(this, (Node3D)Player, rim: Headset == null);
                     AddChild(_groundShadow);
                     ShadeStrength = _shade;
                 }

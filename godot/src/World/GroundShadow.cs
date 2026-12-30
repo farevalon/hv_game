@@ -10,7 +10,7 @@ namespace HvGame.World
     /// The sun's shadows on the ground as one picture, drawn once (T-376): everything that casts a shadow is flattened along
     /// the sun's rays into a view from above, and a transparent sheet just above the walkway shows it. It replaces the sun's
     /// live shadows, for which the Compatibility renderer draws everything twice. It does not follow what moves (only a
-    /// soft rim goes with the player) and puts no shadow on walls. Used while
+    /// soft rim goes with the player) and puts no shadow on walls. Used in the headset (<c>XrHeadset.GroundShadow</c>), while
     /// <see cref="GraphicsQuality.GroundShadowOnMedium"/> is on, and by the benchmark.
     /// </summary>
     public partial class GroundShadow : Node3D
@@ -36,8 +36,9 @@ namespace HvGame.World
         private Node3D _player = null!;
         private MeshInstance3D _rim = null!;
 
-        /// <summary>The shadows of what is visible below <paramref name="world"/> now, which must be in the tree, except <paramref name="player"/>'s.</summary>
-        public static GroundShadow Of(Node3D world, Node3D player)
+        /// <summary>The shadows of what is visible below <paramref name="world"/> now, which must be in the tree, except <paramref name="player"/>'s.
+        /// <paramref name="rim"/>: a soft rim at the player's feet; none in the headset, where no body stands on them.</summary>
+        public static GroundShadow Of(Node3D world, Node3D player, bool rim = true)
         {
             var shadow = new GroundShadow { Name = "Ground shadow", _player = player };
             var picture = new SubViewport
@@ -92,6 +93,7 @@ namespace HvGame.World
                 },
             });
             shadow._rim = Shapes.Contact(new[] { new ContactShade.Foot(0, 0, 0.16, 0.12, LiftM) });
+            shadow._rim.Visible = rim;
             shadow.AddChild(shadow._rim);
             return shadow;
         }

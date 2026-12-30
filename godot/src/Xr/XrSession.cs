@@ -16,9 +16,6 @@ namespace HvGame.Xr
     {
         private OpenXRInterface _xr = null!;
 
-        /// <summary>The headset.</summary>
-        public static XrHeadset Headset => XrHeadset.Of(OS.GetModelName());
-
         /// <summary>The headset was taken off, or the system's menu or another app is in front: the game pauses.</summary>
         public event Action? Away;
 
@@ -41,7 +38,7 @@ namespace HvGame.Xr
             parent.GetViewport().UseXR = true;
             Graphics.ScaleOf = () => 1; // less than all pixels would need another pass over the picture
             parent.AddChild(session);
-            GD.Print($"[XR] OpenXR on {OS.GetModelName()}, quality {Headset.Quality}");
+            GD.Print($"[XR] OpenXR on {OS.GetModelName()} (made for the Quest 3)");
             return session;
         }
 
@@ -76,13 +73,23 @@ namespace HvGame.Xr
         }
 
         /// <summary>
-        /// The parts of a graphics quality that differ in a headset: smooth edges on every level, and without live shadows no
-        /// pass over the finished picture (<see cref="WorldRoot"/> needs it only for the sum of several lights).
+        /// The parts of a graphics quality that differ in a headset (<see cref="XrHeadset"/>): smooth edges on every level, a larger
+        /// picture, and without live shadows no pass over the finished one (<see cref="WorldRoot"/> needs it only for the sum of
+        /// several lights), so that the system can save pixels at the edge of the view.
         /// </summary>
         public static void Apply(QualityLevel level, Viewport viewport, Godot.Environment environment)
         {
-            viewport.Msaa3D = Headset.Msaa >= 4 ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Msaa2X;
-            environment.AdjustmentEnabled = GraphicsQuality.Of(level).Shadows;
+            viewport.Msaa3D = XrHeadset.Msaa == 4 ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Msaa2X;
+            environment.AdjustmentEnabled = XrHeadset.LiveShadows(level);
+            environment.SsaoEnabled = false; // a pass over the finished picture for each eye; the rims at the equipment's feet stay
+            if (XRServer.FindInterface("OpenXR") is OpenXRInterface xr && xr.IsInitialized())
+            {
+                // Godot's page says "before the interface has been initialized", but 4.8 reads it for every picture and makes a
+                // larger one when needed (openxr_api.cpp, pre_draw_viewport). The log shows what came of it.
+                xr.RenderTargetSizeMultiplier = XrHeadset.PictureScale(level);
+                var size = xr.GetRecommendedTargetSize();
+                GD.Print($"[XR] quality {GraphicsQuality.NameOf(level)}, at most {size.X:0} x {size.Y:0} pixels for each eye");
+            }
         }
 
         private void OnBegun()

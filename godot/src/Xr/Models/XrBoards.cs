@@ -21,8 +21,10 @@ namespace HvGame.Xr
     }
 
     /// <summary>
-    /// The headset's boards. The Quest 2 shows about 15 pixels per degree at its default picture size, so the smallest text of
-    /// the panels (14 units) gets about one degree. A board is drawn finer than its units (<see cref="Sharpness"/>).
+    /// The headset's boards. A unit is larger than Meta's dp ("16dp subtends about 1 degree"), so the smallest text of the panels
+    /// (14 units) is larger than the smallest Meta calls readable (14sp, 0.88 degrees): it gets about one degree
+    /// (developers.meta.com/horizon/documentation/android-apps/design-requirements). A board is drawn finer than its units
+    /// (<see cref="Sharpness"/>).
     /// </summary>
     public static class XrBoards
     {
@@ -46,8 +48,14 @@ namespace HvGame.Xr
         public const int MessageLayer = 102, HandLayer = 103, FinderLayer = 104, PlayLaserLayer = 105, ShadeLayer = 110,
             DialogLayer = 120, DialogLaserLayer = 121;
 
-        /// <summary>Texture pixels per unit.</summary>
-        public const double Sharpness = 1.5;
+        /// <summary>
+        /// Texture pixels per unit: as fine as the Quest 3's display, 25 pixels per degree
+        /// (developers.meta.com/horizon/resources/compare-devices).
+        /// </summary>
+        public const double Sharpness = 1.75;
+
+        /// <summary>In play a board is drawn every so many frames only: 18 times a second.</summary>
+        public const int PlayFrames = 4;
 
         /// <summary>A dialog further than this from where the player looks comes round to the front again, degrees.</summary>
         public const double LostDeg = 75;

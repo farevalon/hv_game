@@ -16,7 +16,9 @@ namespace HvGame.GodotTests
         public void TheSmallestTextIsLegibleAndTheBoardIsInView(BoardPlan board)
         {
             const int smallest = 14; // UiTheme.FontSmall and the camera's scale
-            Assert.That(board.Degrees(smallest), Is.GreaterThan(0.93), "about 14 of the Quest 2's pixels");
+            Assert.That(board.Degrees(1), Is.GreaterThan(1 / 16.0), "a unit is at least Meta's dp: 14 units are 14sp or more");
+            Assert.That(board.Degrees(smallest), Is.GreaterThan(0.95), "about one degree");
+            Assert.That(XrBoards.Sharpness / board.Degrees(1), Is.GreaterThan(23), "the board is about as fine as the display, 25 pixels per degree");
             Assert.That(board.Degrees(board.UnitsX), Is.LessThan(70), "seen without turning far");
             Assert.That(board.Degrees(board.UnitsY), Is.LessThan(56));
         }

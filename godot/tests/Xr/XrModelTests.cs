@@ -435,14 +435,28 @@ namespace HvGame.GodotTests
             Assert.That(shown, Is.InRange(1, least));
         }
 
-        [TestCase("Quest 2", 2)]
-        [TestCase("Quest Pro", 2)]
-        [TestCase("Quest 3", 4)]
-        [TestCase("Quest 3S", 4)]
-        [TestCase("GenericDevice", 2)]
-        [TestCase(null, 2)]
-        public void AnUnknownHeadsetRunsAsTheQuest2(string? model, int msaa) =>
-            Assert.That(XrHeadset.Of(model), Is.EqualTo(new XrHeadset(QualityLevel.Low, msaa)));
+        [Test]
+        public void OnlyHighGivesUpTheFoveationForLiveShadows()
+        {
+            var levels = Enum.GetValues<QualityLevel>();
+            Assert.That(levels.Where(XrHeadset.LiveShadows), Is.EqualTo(new[] { QualityLevel.High }));
+            Assert.That(levels.Where(XrHeadset.GroundShadow), Is.EqualTo(new[] { QualityLevel.Medium }), "never both");
+            Assert.That(XrHeadset.LiveShadows(XrHeadset.Quality), Is.False, "the level of a player who has not chosen");
+        }
+
+        [Test]
+        public void ThePictureIsAtMostAsLargeAsTheQuest3sDisplay()
+        {
+            var (recommended, display) = ((1680, 1760), (2064, 2208)); // for each eye: Meta, "Render scale"
+            foreach (var level in Enum.GetValues<QualityLevel>())
+            {
+                var scale = XrHeadset.PictureScale(level);
+                Assert.That(scale, Is.GreaterThanOrEqualTo(1));
+                Assert.That(recommended.Item1 * scale, Is.LessThanOrEqualTo(display.Item1));
+                Assert.That(recommended.Item2 * scale, Is.LessThanOrEqualTo(display.Item2));
+            }
+            Assert.That(XrHeadset.PictureScale(QualityLevel.Low), Is.LessThan(XrHeadset.PictureScale(XrHeadset.Quality)), "low is the way out if it judders");
+        }
 
         [Test]
         public void TheDisplayRunsAt72OrTheNextRateItHas()
@@ -458,14 +472,14 @@ namespace HvGame.GodotTests
         public void AHeadsetStartsWithReduceFlashingAndItsOwnQuality()
         {
             var store = new MemorySettingsStore();
-            var settings = new UserSettings(new XrSettings(store, XrHeadset.Of("Quest 2")));
+            var settings = new UserSettings(new XrSettings(store));
             Assert.That(settings.ReduceFlash, Is.True);
-            Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Low));
+            Assert.That(settings.Quality, Is.EqualTo(QualityLevel.Medium));
             Assert.That((settings.View, settings.RemoteMouse), Is.EqualTo((ViewMode.First, false)));
             settings.ReduceFlash = false; // the player's own choice stays
-            settings.Quality = QualityLevel.Medium;
+            settings.Quality = QualityLevel.Low;
             settings.View = ViewMode.Third;
-            Assert.That((settings.ReduceFlash, settings.Quality, settings.View), Is.EqualTo((false, QualityLevel.Medium, ViewMode.First)));
+            Assert.That((settings.ReduceFlash, settings.Quality, settings.View), Is.EqualTo((false, QualityLevel.Low, ViewMode.First)));
             Assert.That(new UserSettings(new MemorySettingsStore()).ReduceFlash, Is.False, "the desktop's default is as before");
         }
 
@@ -473,7 +487,7 @@ namespace HvGame.GodotTests
         public void TheComfortSettingsAreStored()
         {
             var store = new MemorySettingsStore();
-            XrSettings Again() => new(store, XrHeadset.Of(null));
+            XrSettings Again() => new(store);
             Assert.That((Again().SnapDegrees, Again().Vignette), Is.EqualTo((30, true)));
             Assert.That(Again().NextAngle(), Is.EqualTo(45));
             Again().Vignette = false;

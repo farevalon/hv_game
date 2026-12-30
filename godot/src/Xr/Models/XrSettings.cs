@@ -25,13 +25,11 @@ namespace HvGame.Xr
         public static readonly IReadOnlyList<string> Keys = UserSettings.Keys.Append(SnapKey).Append(VignetteKey).ToArray();
 
         private readonly ISettingsStore _store;
-        private readonly QualityLevel _quality;
 
-        /// <summary>Choices kept in <paramref name="store"/>, on <paramref name="headset"/>.</summary>
-        public XrSettings(ISettingsStore store, XrHeadset headset)
+        /// <summary>Choices kept in <paramref name="store"/>.</summary>
+        public XrSettings(ISettingsStore store)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            _quality = headset.Quality;
         }
 
         /// <inheritdoc/>
@@ -40,7 +38,7 @@ namespace HvGame.Xr
             UserSettings.ViewKey => "first",
             UserSettings.RemoteMouseKey => "off",
             FlashSchedule.ReduceFlashKey => FlashSchedule.ChooseReduceFlash(_store.Get(key), prefersReducedMotion: true) ? "on" : "off",
-            UserSettings.QualityKey => _store.Get(key) ?? GraphicsQuality.NameOf(_quality),
+            UserSettings.QualityKey => _store.Get(key) ?? GraphicsQuality.NameOf(XrHeadset.Quality),
             _ => _store.Get(key),
         };
 

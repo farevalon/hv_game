@@ -10,9 +10,6 @@ namespace HvGame.Xr
     /// </summary>
     public partial class XrBoard : Node3D
     {
-        /// <summary>In play a board is drawn every so many frames only.</summary>
-        private const int Frames = 4;
-
         private readonly SubViewport _view = new()
         {
             Name = "View", TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
@@ -73,7 +70,7 @@ namespace HvGame.Xr
             Visible = visible;
             _view.RenderTargetUpdateMode = !visible ? SubViewport.UpdateMode.Disabled
                 : lively ? SubViewport.UpdateMode.Always
-                : _frame++ % Frames == 0 ? SubViewport.UpdateMode.Once : _view.RenderTargetUpdateMode;
+                : _frame++ % XrBoards.PlayFrames == 0 ? SubViewport.UpdateMode.Once : _view.RenderTargetUpdateMode;
         }
 
         /// <summary>Stands at <paramref name="at"/> with its front to <paramref name="eyes"/>.</summary>

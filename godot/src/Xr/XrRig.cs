@@ -43,7 +43,7 @@ namespace HvGame.Xr
         private bool _moved, _placed, _wasRunning, _burning;
 
         /// <summary>The comfort settings (defaults until <c>Main</c> sets the stored ones).</summary>
-        public XrSettings Settings { get; set; } = new(new MemorySettingsStore(), XrHeadset.Of(null));
+        public XrSettings Settings { get; set; } = new(new MemorySettingsStore());
 
         /// <summary>The boards with the UI, or null (tests).</summary>
         public XrScreen? Screen { get; set; }
