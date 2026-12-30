@@ -62,10 +62,10 @@ if the maintainer says so, as a new version (3.3.1 for a correction); its folder
 
 - The game never moves the view on its own. The only movements are teleport, snap turn, ladder step and respawn, each with a fade or dark edges.
 - Everything that covers the whole view goes through one counter (`XrComfort`), at most 3 pulses a second.
-- "Reduce flashing" is on by default, shimmering air is off, and quality starts at low.
+- "Reduce flashing" is on by default, shimmering air is off, and quality starts at medium with shadows drawn once ([the picture](godot-v3-vr.md#the-picture)).
 - A teleport into a live working zone is an electrocution, as if one had walked there. The ring does not warn.
 - The head's height never counts: people who sit and people who stand are judged alike.
-- Texts are at least one degree high, and name the controller's buttons, never keys.
+- Texts are about one degree high or more, and name the controller's buttons, never keys.
 - Nothing counts as proven until it has run on a headset.
 
 ## 3. Comments in code and documents
