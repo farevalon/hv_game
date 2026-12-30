@@ -25,6 +25,16 @@ namespace HvGame.Xr
         public static readonly IReadOnlyList<string> Keys = UserSettings.Keys.Append(SnapKey).Append(VignetteKey).Append(VibrationKey).ToArray();
 
         private readonly ISettingsStore _store;
+        private readonly Dictionary<string, string?> _read = new(); // some are read in every frame, and the settings file makes a new text each time
+
+        private string? Stored(string key)
+        {
+            if (!_read.TryGetValue(key, out var value))
+            {
+                _read[key] = value = _store.Get(key);
+            }
+            return value;
+        }
 
         /// <summary>Choices kept in <paramref name="store"/>.</summary>
         public XrSettings(ISettingsStore store)
@@ -37,9 +47,9 @@ namespace HvGame.Xr
         {
             UserSettings.ViewKey => "first",
             UserSettings.RemoteMouseKey => "off",
-            FlashSchedule.ReduceFlashKey => FlashSchedule.ChooseReduceFlash(_store.Get(key), prefersReducedMotion: true) ? "on" : "off",
-            UserSettings.QualityKey => _store.Get(key) ?? GraphicsQuality.NameOf(XrHeadset.Quality),
-            _ => _store.Get(key),
+            FlashSchedule.ReduceFlashKey => FlashSchedule.ChooseReduceFlash(Stored(key), prefersReducedMotion: true) ? "on" : "off",
+            UserSettings.QualityKey => Stored(key) ?? GraphicsQuality.NameOf(XrHeadset.Quality),
+            _ => Stored(key),
         };
 
         /// <inheritdoc/>
@@ -48,28 +58,29 @@ namespace HvGame.Xr
             if (key is not (UserSettings.ViewKey or UserSettings.RemoteMouseKey))
             {
                 _store.Set(key, value);
+                _read.Remove(key);
             }
         }
 
         /// <summary>Degrees of a snap turn.</summary>
         public int SnapDegrees
         {
-            get => int.TryParse(_store.Get(SnapKey), NumberStyles.None, CultureInfo.InvariantCulture, out var a) && Angles.Contains(a) ? a : Angles[0];
-            set => _store.Set(SnapKey, value.ToString(CultureInfo.InvariantCulture));
+            get => int.TryParse(Stored(SnapKey), NumberStyles.None, CultureInfo.InvariantCulture, out var a) && Angles.Contains(a) ? a : Angles[0];
+            set => Set(SnapKey, value.ToString(CultureInfo.InvariantCulture));
         }
 
         /// <summary>Dark edges while turning (default on).</summary>
         public bool Vignette
         {
-            get => _store.Get(VignetteKey) != "off";
-            set => _store.Set(VignetteKey, value ? "on" : "off");
+            get => Stored(VignetteKey) != "off";
+            set => Set(VignetteKey, value ? "on" : "off");
         }
 
         /// <summary>The controllers vibrate (T-485; default on).</summary>
         public bool Vibration
         {
-            get => _store.Get(VibrationKey) != "off";
-            set => _store.Set(VibrationKey, value ? "on" : "off");
+            get => Stored(VibrationKey) != "off";
+            set => Set(VibrationKey, value ? "on" : "off");
         }
 
         /// <summary>The next angle, stored; returns it.</summary>

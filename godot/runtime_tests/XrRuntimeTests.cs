@@ -128,6 +128,27 @@ namespace HvGame.RuntimeTests
             AssertThat(Ground()!.GetChild(Ground()!.GetChildCount() - 1) is Node3D { Visible: false }).IsTrue(); // no rim without a body
         }
 
+        [TestCase]
+        public async Task TheLogTellsTheSpeedWhenTheAppGoesAwayAndAtTheEnd()
+        {
+            var (main, _, _) = await Headset("normal");
+            var log = main.GetNode<XrSpeedLog>("SpeedLog");
+            var lines = new System.Collections.Generic.List<string>();
+            log.Write = lines.Add;
+            log._Notification((int)Node.NotificationApplicationPaused);
+            AssertThat(lines.Count).IsEqual(0); // nothing was measured yet
+            var end = Time.GetTicksMsec() + 4000;
+            AssertThat(await RuntimeWorld.Until(() => Time.GetTicksMsec() > end, 4000)).IsTrue();
+            log._Notification((int)Node.NotificationApplicationPaused);
+            AssertThat(lines.Count).IsEqual(1);
+            AssertThat(lines[0].StartsWith("[Speed] run so far, ")).IsTrue();
+            AssertThat(lines[0].Contains("quality medium") && lines[0].Contains("pictures a second") && lines[0].Contains("draw calls")).IsTrue();
+            log.QueueFree();
+            await RuntimeWorld.Frames(2);
+            AssertThat(lines.Count).IsEqual(2);
+            AssertThat(lines[1].StartsWith("[Speed] run, ")).IsTrue();
+        }
+
         [TestCase("normal", false)]
         [TestCase("haze", false)]
         [TestCase("heavy_rain", true)]

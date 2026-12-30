@@ -152,7 +152,7 @@ namespace HvGame.Xr
 
             public Pulses(double change = 0.09) => _change = change;
 
-            private readonly List<double> _dips = new();
+            private readonly List<double> _dips = new(8); // more than there can be in this time: it never grows
             private double _now, _turn = 1;
 
             /// <summary>Dips within the last second.</summary>
@@ -164,7 +164,10 @@ namespace HvGame.Xr
             public void Pass(double dt)
             {
                 _now += dt;
-                _dips.RemoveAll(at => _now - at > Seconds);
+                while (_dips.Count > 0 && _now - _dips[0] > Seconds) // the oldest first; nothing is allocated, as this runs 114 times a frame
+                {
+                    _dips.RemoveAt(0);
+                }
             }
 
             public void See(double light)
