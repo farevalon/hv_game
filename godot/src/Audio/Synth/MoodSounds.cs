@@ -13,13 +13,17 @@ namespace HvGame.Audio
     public static class MoodSounds
     {
         /// <summary>
-        /// How loud every one of these voices is to the ear in its loudest moment (A-weighted, as in <see cref="WeatherAmbience"/>): 10 dB below the
-        /// quietest warning (0.028), and with the rain that makes room for him and a step still more than 6 dB.
+        /// How loud every one of these voices is to the ear in its loudest moment (A-weighted, as in <see cref="WeatherAmbience"/>), with and without the
+        /// dust mask: about 9 dB above the weather that makes room for him, and nearly 4 dB below the quietest warning (0.028). A warning wins because he
+        /// breaks off with it (<see cref="MoodVoice.BreakS"/>) and stays silent for a while (T-473).
         /// </summary>
-        public const double Ear = 0.009;
+        public const double Ear = 0.018;
 
-        // The root mean square of the loudest 50 ms that gives Ear, for each tune: measured, and held by a test.
-        private static readonly double[] Loudness = { 0.0230, 0.0237, 0.0229, 0.0265 };
+        // The root mean square of the loudest 50 ms for each tune, as a multiple of what the ear hears: measured, and held by a test.
+        private static readonly double[] Loudness = { 2.55, 2.63, 2.54, 2.95 };
+
+        // The same through the dust mask.
+        private static readonly double[] Masked = { 2.61, 2.70, 2.63, 2.94 };
 
         /// <summary>One note of a tune: semitones above the lowest one, and its length in beats.</summary>
         public readonly record struct Note(int Step, double Beats);
@@ -41,8 +45,8 @@ namespace HvGame.Audio
         /// <summary>How long tune <paramref name="index"/> is.</summary>
         public static double HumSeconds(int index) => Tunes[index].Sum(n => n.Beats) * BeatS + 0.2;
 
-        /// <summary>Tune <paramref name="index"/>, hummed with closed lips.</summary>
-        public static float[] Hum(int index, int sampleRate = SoundSynth.SampleRate)
+        /// <summary>Tune <paramref name="index"/>, hummed with closed lips; <paramref name="mask"/>: through the dust mask, see <see cref="Muffle"/>.</summary>
+        public static float[] Hum(int index, int sampleRate = SoundSynth.SampleRate, bool mask = false)
         {
             var tune = Tunes[index];
             var random = new Random(470 + index);
@@ -66,13 +70,24 @@ namespace HvGame.Audio
                 {
                     tone += Math.Sin(2 * Math.PI * h * phase) / (h * h);
                 }
-                data[i] = nose.Process((tone + (random.NextDouble() * 2 - 1) * 0.04) * level);
+                data[i] = nose.Process((tone + (random.NextDouble() * 2 - 1) * (mask ? 0 : 0.04)) * level);
             }
-            return Level(data, sampleRate, Loudness[index]);
+            return mask ? Level(Muffle(data, sampleRate), sampleRate, Ear * Masked[index]) : Level(data, sampleRate, Ear * Loudness[index]);
         }
 
         /// <summary>The pitch of a note <paramref name="step"/> semitones above the lowest one, Hz.</summary>
         public static double Hertz(int step) => 130.8 * Math.Pow(2, step / 12.0);
+
+        /// <summary>
+        /// A voice behind the dust mask (T-473): the cloth takes the high part away and the small space before the mouth sounds a little boxy. The melody
+        /// stays. The voices leave out their breath for it: noise through a mask could be taken for trouble breathing.
+        /// </summary>
+        internal static double[] Muffle(double[] data, int sampleRate)
+        {
+            var (cloth, again) = (SoundSynth.Biquad.LowPass(700, 0.6, sampleRate), SoundSynth.Biquad.LowPass(900, 0.6, sampleRate));
+            var box = SoundSynth.Biquad.BandPass(430, 1.6, sampleRate);
+            return data.Select(v => again.Process(cloth.Process(v) + 0.6 * box.Process(v))).ToArray();
+        }
 
         // The loudest 50 ms go to that level, and both ends are silent, so that nothing clicks.
         internal static float[] Level(double[] data, int sampleRate, double loudest)
