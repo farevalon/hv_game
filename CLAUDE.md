@@ -394,7 +394,7 @@ Two halves joined by one JSON file:
   Xvfb + Mesa). Aiming + E/X reach `Game.InteractWith`/`UseHeldTool`; E on the kiosk screen opens the SCADA view.
   `runtime_tests/MainRuntimeTests` load `main.tscn` (seed 42): Esc pauses the rules, I opens the inventory, a game
   over shows the report.
-- **Weather, order of the stations, heat picture (Godot 3.2.0; design `docs/weather.md`, twin for Unity and Unreal `docs/desktop-spec.md`)**: rules in the pool's `weather`, `Game.Weather.cs`, `Game.Order.cs`
+- **Weather, order of the stations, heat picture (Godot 3.2.0; design `docs/weather.md`, twin for Unity and Unreal `docs/desktop-spec.md`, working rules, scope and the maintainer's comments `docs/desktop-guidelines.md`: read them before any Unity, Unreal or VR task)**: rules in the pool's `weather`, `Game.Weather.cs`, `Game.Order.cs`
   (guided or free choice), `Game.Storm.cs` and their game.js twins; `storm.js`/`StormLight.cs` is the shared schedule of the lightning. `layout.shelter` is the van at the gate, `layout.canopy` the kiosk's
   roof (no safe place). Start options `--weather=<id>`, `--order=guided|free`. A new weather changes which weather a seed draws (never its cases or emergency) and needs rows in `WeatherLook` and
   `HeatWeather` (`HeatTable.cs`). Godot looks, never rules: `StormShow`, `Precipitation`, `WeatherGround`, `Volcano`/`VolcanoView` (quiet except in `volcanic_ash`), `AshPlan`/`WeatherFilm`/`DustMask`/`AshSounds`;

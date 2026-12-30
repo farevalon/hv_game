@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Guidelines for Unity, Unreal and the VR versions (T-474)
+
+- New page [Guidelines](https://farevalon.github.io/hv_game/desktop-guidelines/): what belongs to each version, how it is developed, how code is commented, and what the maintainer said in the play tests
+  with the rule that follows from it. Godot 3.3.0 is frozen and is the model; Godot goes on as the VR app.
+- The specification and the desktop target show the state of 2026-12-30.
+
+**Claude Code usage:** not measured separately; documents only. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: the worker is heard, no snow on the line's insulators (T-472, T-473) ([#109](https://github.com/farevalon/hv_game/pull/109))
 
 - T-473: the worker hums or mumbles twice as loud (6 dB), for the first time 4 to 8 seconds after play begins and then every 15 to 30 seconds, as in the Godot game. In ash he is heard through the dust mask, and only
