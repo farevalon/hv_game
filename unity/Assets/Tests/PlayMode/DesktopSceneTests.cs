@@ -426,6 +426,26 @@ namespace HvGame.Tests
             Assert.AreEqual("?seed=7&weather=heavy_rain&order=free", start.ReloadQuery);
         }
 
+        /// <summary>T-477: the panels' own letters, not the computer's, which had no ticks and warning signs.</summary>
+        [UnityTest]
+        public IEnumerator ThePanelsHaveTheirOwnLetters()
+        {
+            yield return LoadBoot("?seed=7&weather=snow&order=free");
+            var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            yield return null;
+            foreach (var (part, file) in new (VisualElement, string)[]
+                     {
+                         (start.Q<Label>("start-weather-name"), "HvTrainerSans-Bold"), (start.Q("mood").Q<Label>(), "HvTrainerSans-Regular"),
+                         (start.StartButton, "HvTrainerSans-OnDarkBold"), (start.Q<Button>("desktop-quit-button"), "HvTrainerSans-Bold"),
+                     })
+            {
+                var font = part.resolvedStyle.unityFontDefinition.value.font;
+                Assert.IsNotNull(font, file);
+                Assert.AreEqual(file, font.name);
+                Assert.IsTrue("\u2713\u2717\u26A0\u26D4\u2139\u23F1".All(font.HasCharacter), file);
+            }
+        }
+
         [UnityTest]
         public IEnumerator InFreeChoiceTheYellowLineNeedsGuideMe()
         {

@@ -92,6 +92,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "Lennart Demes, ambientCG (ambientcg.com)"
 SPDX-License-Identifier = "CC0-1.0"
 
+# The letters of the Unity desktop game's panels (T-477), made from Open Sans SemiBold by scripts/unity_font.py
+[[annotations]]
+path = ["unity/Assets/Resources/Fonts/*.ttf", "unity/Assets/Resources/Fonts/OFL.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans)", "2026 Fernando Arevalo Navas"]
+SPDX-License-Identifier = "OFL-1.1"
+
 # Trailer: the recording is the project's own content; its soundtrack is "Tense Future Loop" by gmason (CC0 1.0,
 # https://opengameart.org/content/tense-future-loop; credits in docs/assets.md).
 [[annotations]]

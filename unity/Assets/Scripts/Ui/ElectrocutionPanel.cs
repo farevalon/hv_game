@@ -105,6 +105,10 @@ namespace HvGame.Game
             s.paddingTop = s.paddingBottom = 10;
             s.paddingLeft = s.paddingRight = 16;
             s.display = DisplayStyle.None;
+            if (_desktop)
+            {
+                PanelFonts.OnDark(_banner, bold: true);
+            }
             _root.Add(_fade);
             _root.Add(_flash);
             _root.Add(_banner);

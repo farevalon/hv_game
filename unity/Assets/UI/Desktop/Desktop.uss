@@ -4,41 +4,26 @@
    token as text, background and frame colour; Dt.cs sets them, so that the view models' states name tokens only. */
 
 /* Texts: a size, never smaller than 14 at 1280 x 720. */
-.dt-text { margin: 0; padding: 1px 0; flex-shrink: 1; white-space: normal; }
-.dt-nowrap { white-space: nowrap; flex-shrink: 0; }
-.dt-bold { -unity-font-style: bold; letter-spacing: -5px; }
+/* pre-wrap: two spaces between a number and its words stay two, as in Godot. */
+.dt-text { margin: 0; padding: 1px 0; flex-shrink: 1; white-space: pre-wrap; }
+.dt-nowrap { white-space: pre; flex-shrink: 0; }
 .dt-title { font-size: 32px; }
 .dt-lead { font-size: 21px; }
 .dt-body { font-size: 18px; }
 .dt-read { font-size: 15px; }
 .dt-small { font-size: 14px; }
 
-/* Unity makes bold from the regular font, too light and with the letters 7 % of the size further apart. letter-spacing counts in hundredths of the size
-   (-5px: 2 % stay, as in a real bold), and an outline in the colour of the words gives them their weight. */
-.dt-bold.dt-title { -unity-text-outline-width: 1px; }
-.dt-bold.dt-lead { -unity-text-outline-width: 0.7px; }
-.dt-bold.dt-body { -unity-text-outline-width: 0.6px; }
-.dt-bold.dt-read { -unity-text-outline-width: 0.5px; }
-.dt-bold.dt-small { -unity-text-outline-width: 0.45px; }
-.dt-bold.dt-ink-zone-safe { -unity-text-outline-color: var(--zone-safe); }
-.dt-bold.dt-ink-zone-vicinity { -unity-text-outline-color: var(--zone-vicinity); }
-.dt-bold.dt-ink-zone-live { -unity-text-outline-color: var(--zone-live); }
-.dt-bold.dt-ink-zone-none { -unity-text-outline-color: var(--zone-none); }
-.dt-bold.dt-ink-accent-current { -unity-text-outline-color: var(--accent-current); }
-.dt-bold.dt-ink-accent-held { -unity-text-outline-color: var(--accent-held); }
-.dt-bold.dt-ink-fill-info { -unity-text-outline-color: var(--fill-info); }
-.dt-bold.dt-ink-fill-success { -unity-text-outline-color: var(--fill-success); }
-.dt-bold.dt-ink-fill-danger { -unity-text-outline-color: var(--fill-danger); }
-.dt-bold.dt-ink-text { -unity-text-outline-color: var(--text); }
-.dt-bold.dt-ink-text-muted { -unity-text-outline-color: var(--text-muted); }
-.dt-bold.dt-ink-panel { -unity-text-outline-color: var(--panel); }
-.dt-bold.dt-ink-field { -unity-text-outline-color: var(--field); }
-.dt-bold.dt-ink-raised { -unity-text-outline-color: var(--raised); }
-.dt-bold.dt-ink-tint { -unity-text-outline-color: var(--tint); }
-.dt-bold.dt-ink-edge { -unity-text-outline-color: var(--edge); }
-.dt-bold.dt-ink-on-fill { -unity-text-outline-color: var(--on-fill); }
-.dt-bold.dt-ink-mark-warning { -unity-text-outline-color: var(--mark-warning); }
-.dt-bold.dt-ink-mark-current { -unity-text-outline-color: var(--mark-current); }
+/* The letters (T-477): Godot's Open Sans SemiBold with the symbols of the game, made by scripts/unity_font.py, never the
+   computer's own font. Bold is a file of its own, not Unity's bold. White letters on a dark fill have thinner files: Unity
+   mixes light, which makes dark letters thinner and white ones thicker. */
+.dt-text, .dt-key, .dt-button, .dt-field, .dt-look-hint {
+    -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-Regular.ttf"); -unity-font-style: normal; letter-spacing: 0;
+}
+.dt-bold, .dt-key, .dt-button { -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-Bold.ttf"); }
+.dt-ink-on-fill { -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-OnDark.ttf"); }
+.dt-bold.dt-ink-on-fill, .dt-bold.dt-viewfinder-text, .dt-button--primary {
+    -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-OnDarkBold.ttf");
+}
 
 /* Layout. */
 .dt-layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
@@ -68,9 +53,8 @@
 /* A key as on the keyboard: a light cap with a thicker lower edge; flat in lists. */
 .dt-key {
     background-color: var(--field); color: var(--text); border-radius: 4px; border-width: 1px; border-bottom-width: 3px;
-    border-color: var(--text-muted); padding: 1px 7px; margin: 0 6px 0 0; min-width: 24px; -unity-text-align: middle-center; -unity-font-style: bold;
+    border-color: var(--text-muted); padding: 1px 7px; margin: 0 6px 0 0; min-width: 24px; -unity-text-align: middle-center;
     white-space: nowrap; flex-shrink: 0;
-    letter-spacing: -5px; -unity-text-outline-width: 0.45px; -unity-text-outline-color: var(--text);
 }
 .dt-key--outline { border-bottom-width: 1px; }
 
@@ -94,8 +78,8 @@
 .dt-message-area { position: absolute; left: 408px; right: 392px; top: 12px; align-items: center; }
 .dt-message { max-width: 660px; border-width: 2px; border-left-width: 8px; }
 .dt-message-kind { margin-bottom: 4px; }
-.dt-prompt-row { position: absolute; left: 0; right: 0; bottom: 24px; align-items: center; }
-.dt-prompt { max-width: 46%; border-width: 2px; }
+.dt-prompt-row { position: absolute; left: 50%; right: 0; bottom: 24px; align-items: flex-start; }
+.dt-prompt { max-width: 92%; border-width: 2px; }
 .dt-prompt--action { border-left-width: 8px; }
 
 /* AimPanel's "Click to look around". */
@@ -106,7 +90,7 @@
 .dt-crosshair .aim-crosshair-tick--w, .dt-crosshair .aim-crosshair-tick--e { width: 30%; height: 5px; }
 
 /* Dialogs. The backdrop is outside the card, so it has the dark panel colour of tokens.uss. */
-.dt-backdrop { background-color: var(--panel); opacity: 0.6; }
+.dt-backdrop { background-color: var(--panel); opacity: 0.8; } /* looks like 0.6 in Godot, which mixes the colours as seen */
 .dt-center { align-items: center; justify-content: center; }
 .dt-dialog { background-color: var(--panel); border-width: 2px; border-color: var(--edge); border-radius: 8px; padding: 23px; }
 .dt-start { background-color: var(--raised); }
@@ -131,27 +115,30 @@
 
 .dt-dialog-foot { flex-shrink: 0; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 12px; }
 .dt-columns { flex-direction: row; }
-.dt-control { margin-bottom: 4px; }
+.dt-control { margin-bottom: 3px; }
 .dt-control--half { width: 49%; }
 .dt-control--line { width: 98%; }
 .dt-step { margin-bottom: 1px; padding: 1px 4px; border-radius: 3px; }
 
 .dt-button {
-    min-height: 44px; min-width: 120px; padding: 4px 18px; margin: 0 12px 0 0; font-size: 18px; -unity-font-style: bold;
+    min-height: 44px; min-width: 120px; padding: 4px 18px; margin: 0 12px 0 0; font-size: 18px;
     color: var(--text); background-color: var(--raised); border-width: 2px; border-color: var(--edge); border-radius: 6px;
-    -unity-text-align: middle-center; letter-spacing: -5px; -unity-text-outline-width: 0.6px; -unity-text-outline-color: var(--text);
+    -unity-text-align: middle-center;
 }
-.dt-button--primary { color: var(--on-fill); -unity-text-outline-color: var(--on-fill); background-color: var(--fill-info); border-color: var(--fill-info); }
+.dt-button--primary { color: var(--on-fill); background-color: var(--fill-info); border-color: var(--fill-info); }
 .dt-button:hover { background-color: var(--tint); border-color: var(--accent-held); }
 .dt-button--primary:hover { background-color: var(--accent-held); }
 /* The focus is a thick dark frame everywhere; the padding gives way, so that nothing moves. */
 .dt-button:focus { border-width: 4px; padding: 2px 16px; border-color: var(--text); }
 /* Flat, without a fill: it cannot be pressed now, but it can be read. */
-.dt-button:disabled { opacity: 1; color: var(--text-muted); -unity-text-outline-color: var(--text-muted); background-color: var(--panel); border-color: var(--edge); }
+.dt-button:disabled {
+    -unity-font-definition: url("/Assets/Resources/Fonts/HvTrainerSans-Bold.ttf"); opacity: 1; color: var(--text-muted);
+    background-color: var(--panel); border-color: var(--edge);
+}
 
 /* An option: a drawn box or circle with its mark, so that it is seen when it is off. */
 .dt-option {
-    flex-direction: row; align-items: center; min-height: 26px; margin: 0 24px 0 0; padding: 2px 4px; background-color: var(--panel);
+    flex-direction: row; align-items: center; min-height: 26px; margin: 0 16px 0 0; padding: 0 4px; background-color: var(--panel);
     border-width: 2px; border-color: var(--panel); border-radius: 4px; flex-shrink: 1;
 }
 .dt-option:hover { background-color: var(--tint); border-color: var(--accent-held); }

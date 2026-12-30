@@ -7,7 +7,7 @@ full-resolution sources from the links below. Licences of code, packages and eng
 
 Rules:
 
-- **Licence**: CC0 1.0 only for files in the repository. CC BY models (e.g. from Sketchfab) may be added later if the
+- **Licence**: CC0 1.0 only for models, textures and music in the repository; the letters of the Unity desktop game have the SIL Open Font License 1.1 ([below](#letters-of-the-unity-desktop-game)). CC BY models (e.g. from Sketchfab) may be added later if the
   exact credit line is recorded here and shown in the game's credits screen.
 - **Untrusted downloads**: every file was downloaded into a scratch folder, checked (glTF JSON read, no external
   URIs, images opened and re-encoded), and only models and images were copied. No scripts, `.blend`, `.usdc` or
@@ -105,6 +105,20 @@ as in the table above; `REUSE.toml` annotates the image files in both folders (t
 The desktop version uses version 3's sets (next section), copied unchanged to `unity/Assets/Resources/Scene/Textures/` (Git LFS; same
 authors and licences). A browser build reduces them to 32 pixels, because version 2 does not use them. The fence's wires, the relief of
 conductors, the patches on the ground and the dirt on steel are painted by the game (`SurfacePictures`).
+
+### Letters of the Unity desktop game
+
+`unity/Assets/Resources/Fonts/HvTrainerSans-*.ttf` (T-477) are made from **Open Sans SemiBold**, © 2020 The Open Sans Project Authors
+([source](https://github.com/googlefonts/opensans)), SIL Open Font License 1.1, the font of Godot's panels. `scripts/unity_font.py` takes it from the frozen Godot build
+(`builds/v3.3.0/game/HvGame.exe`) and writes four files: regular and bold for dark letters, and both again for white letters on a dark fill (`OnDark`). Changes:
+
+- only the characters of European languages are left;
+- the symbols of the game (tick, cross, warning sign, no entry, clock, hearts, circles, squares, arrow, flash, information) are our own drawings;
+- dark letters are a little stronger, because Unity's way of mixing colours makes them thinner; bold is made as Godot makes it;
+- the space between lines is Godot's;
+- the name is "HV Trainer Sans". `OFL.txt` beside the files is the licence, and goes into the built game with them.
+
+The files are in plain git, not in Git LFS: `tests/test_unity_font.py` reads them in CI.
 
 ### Godot (version 3)
 
