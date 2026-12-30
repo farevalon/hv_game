@@ -36,7 +36,9 @@ namespace HvGame.UnityUi.Tests
             Assert.That(shapes[0].StrokeWidth, Is.EqualTo(6));
             Assert.That(shapes[0].Steps.Select(s => s.End), Is.EqualTo(new[]
                 { (12.0, 4.0), (16.0, 8.0), (20.0, 8.0), (20.0, 12.0), (28.0, 20.0), (32.0, 24.0), (12.0, 4.0) }));
-            Assert.That(shapes[0].Steps[5].First, Is.EqualTo((32.0, 24.0)), "T mirrors the control point (7, 8) at (9, 10)");
+            var (from, first) = (shapes[0].Steps[4].End, shapes[0].Steps[5].First); // two thirds of the way to the control point of the curve
+            Assert.That(from.X + (first.X - from.X) * 1.5, Is.EqualTo(32).Within(1e-9), "T mirrors the control point (7, 8) at (9, 10)");
+            Assert.That(from.Y + (first.Y - from.Y) * 1.5, Is.EqualTo(24).Within(1e-9));
             Assert.That(shapes[1].Fill, Is.EqualTo("#445566"));
             Assert.That(shapes[1].FillOpacity, Is.EqualTo(0.5));
             Assert.That(shapes[2].Stroke, Is.Null, "the group has ended");
