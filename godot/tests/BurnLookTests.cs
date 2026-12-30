@@ -47,6 +47,15 @@ namespace HvGame.GodotTests
             Assert.That(BurnLook.Body(BurnLook.RolledAt, FallPlan.Free(0, 1.5)).Offset.Y, Is.EqualTo(-1.5).Within(1e-9), "to the ground");
         }
 
+        [Test]
+        public void InAHeadsetTheFlamesStandAroundTheBodyBelowTheEyes()
+        {
+            var places = Enumerable.Range(0, 8).Select(i => BurnLook.AroundTheEyes(i, 8)).ToList();
+            Assert.That(places.Select(p => Math.Sqrt(p.X * p.X + p.Z * p.Z)), Is.All.EqualTo(0.5).Within(1e-9));
+            Assert.That(places.Select(p => p.Y), Is.All.EqualTo(-0.46), "the first person's height: the flames never cover the middle of the view");
+            Assert.That((places.Sum(p => p.X), places.Sum(p => p.Z)), Is.EqualTo((0.0, 0.0)).Within(1e-9), "on every side");
+        }
+
         /// <summary>
         /// Everything that changes the brightness of the view around a burn, at <paramref name="fps"/>: a violation flash and
         /// the alarm lamp before it, the player going in and out of the heat, the glow, the flames, their light and C11's fire.

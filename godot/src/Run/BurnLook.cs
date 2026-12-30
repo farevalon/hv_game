@@ -38,6 +38,16 @@ namespace HvGame.Run
         public static double Level(double t) => t < 0 ? 0
             : FlashSchedule.Smooth(t / 0.3) * (1 - FlashSchedule.Smooth((t - GroundAt) / (OutAt - GroundAt)));
 
+        /// <summary>
+        /// In a headset flame <paramref name="i"/> of <paramref name="n"/> stands here from the eyes, metres: in a circle around the body and as low as
+        /// in the desktop's first person. It hangs on the place alone, so the flames stay where they are when the head turns.
+        /// </summary>
+        public static (double X, double Y, double Z) AroundTheEyes(int i, int n)
+        {
+            var angle = 2 * Math.PI * i / n;
+            return (0.5 * Math.Sin(angle), -0.46, 0.5 * Math.Cos(angle));
+        }
+
         /// <summary>The body at <paramref name="t"/>, falling as <paramref name="plan"/> says (away from the flames).</summary>
         public static ElectrocutionBody Body(double t, FallPlan plan)
         {
