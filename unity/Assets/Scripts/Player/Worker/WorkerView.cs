@@ -122,7 +122,12 @@ namespace HvGame.Game
             (worker._view, worker._game, worker._running) = (view, game, running);
             worker._mood = mood ?? worker._mood;
             view.FirmFeet = true;
-            worker.Build();
+            worker.Build(); // before the model is moved: hands and head are measured where the file has them
+            if (view.ModelFromGlb)
+            {
+                view.Stand = new Vector3(0, WorkerBlend.LiftM, -WorkerBlend.AheadM);
+                view.Place();
+            }
             worker.Wire(events);
             worker.Show(0);
             return worker;
@@ -316,8 +321,9 @@ namespace HvGame.Game
             {
                 if (fallen == null)
                 {
-                    model.transform.localRotation = Quaternion.AngleAxis(-(float)Motion.Legs * Mathf.Rad2Deg, Vector3.up);
-                    model.transform.localPosition += Vector3.back * (float)Moves.Back;
+                    var turn = Quaternion.AngleAxis(-(float)Motion.Legs * Mathf.Rad2Deg, Vector3.up);
+                    model.transform.localRotation = turn;
+                    model.transform.localPosition += Vector3.back * (float)Moves.Back + turn * _view.Stand - _view.Stand;
                 }
                 if (_pose != null)
                 {
@@ -365,7 +371,7 @@ namespace HvGame.Game
             }
             if (seen)
             {
-                _bottle.transform.SetPositionAndRotation(transform.TransformPoint(Unity(mouth)), transform.rotation * Quaternion.FromToRotation(Vector3.down, Unity(along)));
+                _bottle.transform.SetPositionAndRotation(transform.TransformPoint(Unity(mouth) + _view.Stand), transform.rotation * Quaternion.FromToRotation(Vector3.down, Unity(along)));
                 pose.Arm = 0;
             }
         }

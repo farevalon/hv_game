@@ -292,6 +292,10 @@ namespace HvGame.Game
             }
             _logged = (player.FeetX, player.FeetZ, now);
             Debug.Log(PositionLine(player.FeetX, player.FeetZ));
+            if (Worker != null && View is { ModelVisible: true })
+            {
+                Debug.Log(View.LegsLine());
+            }
         }
 
         /// <summary>The camera's opening angle from top to bottom in a run on the scene data, degrees, as in versions 1 and 3; version 2 keeps Unity's 60.</summary>

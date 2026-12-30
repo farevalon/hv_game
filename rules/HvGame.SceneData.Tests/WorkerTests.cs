@@ -489,5 +489,46 @@ namespace HvGame.SceneData.Tests
             }
             Assert.That(steps.Count, Is.EqualTo(frames * dt * speed / stepM).Within(1.6));
         }
+
+        /// <summary>T-483: the middle of the body stands on the player's place, as version 3 puts the model there, and the soles on the ground.</summary>
+        [Test]
+        public void TheBodyStandsOnThePlayersPlace()
+        {
+            var (z, y) = (Glb.Vertices.Select(v => v.At.Z).ToList(), Glb.Vertices.Select(v => v.At.Y).ToList());
+            Assert.That(-(z.Min() + z.Max()) / 2, Is.EqualTo(WorkerBlend.AheadM).Within(2e-3), "it looks along -z here");
+            Assert.That(-y.Min(), Is.EqualTo(WorkerBlend.LiftM).Within(1e-3));
+        }
+
+        /// <summary>T-483: the dark spots under shoes and body are version 3's.</summary>
+        [Test]
+        public void TheShadeUnderThePersonIsVersion3s()
+        {
+            Assert.That(ShadeSpots.LiftM, Is.EqualTo(Three.ShadeSpots.LiftM));
+            Assert.That(ShadeSpots.All.Select(s => (s.Bone, s.Width, s.Length, s.Ahead, s.RestM)), Is.EqualTo(Three.ShadeSpots.All.Select(s => (s.Bone, s.Width, s.Length, s.Ahead, s.RestM))));
+            foreach (var (ours, theirs) in ShadeSpots.All.Zip(Three.ShadeSpots.All))
+            {
+                Assert.That(Glb.Bones.Any(b => b.Name == ours.Bone), ours.Bone);
+                for (var height = 0f; height < 0.6f; height += 0.05f)
+                {
+                    Assert.That(ours.Darkness(height), Is.EqualTo(theirs.Darkness(height)).Within(1e-6));
+                }
+            }
+            Assert.That(new[] { 0, 0.45, 1, 1.4 }.Select(ShadeSpots.Fade), Is.EqualTo(new[] { 1, 0.55, 0, 0 }).Within(1e-9), "PeopleShade's gradient");
+            Assert.That((ShadeSpots.Pixel(0), ShadeSpots.Pixel(1)), Is.EqualTo((1.0, 0.0)));
+        }
+
+        /// <summary>What the play-mode test and the play-through ask of the drawn legs is true for the clips, and not for one who stands in a pose.</summary>
+        [Test]
+        public void TheWalkMovesTheFeetPastEachOther()
+        {
+            var (left, right) = (Glb.Bones.ToList().FindIndex(b => b.Name == "Foot.L"), Glb.Bones.ToList().FindIndex(b => b.Name == "Foot.R"));
+            double Swing(string clip, double seconds)
+            {
+                var ahead = Enumerable.Range(0, 40).Select(i => Glb.Pose(clip, (float)(i / 40.0 * seconds))).Select(p => p[right].At.Z - p[left].At.Z).ToList();
+                return ahead.Max() - ahead.Min();
+            }
+            Assert.That(Swing("Walk", 1.333), Is.GreaterThan(2.5 * WorkerBlend.LeastSwingM));
+            Assert.That(Swing("Idle", 1.6), Is.LessThan(0.2 * WorkerBlend.LeastSwingM));
+        }
     }
 }

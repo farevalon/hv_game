@@ -198,6 +198,12 @@ namespace HvGame.Game
         /// </summary>
         public const double WalkClipMps = 1.31, RunClipMps = 3.13;
 
+        /// <summary>The feet of one who walks move at least this far past each other, metres (about 1.6 in the walk; a worker who glides has 0, T-483).</summary>
+        public const double LeastSwingM = 0.4;
+
+        /// <summary>The middle of the worker's box is this far ahead of the file's origin, and the origin this far above the soles, metres (T-483).</summary>
+        public const float AheadM = 0.089f, LiftM = 0.004f;
+
         /// <summary>Playback speed of the idle clip in the desktop game: its breath takes 1.7 s, too fast for a resting person.</summary>
         public const float IdlePace = 0.6f;
 

@@ -117,7 +117,12 @@ namespace HvGame.Game
                 }
                 if (shot.Mood?.Up is { } up)
                 {
-                    yield return Walk(runner, shot, up);
+                    var step = new SpringyStep(up);
+                    yield return Walk(runner, shot, walked => step.Reached(walked, runner.Mood!.Body.Bounce));
+                }
+                else if (shot.Walked is { } metres)
+                {
+                    yield return Walk(runner, shot, walked => walked >= metres);
                 }
                 var problem = _problem ?? (runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null));
                 if (problem != null)
@@ -133,13 +138,13 @@ namespace HvGame.Game
             DesktopApp.Quit();
         }
 
-        // Walks on until a springy step is at its highest place, or at its end; the camera goes along. The clocks of the rules stand still.
-        private IEnumerator Walk(GameRunner runner, Shot shot, bool up)
+        // Walks on until the moment of the picture; the camera goes along. The clocks of the rules stand still.
+        private IEnumerator Walk(GameRunner runner, Shot shot, Func<double, bool> reached)
         {
             const float frame = 1 / 120f;
             var (from, to) = shot.Free!.Value;
-            var (worker, body) = (runner.Worker!, runner.Mood!.Body);
-            var (step, walked) = (new SpringyStep(up), 0.0);
+            var worker = runner.Worker!;
+            var (walked, least, most) = (0.0, double.MaxValue, double.MinValue);
             Time.captureDeltaTime = frame;
             while (true)
             {
@@ -147,13 +152,22 @@ namespace HvGame.Game
                 runner.Player!.Teleport((float)shot.X, (float)(shot.Z - walked), shot.Yaw);
                 _free = (new Point3(from.X, from.Y, from.Z - walked), new Point3(to.X, to.Y, to.Z - walked));
                 yield return null; // what this place looks like is ready
-                if (step.Reached(walked, body.Bounce))
+                if (worker.Stride is { } ahead)
+                {
+                    (least, most) = (Math.Min(least, ahead), Math.Max(most, ahead));
+                }
+                if (walked >= SpringyStep.LeastM && most - least < WorkerBlend.LeastSwingM)
+                {
+                    _problem = $"{shot.Name}: the worker glides, his feet move {Math.Max(0, most - least):0.00} m past each other in {walked:0.0} m ({runner.View!.LegsLine()})";
+                    break;
+                }
+                if (reached(walked))
                 {
                     break;
                 }
                 if (walked > SpringyStep.MostM)
                 {
-                    _problem = $"{shot.Name}: no such step within {SpringyStep.MostM} m (feet {worker.Stride?.ToString("0.00") ?? "not drawn walking"}, bounce {body.Bounce:0.000} m)";
+                    _problem = $"{shot.Name}: no such moment within {SpringyStep.MostM} m (feet {worker.Stride?.ToString("0.00") ?? "not drawn walking"}, bounce {runner.Mood?.Body.Bounce ?? 0:0.000} m)";
                     break;
                 }
             }

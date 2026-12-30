@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null, double? walked = null)
         {
             Name = name;
             X = x;
@@ -37,6 +37,7 @@ namespace HvGame.Game
             Worker = worker;
             Shimmer = shimmer;
             Mood = mood;
+            Walked = walked;
             (Heat, Alarm, Fov, Storm, Fall) = (heat, alarm, fov, storm, fall);
         }
 
@@ -78,6 +79,9 @@ namespace HvGame.Game
 
         /// <summary>The moment of the worker's mood, or null: as in every other picture there is none.</summary>
         public ShotMood? Mood { get; }
+
+        /// <summary>He walks: the picture is taken after so many metres straight on, and the camera goes along (T-483). Null: he stands.</summary>
+        public double? Walked { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -198,6 +202,7 @@ namespace HvGame.Game
             Free("heat-alarm", tank.From, tank.To, true, true);
             shots.AddRange(Workers(plan));
             shots.AddRange(Moods(plan));
+            shots.AddRange(Walks(plan));
             if (plan.Game.StormPhase is { } phase && phase != "passed")
             {
                 // T-450, last: the storm moves on from picture to picture. Version 3's views of the same names (-storm-*).
@@ -354,6 +359,32 @@ namespace HvGame.Game
                     yield return new Shot($"mood-cheerful-walk-{(up ? "up" : "down")}", x, z, PlayerMotion.YawTowards(0, -1), 0,
                         free: (new Point3(x + 2.4, 1.1, z), new Point3(x, 0.95, z)), fov: 45, mood: new ShotMood(WorkerMood.Cheerful, up: up));
                 }
+            }
+        }
+
+        /// <summary>Walks before the first of the walking pictures, metres: he walks evenly, and the legs have been seen to move.</summary>
+        public const double WalkFromM = 1.6;
+
+        // T-483: four moments of one left and one right step from the side, and in normal weather one from behind. All other pictures show him standing.
+        private static IEnumerable<Shot> Walks(RunPlan plan)
+        {
+            var ash = plan.Game.Weather?.Id == Atmosphere.AshId;
+            if (!ash && plan.Game.Weather is { Id: not "normal" })
+            {
+                yield break;
+            }
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var middle = new Point3(x, 0.9, z);
+            Shot At(string name, Point3 from, double walked) => new Shot(name, x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, middle), fov: 45,
+                mood: ash ? new ShotMood(WorkerMood.Grumpy) : null, walked: walked);
+            var cycle = 1.333 * WorkerBlend.WalkClipMps; // the clip has both steps
+            for (var i = 0; i < 4; i++)
+            {
+                yield return At($"walk-side-{i + 1}", new Point3(x + 2.6, 1.1, z), WalkFromM + i * cycle / 4);
+            }
+            if (!ash)
+            {
+                yield return At("walk-behind", new Point3(x + 0.5, 1.6, z + 2.6), WalkFromM);
             }
         }
 

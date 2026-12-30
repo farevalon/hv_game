@@ -134,10 +134,45 @@ namespace HvGame.Game
 
         private void ShowModel()
         {
-            if (Model != null)
+            var show = View == ViewMode.Third && !_hidden;
+            if (Model == null || Model.activeSelf == show)
             {
-                Model.SetActive(View == ViewMode.Third && !_hidden);
+                return;
             }
+            Model.SetActive(show);
+            if (show)
+            {
+                WakeClips();
+            }
+        }
+
+        // Unity stops the clips of an object that is switched off and leaves them off when it comes back (T-483): the worker glided in one pose
+        // after first person or the van. The states are looked up again; SetWeight switches them on.
+        private void WakeClips()
+        {
+            if (_animation == null)
+            {
+                return;
+            }
+            for (var i = 0; i < _states.Length; i++)
+            {
+                if (_clipNames[i] is { } name && _animation[name] is { } state)
+                {
+                    _states[i] = Loops(state);
+                }
+            }
+            _shock = OneShotState(_animation, WorkerBlend.ShockClip, WrapMode.Loop);
+            _death = OneShotState(_animation, WorkerBlend.DeathClip, WrapMode.ClampForever);
+            _poseClip = null; // the slice's electrocution starts its clip again
+        }
+
+        private static AnimationState Loops(AnimationState state)
+        {
+            state.wrapMode = WrapMode.Loop;
+            state.blendMode = AnimationBlendMode.Blend;
+            state.weight = 0f;
+            state.enabled = true;
+            return state;
         }
 
         /// <summary>True while the worker model is shown (third person).</summary>
@@ -212,7 +247,7 @@ namespace HvGame.Game
             eye.transform.localPosition = new Vector3(x, y + Player.Elevation, z);
             if (Model != null && Player.Mover != null)
             {
-                Model.transform.localPosition = Vector3.up * Player.Elevation; // on a ladder
+                Model.transform.localPosition = Vector3.up * Player.Elevation + Stand; // on a ladder
             }
             CameraDistance = View == ViewMode.Third ? ThirdPersonCamera.Distance(pitch, hit) : 0f;
         }
@@ -351,7 +386,7 @@ namespace HvGame.Game
                 var axis = Vector3.up * (float)BurnLook.AxisM; // the lying body rolls around it
                 Model.transform.localRotation = lies;
                 Model.transform.localPosition = new Vector3((float)body.Offset.X, Player.Elevation + (float)body.Offset.Y, -(float)body.Offset.Z)
-                    + axis - lies * axis;
+                    + axis - lies * (axis - Stand);
             }
             Tint(body.Soot, body.Glow);
         }
@@ -419,7 +454,7 @@ namespace HvGame.Game
                 Tint(0, 0);
                 if (Model != null)
                 {
-                    Model.transform.localPosition = Vector3.zero;
+                    Model.transform.localPosition = Stand;
                     Model.transform.localRotation = Quaternion.identity;
                 }
                 if (Player.Eye != null)
@@ -554,6 +589,19 @@ namespace HvGame.Game
             SetSpeed(2, FirmFeet ? WorkerBlend.RunPace(_speed) : WorkerBlend.RunTimeScale(_speed));
         }
 
+        /// <summary>
+        /// Where the model's origin is in the player's frame (T-483): version 3 puts the middle of the body on the player's place, the file has it
+        /// ahead of its origin. Zero in version 2.
+        /// </summary>
+        internal Vector3 Stand { get; set; }
+
+        /// <summary>For the log: how fast the feet move and what the legs do; the clip's time shows whether it runs.</summary>
+        public string LegsLine()
+        {
+            static string Of(AnimationState? s) => s == null ? "none" : FormattableString.Invariant($"{s.weight:0.00} at {s.time:0.00} s{(s.enabled ? "" : " OFF")}");
+            return FormattableString.Invariant($"[Player] legs {_speed:0.0} m/s, idle {Of(_states[0])}, walk {Of(_states[1])}, run {Of(_states[2])}");
+        }
+
         /// <summary>The clips play as fast as the feet move over the ground (T-481, the desktop game's <see cref="WorkerView"/>).</summary>
         internal bool FirmFeet { get; set; }
 
@@ -586,6 +634,7 @@ namespace HvGame.Game
             }
             if (_states[input] != null)
             {
+                _states[input]!.enabled = true; // whatever has stopped it (T-483)
                 _states[input]!.weight = weight;
             }
         }
@@ -773,12 +822,7 @@ namespace HvGame.Game
                     {
                         animation.AddClip(clip, clip.name);
                     }
-                    var state = animation[clip.name];
-                    state.wrapMode = WrapMode.Loop;
-                    state.blendMode = AnimationBlendMode.Blend;
-                    state.weight = 0f;
-                    state.enabled = true;
-                    _states[i] = state;
+                    _states[i] = Loops(animation[clip.name]);
                 }
             }
             SetWeight(0, 1f);

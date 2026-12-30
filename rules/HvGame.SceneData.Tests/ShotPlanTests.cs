@@ -56,7 +56,7 @@ namespace HvGame.SceneData.Tests
         [TestCase("haze", 0)]
         public void TheMoodIsSeenFromTwoSides(string weather, int moments)
         {
-            var moods = ShotPlan.Of(Plan(0, weather)).Where(s => s.Mood != null).ToList();
+            var moods = ShotPlan.Of(Plan(0, weather)).Where(s => s.Mood != null && s.Walked == null).ToList();
             Assert.That(moods, Has.Count.EqualTo(2 * moments + (weather == Atmosphere.HeatId ? 2 : 0)));
             Assert.That(moods.Where(s => s.Mood!.Up != null).Select(s => s.Name), weather == Atmosphere.HeatId ? Is.EqualTo(new[] { "mood-cheerful-walk-up", "mood-cheerful-walk-down" }) : Is.Empty);
             Assert.That(moods.All(s => s.Name.StartsWith("mood-") && (s.Mood!.Gesture is not { } g || MoodBody.Of(s.Mood.Mood, weather).Contains(g))));
@@ -87,6 +87,26 @@ namespace HvGame.SceneData.Tests
             }
             Assert.That(shots.Skip(shots.Count - 2).Select(s => (s.Name, s.Shimmer)), Is.EqualTo(new[] { ("shimmer", true), ("shimmer-off", false) }));
             Assert.That(shots.Count(s => !s.Shimmer), Is.EqualTo(1));
+        }
+
+        /// <summary>T-483: he is also seen walking, in normal weather and in ash, on ground without a danger.</summary>
+        [TestCase("normal", 5)]
+        [TestCase("volcanic_ash", 4)]
+        [TestCase("snow", 0)]
+        public void TheWorkerIsSeenWalking(string weather, int count)
+        {
+            var plan = Plan(0, weather);
+            var walks = ShotPlan.Of(plan).Where(s => s.Walked != null).ToList();
+            Assert.That(walks, Has.Count.EqualTo(count));
+            var calm = new MoodCalm(plan.Game);
+            foreach (var shot in walks)
+            {
+                Assert.That(shot.Walked, Is.InRange(SpringyStep.LeastM, SpringyStep.MostM));
+                for (var walked = 0.0; walked < shot.Walked; walked += 0.05)
+                {
+                    Assert.That(calm.Now(shot.X, shot.Z - walked, false, 0), Is.EqualTo(Hush.None).Or.EqualTo(Hush.Weather), $"{shot.Name} at {walked:0.0} m");
+                }
+            }
         }
 
         /// <summary>T-471: what carries snow and what stays bare, and a station before and after it was cleaned.</summary>
