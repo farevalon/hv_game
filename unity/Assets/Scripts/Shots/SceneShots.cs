@@ -39,6 +39,7 @@ namespace HvGame.Game
         private const float EffectSeconds = 3f; // the tank glows, the casualty lies, the smoke has risen
         private const float DarkSeconds = (float)OutageLight.Seconds + 0.3f, LampWaitSeconds = 3f;
         private const float LampSeconds = VanView.SwitchSeconds + 0.3f;
+        private const float PanelSeconds = 0.5f; // longer than HeatView takes for the scale of a station
 
         private string _folder = "";
         private Camera? _camera;
@@ -198,10 +199,14 @@ namespace HvGame.Game
             _camera!.aspect = (float)ShotPlan.PanelWidth / ShotPlan.PanelHeight;
             using (new PanelsInPicture(runner.GetComponent<PanelRenderer>(), picture))
             {
-                for (var i = 0; i < FramesPerShot; i++)
+                // The layout of this size, and the thermographic camera's change to the scale of a station (HeatView.Tick; the run stands still).
+                var ready = Time.time + PanelSeconds;
+                for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
                 {
-                    yield return null; // the layout of this size
+                    yield return null;
+                    runner.Scene!.Heat.Tick(Time.deltaTime);
                 }
+                yield return null;
                 var drawn = CameraPicture.Draw(_camera, picture) && runner.Scene!.Heat.DrawPanelNow();
                 yield return null;
                 _problem = drawn ? CameraPicture.Save(picture, Path.Combine(_folder, $"{name}.png")) : "the renderer cannot draw into a picture";
@@ -215,6 +220,7 @@ namespace HvGame.Game
         }
 
         // What happens at a station of the whole pool, through the run's own events; the rules' clocks stand still.
+        // with the arguments that the rules give (Game.cs, Game.Steps.cs)
         private static void Happen(GameRunner runner, ShotScene? scene)
         {
             if (scene == null)
@@ -229,11 +235,11 @@ namespace HvGame.Game
             }
             if (scene.Alarm)
             {
-                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Emergency, new object?[] { game.Cases[scene.Station] }));
+                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Emergency, new object?[] { game.Cases[scene.Station], game.EmergencyTime }));
             }
             if (scene.Outage)
             {
-                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Outage, Array.Empty<object?>()));
+                runner.Events.Raise(new HvGame.Rules.GameEvent(GameEventNames.Outage, new object?[] { game.Cases[scene.Station] }));
             }
             if (scene.Done != null || scene.Alarm)
             {
