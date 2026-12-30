@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
 - No dark frame lies on the ground around the casualty any more.
 - The pictures of all stations and emergencies were compared with Godot's; `docs/unity-desktop.md` lists what was corrected, accepted and is still open.
 - The picture mode shows the alarm lamp, the scale of a station in the thermographic camera and the dark section as in play. The benchmark names the first picture of a run and the time since Start on their own.
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Godot VR: test build 1 of the Quest 3 app to download (T-510) ([#115](https://github.com/farevalon/hv_game/pull/115))
+
+- The VR app lies in the repository, in `builds/v3.1.0-test1/`: [download](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no login), with a short guide and the licences. It is for tests: nobody
+  has tried it on a headset yet. Newer builds stay artifacts of the *Godot Quest* workflow, so that the repository does not grow with each of them.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 

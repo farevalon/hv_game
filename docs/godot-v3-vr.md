@@ -39,15 +39,20 @@ Plug the headset in with a USB-C cable that carries data, and put it on. It asks
 
 ### 4. Get the app
 
-GitHub keeps each build for 7 days and gives it only to people who are signed in. Until pull request 113 is merged, the right build is the one of the branch `feature/godot-quest3`; after that use `main`.
-
-With the browser: on the repository's page *Actions*, *Godot Quest*, the newest green run of that branch, at the bottom *godot-quest-apk*. The download is a zip file: make the folder `~/quest` and unpack it there, so that
-`HvGameVR.apk` lies in `~/quest`.
-
-Or with the terminal, if you have GitHub's program `gh` (Ubuntu 20.04 has it not in its own packages: [how to install it](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); once: `gh auth login`):
+**The easy way:** download [test build 1](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no GitHub login) and unpack it into a folder `~/quest`, so that `HvGameVR.apk` lies in `~/quest`:
 
 ```bash
-RUN=$(gh run list -R farevalon/hv_game --workflow godot-quest.yml --branch feature/godot-quest3 --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+mkdir -p ~/quest && cd ~/quest
+wget -O HvGameVR.zip https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip
+unzip -o HvGameVR.zip
+```
+
+It lies in the repository, in `builds/v3.1.0-test1/`, and does not change. **A newer build** comes from GitHub, which keeps each for 7 days and gives it only to people who are signed in: on the repository's
+page *Actions*, *Godot Quest*, the newest green run of `main`, at the bottom *godot-quest-apk*. That download is a zip file too. Or with GitHub's program `gh` (not in Ubuntu 20.04's own packages:
+[how to install it](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); once: `gh auth login`):
+
+```bash
+RUN=$(gh run list -R farevalon/hv_game --workflow godot-quest.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
 mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk
 gh run download "$RUN" -R farevalon/hv_game -n godot-quest-apk --dir ~/quest
 ```
