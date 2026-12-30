@@ -168,8 +168,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Sounds of the weather and steps (T-471):** `WeatherSounds`, `WeatherAmbience`, `StepSounds` and `StepClock` (`Footsteps.cs`) in `Scripts/Audio` are version 3's, compared sample by sample and
   frame by frame in `SoundTests`; `StepGround` reads the ground from the scene data. `AudioDirector` makes every clip at the start, so that nothing is computed in play, and `DesktopUi` calls `Weather`
   and `Steps` each frame. A step sounds when a drawn ankle comes down (`WorkerView.Ankles`); in first person the worker is not animated, so there the way walked counts. The WebGL slice has none of it.
-- **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3. A thin post gets a weaker rim than a
-  cabinet (`Strength`), and posts that stand inside one another get one rim together.
+- **Dark rim at the foot of equipment:** `SceneData/ContactRim`, a few triangles as in version 3 and as dark, also at a thin post
+  (T-475). Posts that stand inside one another get one rim together.
   `SceneAtmosphere.Shade` makes the rims again after every effect, so C01's barrier leaves none where it stood (T-441).
 - **The worker's mood** ([design](worker-mood.md), T-471): `WorkerMood`, `MoodCalm`, `MoodBody` and `WorkerThumb` in `SceneData/Worker` and `MoodVoice`, `MoodSounds`, `Mumbling` and `MoodRun` in `Scripts/Audio` are version 3's,
   compared frame by frame and sample by sample in `MoodTests`. `WorkerGestures` puts shoulders, head, arms and the thumbs-up on the bones at the end of `WorkerPose`; `WorkerView` adds the springy walk and the bottle.
@@ -180,14 +180,19 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is
   shown as it is defined.
 - **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the
-  same here; letters, the fence, covers, smoke and soft shadows use it.
+  same here; letters, covers and smoke use it. Two cases are exact for every background: `ToneMap.Shadow` for black (rims, dirt at the foot of steel), and `ToneMap.Veil` for the fence (T-475). With an opacity
+  alone its bright wires laid a gray veil over the meadow, which looked brown, in heat red. Now the wires are brighter and cover less.
 - **The tone curve is Godot's** (T-475). The renderer's own curves show dark surfaces about twice as light, and correcting that paint by paint did not work. So `DesktopVolume.asset` turns its curve off, and `SceneCurve`
   gives it Godot's as a picture in which it looks up every colour (`ColorLookup`, 1024 x 32). It needs a grading table of 32 and HDR grading in the URP assets; `tests/test_unity_quality.py` checks that. If the renderer
   does not take the picture, the log says so. Pure yellow and orange keep a little blue, as in Godot; their brightness is the same.
 - **Colours that Godot makes darker** (T-475): its renderer takes the numbers of a mesh's corners and of its shaders as sRGB, also those that are linear already. `ToneMap.Written` and `WrittenFactor` give the colour it
   then shows: meadow, plants, plaster, doors and the factors for wet ground, snow and ash. `Land.Trim` leaves out what Godot corrects itself.
+- **The slow change of a surface** (T-475): Godot takes these colours for sRGB too, so its gravel keeps only 0.75 of its colour, slabs 0.85, the walkway 0.9 (`SurfacePictures.Worn`). `SurfacePictures.OnLit` and
+  `ToneMap.OnLit` take 0.02 from every colour that is no metal: Unity's Lit shader mirrors 0.04 of the light on every surface, Godot far less, which made dark surfaces light.
 - **Calculated before it is drawn** (T-475): `PictureTests` compares both games' colours of the main surfaces in every weather, in sun and shade (`PictureModel`: both renderers' formulas). In the shade they differ by less than 13 of 255 in
-  brightness, in the sun by less than 18: Godot adds the sun to the finished picture, Unity adds light.
+  brightness, in the sun by less than 18: Godot adds the sun to the finished picture, Unity adds light. The gravel is also compared with measured areas of Godot's pictures.
+- **Back of the head** (T-478): the face is laid on from the front. In Godot it goes right through, so that a mouth shows on the neck. Here `WorkerShape.Turned` puts the back on the second half of
+  `WorkerPaint.Head`, plain skin with the neck's shade. The casualty uses the same.
 - **Plaster outside** (T-476): the walls of the building have the concrete picture in metres, in Godot's colour. A small detail picture makes them darker at the foot and below the roof. Nothing lies on them; snow and ash hang over the
   edge of the roof as before. One more draw call.
 - **Screenshots** are drawn in half floats (`CameraPicture`), because the renderer takes the format of the texture it draws into. In 8 bits, light
@@ -206,9 +211,10 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
 | Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); new picture |
 | Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | corrected (T-475); new picture |
-| Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475); new picture |
-| Station, gate | almost no dark rim at the feet of fence posts and masts | the curve makes them stronger (T-475); new picture |
-| Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476); new picture |
+| Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; new picture |
+| Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; new picture |
+| Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476), a third lighter since the first pictures (T-475); new picture |
+| Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | a deliberate difference (T-478), as Godot 3.3.0 is frozen; new picture |
 | Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | open, T-477 |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
 | Emergency with the camera in hand | the camera's picture in the panel is black. The scripted play had not drawn it; the views `heat-*` are right | the scripted play is corrected (T-463); new picture, and once in a window |

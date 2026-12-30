@@ -26,11 +26,11 @@ namespace HvGame.Game
         /// <summary>The folder of the textures under <c>Resources</c>; the file names are the scene file's.</summary>
         public const string Textures = "Scene/Textures/";
 
-        // How bright the wires, the land behind them and the gravel are seen (ToneMap.Opacity).
-        private const double WireSeen = 0.62, LandSeen = 0.3;
+        // The light of the fence's wires, about: in the sun and in the shade.
+        private const double WireLight = 0.3;
 
         /// <summary>How bright the ground of the site is seen, for <see cref="ToneMap.Opacity"/>.</summary>
-        internal const double GravelSeen = 0.55;
+        internal const double GravelSeen = 0.47;
 
         /// <summary>The stripes are version 1's and stay in its material.</summary>
         private const string Stripes = "Materials/HazardStripes";
@@ -126,16 +126,18 @@ namespace HvGame.Game
         /// <summary>The fence: painted wires that one sees through. Its smaller pictures are denser, so that it stays a grey veil in the distance.</summary>
         public Material? Fence(string name, SceneLook look, Color colour) => _copy(name, SceneLooks.TranslucentResource, material =>
         {
-            material.color = colour;
+            const float gain = (float)ToneMap.MostGain; // the picture takes it back where a pixel is all wire
+            material.color = Tinted(colour, new Point3(gain, gain, gain));
             material.mainTexture = Picture("Wires", () =>
             {
+                var veils = SurfacePictures.Veils(WireLight);
                 var size = SurfacePictures.WireSize;
                 var picture = new Texture2D(size, size, TextureFormat.RGBA32, true);
                 var wires = SurfacePictures.Wires();
                 for (var level = 0; level < picture.mipmapCount; level++)
                 {
                     var at = level;
-                    picture.SetPixels32(Array.ConvertAll(wires, w => new Color32(255, 255, 255, SurfacePictures.Fitted(SurfacePictures.Boosted(w, at), WireSeen, LandSeen))), level);
+                    picture.SetPixels32(Array.ConvertAll(wires, w => veils[SurfacePictures.Boosted(w, at)] is var (gray, opacity) ? new Color32(gray, gray, gray, opacity) : default), level);
                     wires = size > 1 ? SurfacePictures.Half(wires, size) : wires;
                     size /= 2;
                 }
@@ -150,14 +152,14 @@ namespace HvGame.Game
         /// <summary>The dirt at the foot of a surface, for <see cref="ShapeMesh.Foot"/>.</summary>
         public Material? Dirt(string name, double strength) => _copy(name, SceneLooks.TranslucentResource, material =>
         {
-            material.color = SceneLooks.Colour("#4a3b2a");
+            material.color = SceneLooks.Colour("#1e160d");
             material.mainTexture = Picture(name, () =>
             {
                 var picture = new Texture2D(SurfacePictures.DirtWidth, SurfacePictures.DirtHeight, TextureFormat.RGBA32, true)
                 {
                     wrapModeV = TextureWrapMode.Clamp,
                 };
-                picture.SetPixels32(Array.ConvertAll(SurfacePictures.Dirt(strength), a => new Color32(255, 255, 255, SurfacePictures.Fitted(a, 0.2, GravelSeen))));
+                picture.SetPixels32(Array.ConvertAll(SurfacePictures.Dirt(strength), a => new Color32(255, 255, 255, a)));
                 picture.Apply(true, true);
                 return picture;
             });
@@ -327,17 +329,25 @@ namespace HvGame.Game
             }
             Use("_NORMALMAP", resource == Relief || resource == Gloss || resource == ShiningRelief);
             Use("_METALLICSPECGLOSSMAP", resource == Gloss);
-            if (_air != null && GroundOf(look.Surface) is { } ground)
-            {
-                var wet = GroundLook.Tint(_air, ground);
-                float Part(double tint) => (float)(1 + (tint - 1) * _soaked);
-                material.color = Tinted(made.Colour, new Point3(Part(wet.X), Part(wet.Y), Part(wet.Z)));
-            }
+            var tint = _air != null && GroundOf(look.Surface) is { } ground ? GroundLook.Tint(_air, ground) : new Point3(1, 1, 1);
+            double Part(double wet) => 1 + (wet - 1) * _soaked;
+            material.color = OnLit(look, Tinted(made.Colour, new Point3(Part(tint.X), Part(tint.Y), Part(tint.Z))));
             // With the map, which is painted wet, the number only scales it.
             var (dry, now) = (1 - (look.Roughness ?? 1), 1 - Wetted(look, look.Roughness ?? 1));
             var soaked = dry + (now - dry) * _soaked;
             material.SetFloat(Smoothness, (float)(resource != Gloss ? soaked : now > 0 ? soaked / now : 1));
             material.SetFloat(Metallic, (float)(look.Metallic ?? 0));
+        }
+
+        // Metal mirrors in its own colour, as in version 3.
+        private static Color OnLit(SceneLook look, Color colour)
+        {
+            var (light, metal) = (colour.linear, look.Metallic ?? 0);
+            var lit = SurfacePictures.OnLit(look.Surface, new Point3(light.r, light.g, light.b));
+            float Of(double own, double shown) => (float)(shown + (own - shown) * metal);
+            var made = new Color(Of(light.r, lit.X), Of(light.g, lit.Y), Of(light.b, lit.Z)).gamma;
+            made.a = colour.a;
+            return made;
         }
 
         private readonly struct Made

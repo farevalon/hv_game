@@ -6,11 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476) (link follows)
+### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476, T-478) (link follows)
 
 - Transformer, trousers, meadow, plants, wet ground and the shade are as dark and as strong in colour as in the Godot game. The cause was one curve that turns light into colours on the screen: Unity's own showed
   everything dark about twice as light. The game now uses Godot's. Signs, warnings, sky and haze keep their brightness.
 - The building outside the fence has rough beige plaster, darker at the foot and below the roof. It was one smooth gray.
+- Gravel, slabs and the walkway are as dark as in Godot, the dark rims at posts as strong, and the meadow behind the fence is green again: the wires had laid a gray veil over it.
+- The painted mouth no longer shows on the back of the worker's neck (T-478). Godot 3.3.0 is frozen and keeps it.
+- Fixed: `--shots` in extreme heat stopped at the pictures of the cheerful walk. The step was right, the script waited for a height that it never reaches.
 - A new test calculates the colours of both games for the main surfaces in every weather and compares them.
 
 **Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
