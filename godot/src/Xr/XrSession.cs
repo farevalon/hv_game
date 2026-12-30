@@ -36,7 +36,6 @@ namespace HvGame.Xr
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); // the headset sets the pace
             Engine.PhysicsTicksPerSecond = XrHeadset.PhysicsTicks(0);
             parent.GetViewport().UseXR = true;
-            Graphics.ScaleOf = () => 1; // less than all pixels would need another pass over the picture
             parent.AddChild(session);
             GD.Print($"[XR] OpenXR on {OS.GetModelName()} (made for the Quest 3)");
             return session;
@@ -47,6 +46,7 @@ namespace HvGame.Xr
 
         public override void _Ready()
         {
+            Graphics.ScaleOf = () => 1; // less than all pixels would need another pass over the picture
             _xr.SessionBegun += OnBegun;
             _xr.SessionFocussed += OnBack;
             _xr.SessionVisible += OnAway;
