@@ -439,7 +439,7 @@ namespace HvGame.Tests
                          (start.StartButton, "HvTrainerSans-OnDarkBold"), (start.Q<Button>("desktop-quit-button"), "HvTrainerSans-Bold"),
                      })
             {
-                var font = part.resolvedStyle.unityFontDefinition.value.font;
+                var font = part.resolvedStyle.unityFontDefinition.font;
                 Assert.IsNotNull(font, file);
                 Assert.AreEqual(file, font.name);
                 Assert.IsTrue("\u2713\u2717\u26A0\u26D4\u2139\u23F1".All(font.HasCharacter), file);
