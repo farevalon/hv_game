@@ -142,7 +142,12 @@ namespace HvGame.Game
             {
                 QualitySettings.SetQualityLevel(level);
             }
+            var other = SceneQuality.Current != SceneQuality.Of(quality);
             SceneQuality.Use(quality);
+            if (other && SceneManager.GetActiveScene() is { isLoaded: true } scene)
+            {
+                MaterialWarmUp.Begin(gameObject, scene);
+            }
             FitSize();
         }
 

@@ -160,6 +160,10 @@ namespace HvGame.Game
                 {
                     Debug.Log($"[Boot] weather {result.Weather.Id}, {(result.FreeOrder ? "free choice" : "guided route")}");
                 }
+                if (DesktopApp.IsDesktop)
+                {
+                    AudioDirector.Ahead(result.Weather?.Id);
+                }
                 if (DesktopApp.IsDesktop && result.Unbuilt.Count > 0)
                 {
                     Debug.Log($"[Boot] not built yet: {string.Join(" ", result.Unbuilt)}");

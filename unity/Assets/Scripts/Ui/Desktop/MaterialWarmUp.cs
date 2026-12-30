@@ -12,7 +12,8 @@ namespace HvGame.Game
     /// Draws each kind of material once, too small to see (T-420), as version 3's WarmUp: a graphics driver builds a shader's program in the
     /// frame that first needs it, and one more for all materials as soon as a lamp shines, so the first arc or fire would stop the picture. The kinds are
     /// drawn without a lamp first, then with one. Behind the start screen it has the light and haze of the run; in the run it
-    /// takes what the scene has made, also what is hidden. Then it removes itself.
+    /// takes what the scene has made, also what is hidden. Then it removes itself. Every graphics quality has programs of its own (shadows, corners):
+    /// a change of it warms up again, behind the start or the pause screen (T-497: else the first picture of the next run took 1.8 s).
     /// </summary>
     internal sealed class MaterialWarmUp : MonoBehaviour
     {
@@ -76,7 +77,7 @@ namespace HvGame.Game
         }
 
         private static string Key(Material material) => string.Join(" ", material.shaderKeywords.OrderBy(k => k, StringComparer.Ordinal)
-            .Prepend(material.shader.name).Concat(States.Select(s => material.HasFloat(s) ? material.GetFloat(s).ToString("0") : "-")));
+            .Prepend(material.shader.name).Prepend(SceneQuality.Current.Name).Concat(States.Select(s => material.HasFloat(s) ? material.GetFloat(s).ToString("0") : "-")));
 
         private void LateUpdate()
         {
@@ -91,7 +92,7 @@ namespace HvGame.Game
             }
             if (_next >= 2 * _materials.Count)
             {
-                Debug.Log($"[Display] warm-up: {_materials.Count} kinds of material drawn");
+                Debug.Log($"[Display] warm-up: {_materials.Count} kinds of material drawn, {SceneQuality.Current.Name}");
                 foreach (var material in _materials.Where(m => m != null))
                 {
                     Warmed.Add(Key(material));
