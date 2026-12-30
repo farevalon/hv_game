@@ -137,11 +137,14 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Letters (T-477):** the panels bring their own font, `Resources/Fonts/HvTrainerSans-*.ttf`: Godot's Open Sans SemiBold with the game's symbols, made by `scripts/unity_font.py` ([changes and licence](assets.md)). Before,
   Unity took whatever the computer had, so that ticks and warning signs were missing. Bold is a file, never `-unity-font-style: bold`. White words on a dark fill have the thinner files `OnDark`, because Unity mixes
   light. `PanelFonts` gives the kiosk's screen and the banner the same letters, and `SceneView.SignFont` the signs in the world (T-482). A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
-- **Automatic 3D resolution (T-435, T-501):** the first run begins at 100 %, later ones where the last one ended. Only play that is really uneven takes it down, by the rules of version 3 (`PictureScale`).
-  To get up again quickly, after 2 s without a late frame `DesktopDisplay` draws one picture at 100 % beside the window, without waiting for the screen (`PictureProbe`). If it needs at most three quarters of
-  a refresh, the 3D picture is sharp at once. A slow one changes nothing, as the computer may just be busy; it is tried again after 3, 5, 10 and 20 s and then no more, until play itself changes the picture.
-  Nothing counts in the first 2 s of a run and while materials are being prepared. **Different from version 3:** that begins at 720 lines and goes up one of four steps at a time, each after 8 s of even play (20 s if the driver gives no time);
-  this still works here too. The log says `[Display] a frame at 100 % takes ...`, and `[Display] graphics card:` whether the driver gives a time (`enableFrameTimingStats`).
+- **Automatic 3D resolution (T-435, T-501):** every run begins at 100 %, and nothing is stored for the next one. `AutomaticPicture` (pure) says which frames count: play only, after the first 2 s of a run, not
+  while materials are being prepared. If the driver tells the graphics card's time, the rules of version 3 take the picture down (`PictureScale`). If it does not, late frames alone prove nothing, as other work
+  on the PC delays them too: then `DesktopDisplay` draws one picture at 100 % beside the window, without waiting for the screen. If it needs at most three quarters of a refresh, the card is not the cause and the picture stays
+  sharp. Only if it is too slow in three measurements in a row, about a second apart, the picture gets coarser, at once to the step that fits.
+  To get sharp again the same picture is drawn after 2 s without a late frame, then after 3, 5, 10, 20 and every 30 s (`PictureProbe`), and if it fits, the 3D picture goes up at once.
+  Calculated for a fast card with 3 s of other work every 15 s: sharp again within 5 s after each, and always sharp if the work does not delay that picture. A slow card has its picture after about 7 s and keeps it.
+  **Different from version 3:** that begins at 720 lines or where the last run ended and goes up one of four steps at a time, each after 8 s of even play (20 s if the driver tells no time). The log says
+  `[Display] a frame at 100 % takes ...`, `[Display] 3D picture: ... lines` at each change, and `[Display] graphics card:` whether the driver tells the time (`enableFrameTimingStats`).
 - **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
   light, collider or aim. It is quiet in the six kinds of weather and erupts in the seventh.
 - **Eruption and ash fall (T-457):** the picture of the heat (`Volcano.LavaAt`) makes crater and lava streams glow in `Shaders/Volcano.shader`; `Shaders/Eruption.shader` draws the column of ash and the small fountain

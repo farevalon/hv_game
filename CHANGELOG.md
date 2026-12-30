@@ -8,7 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Unity desktop: sharp from the start, all stations compared with Godot (T-501, T-499, T-462) ([#116](https://github.com/farevalon/hv_game/pull/116))
 
-- The 3D picture begins at full sharpness. Before, one measurement while the run was still being loaded could blur it for the whole run. Only play that is really uneven makes it coarser, and it is sharp again a few seconds after there is room.
+- Every run begins with a sharp 3D picture. Before, one measurement during the loading could blur it for the whole run and the next ones. It gets coarser only if the graphics card is too slow, not
+  because of other work on the PC, and is sharp again soon after there is room: mostly within 5 s, at most about half a minute after a long load.
 - No dark frame lies on the ground around the casualty any more.
 - The pictures of all stations and emergencies were compared with Godot's; `docs/unity-desktop.md` lists what was corrected, accepted and is still open.
 - The picture mode shows the alarm lamp, the scale of a station in the thermographic camera and the dark section as in play. The benchmark names the first picture of a run and the time since Start on their own.
