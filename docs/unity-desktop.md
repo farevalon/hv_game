@@ -137,10 +137,11 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Letters (T-477):** the panels bring their own font, `Resources/Fonts/HvTrainerSans-*.ttf`: Godot's Open Sans SemiBold with the game's symbols, made by `scripts/unity_font.py` ([changes and licence](assets.md)). Before,
   Unity took whatever the computer had, so that ticks and warning signs were missing. Bold is a file, never `-unity-font-style: bold`. White words on a dark fill have the thinner files `OnDark`, because Unity mixes
   light. `PanelFonts` gives the kiosk's screen and the banner the same letters, and `SceneView.SignFont` the signs in the world (T-482). A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
-- **Automatic 3D resolution (T-435):** the project measures the graphics card (`enableFrameTimingStats`); a step up then needs 8 s of even play instead of 20 s, one of four steps at a time, and
-  the size reached is the next start's first. The log line `[Display] graphics card:` says whether the driver gives a time.
-  Some drivers do not. Then `DesktopDisplay` draws the first view of a run five times at 100 % beside the window, without waiting for the screen, and
-  `PictureScale.Begin` starts with the sharpest step that needs at most half a refresh. Late frames take it down as always.
+- **Automatic 3D resolution (T-435, T-501):** the first run begins at 100 %, later ones where the last one ended. Only play that is really uneven takes it down, by the rules of version 3 (`PictureScale`).
+  To get up again quickly, after 2 s without a late frame `DesktopDisplay` draws one picture at 100 % beside the window, without waiting for the screen (`PictureProbe`). If it needs at most three quarters of
+  a refresh, the 3D picture is sharp at once. A slow one changes nothing, as the computer may just be busy; it is tried again after 3, 5, 10 and 20 s and then no more, until play itself changes the picture.
+  Nothing counts in the first 2 s of a run and while materials are being prepared. **Different from version 3:** that begins at 720 lines and goes up one of four steps at a time, each after 8 s of even play (20 s if the driver gives no time);
+  this still works here too. The log says `[Display] a frame at 100 % takes ...`, and `[Display] graphics card:` whether the driver gives a time (`enableFrameTimingStats`).
 - **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
   light, collider or aim. It is quiet in the six kinds of weather and erupts in the seventh.
 - **Eruption and ash fall (T-457):** the picture of the heat (`Volcano.LavaAt`) makes crater and lava streams glow in `Shaders/Volcano.shader`; `Shaders/Eruption.shader` draws the column of ash and the small fountain
@@ -265,17 +266,21 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Van | its stripe is yellow, Godot's looks orange; both have the same colour in the code | Godot's curve is used now (T-475); new picture |
 | Worker: face, mask and goggles, four gestures (hands, thumb, forehead, drink), burning on the ground | none that matters besides the trousers | accepted |
 
-The other stations of the whole pool (T-499), the build of 2026-12-30 beside CI's pictures of Godot of the same day:
+The other stations of the whole pool (T-499), build 52804799002 of 2026-12-30 beside CI's pictures of Godot of the same day:
 
-| View | Result |
-|---|---|
-| C03, C08, C09 and C10 from the approach, same seed and place | no difference in shapes, colours, signs and shadows; Unity's pictures have no panels and no frame around the aimed part |
-| Heat picture of C02, C03, C04, C08, C10, C12, E01 and E03 | the same colours for the same parts; the places differ, so sizes and edges are not compared |
-| C02, C04, C12, E01, E02 and E03 from the approach | only looked at in Unity, nothing wrong seen; no picture of Godot from the same place yet |
+| View | Difference in Unity | Decision |
+|---|---|---|
+| C03, C04, C08, C09, C10 and C12 from the approach; cables and switch of C02 and C10, C12 also from behind | none in shapes, colours of the equipment, signs and shadows | accepted |
+| Gravel in the sun | seen from the stations darker and browner (117 110 96 instead of 132 129 116), from the start lighter (139 131 114 instead of 121 119 107) | accepted: the error changes with the direction of view, one factor would only move it |
+| Under the sheds of insulators, C12 | darker, 62 31 22 instead of 110 62 38 | accepted; probably the ambient shade of high quality, which Godot does not have. It also darkens necks and fingers from close up |
+| Casualty (C10), all five views | poses the same; a dark frame lay on the ground around the body | corrected (T-499): the shade at the foot of equipment is no longer drawn around the box that stops the player; new picture |
+| Alarm lamp at the kiosk (E01) | dark | a fault of the picture mode, whose event lacked the time; corrected, new picture |
+| Thermographic camera's panel at the transformer | none that matters | accepted |
+| Thermographic camera's panel at C12 | the scale said 20 to 100 °C, the surroundings had the colours of the other scale | a fault of the picture mode, which did not wait for the change of the scale; corrected, new picture |
+| Heat picture of C02, C03, C04, C08, C10, C12, E01 and E03 | the same colours for the same parts; the places differ | accepted |
+| Working places of all cases and emergencies; C02, E01, E02 and E03 from the approach; smoke and hot transformer | nothing wrong seen; Godot has no picture from there | accepted |
 
-Not compared yet, they need a build with `--pool-views`: the approaches of C04 and C12, every working place, the open disconnector (C02), the back of C12, the casualty's poses (C10), lamp
-and effect of the emergencies, the dark section, the heat picture of C09 and E02, and the heat picture in its panel. Also open: the gestures in rain and ash, the mood list on the start screen, and the
-panels in today's build.
+Not compared yet: the heat picture of C09 and E02, the dark section from Godot's place, the gestures in rain and ash, and the mood list on the start screen.
 
 ### Speed on a graphics card
 
@@ -283,11 +288,13 @@ panels in today's build.
 
 | Weather | Pictures a second, slowest and fastest view | With the camera in hand | Longest picture in the measured views | Longest in the first 2 s |
 |---|---|---|---|---|
-| Extreme heat | 1126 to 1187 | 1175 | 10 ms | **278 ms** |
-| Volcanic ash | 1233 to 1300 | 1167 | 10 ms | **171 ms** |
+| Extreme heat, after a change from medium | 1199 to 1246 | 1183 | 9 ms | **203 ms** |
+| Volcanic ash | 1066 to 1264 | 965 | 10 ms | **173 ms** |
+| Thunderstorm, near | 980 to 1216 | 921 | 10 ms | 6 ms |
 
-The long first picture is above the limit of 100 ms. Probable cause, not proven: the benchmark pressed Start at once, so the materials were prepared in the first picture of the run and not behind the start
-screen. It waits for them now; a new build has to show whether the long picture is gone. Not measured yet: the other five weathers, medium quality, a change of the quality before the run, and a window.
+The long picture comes 0.2 s after the scene has taken over from the start screen, so it is most likely the run's very first one and a part of the loading. In the thunderstorm the benchmark waits until the run is
+ready, and there the longest picture of the first 2 s was 6 ms. Building the graphics card's programs is a part of it: without the driver's store of them it took 350 ms instead of 203 ms (one run each). Waiting for the materials on the start screen
+did not shorten it, but without a window that screen may not have drawn them. The next build names the first picture and the time since Start apart, and draws the start screen too.
 The sounds of a run take 23 to 28 ms and the worker's voice 94 ms on a quiet PC.
 
 ### The thermographic camera's picture

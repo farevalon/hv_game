@@ -6,12 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: ready to become version 4.0.0 (T-423, T-498, T-499, T-500) ([#114](https://github.com/farevalon/hv_game/pull/114))
+### Unity desktop: ready to become version 4.0.0 (T-423, T-498 to T-501) ([#114](https://github.com/farevalon/hv_game/pull/114))
 
 - The gamepad works as in the Godot game: the left shoulder button takes the previous tool (it muted the sound), Back changes between first and third person, D-pad up shows the task panel. A test compares every button with Godot's table.
 - A wrong `--seed` or `--quality` is named on the start screen. Before, the game ignored it. A seed above 4294967295 is refused, as in the field on the start screen.
 - `scripts/unity.py shots --pool-views` takes pictures of all twelve cases and four emergencies: from the approach, from the working place and in the thermographic camera, with the alarm lamp, smoke, the hot transformer and the dark section.
 - `--benchmark` starts the run when the start screen has prepared the materials, as for a player, and `--from=medium` changes the quality there first. It says when the longest picture came.
+- The 3D picture begins at full sharpness. Before, one measurement while the run was still being loaded could blur it for the whole run. Only play that is really uneven makes it coarser, and it is sharp again a few seconds after there is room.
+- No dark frame lies on the ground around the casualty any more.
 - The program calls itself 4.0.0. The README and the user guide say which file to download for Windows and Linux and how to start it. The build itself is frozen after the maintainer's play test.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
