@@ -500,11 +500,15 @@ namespace HvGame.Tests
             yield return LoadBoot("?seed=42");
             yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
             var runner = GameRunner.Current;
-            var diagram = new ScadaDiagram();
+            var diagram = new ScadaDiagram(); // it draws nothing without a size of its own
+            diagram.style.position = Position.Absolute;
+            (diagram.style.width, diagram.style.height) = (1024, 640);
             Ui(runner).Root.Add(diagram);
             yield return null;
             diagram.Show(HvGame.Rules.Scada.Model(runner.Game), true, false);
             yield return null;
+            yield return null;
+            Assert.Greater(diagram.Drawn, 0, "the diagram has no size");
             var texts = diagram.Query<TextElement>().ToList().Where(t => !string.IsNullOrEmpty(t.text)).ToList();
             Assert.Greater(texts.Count, 5);
             foreach (var text in texts)
