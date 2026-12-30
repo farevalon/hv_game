@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity desktop: no snow on the insulators of the overhead lines (T-472) (link follows)
+
+- T-472: snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam, the towers' steel and the roof outside can be white. The far
+  110 kV line has no snow, as in the Godot game. Ash still lies on all of them. The wires and insulators are a mesh of their own, one more draw call.
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: sounds of the weather, snow on the equipment, shimmering air and the worker's mood (T-471, T-441, T-462) ([#108](https://github.com/farevalon/hv_game/pull/108))
 
 - T-471: rain, snow, heat and ash are heard, and the worker's quiet steps in time with his feet, as in the Godot game. Sounds that warn always win.

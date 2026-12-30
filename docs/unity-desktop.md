@@ -152,6 +152,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Snow on the equipment and outside (T-471):** `SnowPlan` (pure, version 3's, compared by `SnowTests`) says which parts carry snow: level steel tops and the edges of signs, never the warm transformer, insulators, live parts
   or what stands under a roof. `WeatherFilm` draws it as one extra mesh per drawing with `Shaders/SnowFilm.shader`, wiped by `AshPlan` as the ash is; in the heat picture a snowy housing top has the air's temperature
   and gets its own back as it is wiped (`HeatWeather.Covered`, `Swept`). Outside the fence `Shaders/LandCover.shader` covers the meadow, its edge, the leaves that look up and the whole roof of the building, for snow and ash.
+  On the overhead lines what a part is decides (`LineKind`, `SnowPlan.Holds`, `GroundLook.Of`, as in version 3): the feeder's towers hold snow, wires and insulators never do, also at the portal (T-472). They are a mesh of
+  their own, "Line", one more draw call. The far 110 kV line has no snow at all. Ash lies on all of them, since ash on live insulators belongs to that weather.
   The snow's colours are above 1, since this tone curve flattens near white. `--shots` takes `snow-*.png`; `--benchmark --off=snow` measures it.
 - **Shimmering air (T-471):** in extreme heat `HeatShimmer` (pure, version 3's, compared by `HeatShimmerTests`) says how much the picture sways: only what is far away and low over the ground, never equipment,
   live parts or signs. `ShimmerView` draws it with `Shaders/Shimmer.shader` as one card behind everything see-through. It needs the camera's copies of picture and depth, and asks for them only while it shows

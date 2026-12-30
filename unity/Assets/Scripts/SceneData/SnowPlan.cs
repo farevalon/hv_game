@@ -42,6 +42,9 @@ namespace HvGame.SceneData
         public static bool Holds(SceneSurface surface) =>
             surface is SceneSurface.PaintedSteel or SceneSurface.Weathered or SceneSurface.Galvanised or SceneSurface.Steel;
 
+        /// <summary>True if snow lies on a part of an overhead line: only on steel. Wires and insulators stay bare, wherever they hang (T-472).</summary>
+        public static bool Holds(LineKind kind) => kind == LineKind.Steel;
+
         /// <summary>How a drawn piece carries snow: not at all, only on top (the plate of a sign, so that nothing hangs over its face), or with a rim over the edge.</summary>
         public static SnowKind On(SceneFile scene, Drawn piece)
         {

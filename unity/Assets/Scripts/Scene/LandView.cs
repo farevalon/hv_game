@@ -126,8 +126,9 @@ namespace HvGame.Game
             _field = Draw("Grass", land.Grass, _grass);
             Cover(_field, ground?.OnLand(GroundKind.Grass));
             var solid = Picture("Colours", ColourSheet.Width, ColourSheet.Height, land.Colours.Paint(), TextureWrapMode.Clamp, null);
-            var walls = Draw("Building and lines", land.Solid, looks.Land("Building and lines", false, solid, Of(GroundLook.Tint(air, GroundKind.Walls))));
-            Cover(walls, ground?.OnLand(GroundKind.Walls, building: scene.Surroundings.Building));
+            var paint = looks.Land("Building and lines", false, solid, Of(GroundLook.Tint(air, GroundKind.Walls))); // one tint for both
+            Cover(Draw("Building and towers", land.Solid, paint), ground?.OnLand(GroundKind.Walls, building: scene.Surroundings.Building));
+            Cover(Draw("Line", land.Line, paint), ground?.OnLand(GroundKind.Line)); // ash, but no snow
             _cut.Add(Draw("Edges", land.Edges, looks.Land("Edges", true, null, own * meadow / (float)Land.GrassMean)));
             Cover(_cut[0], ground?.OnLand(GroundKind.Grass, true)); // it belongs to the meadow
             var onLeaves = ground?.OnLand(GroundKind.Plants, true);

@@ -105,6 +105,51 @@ namespace HvGame.SceneData.Tests
             Assert.That(AshPlan.FirstAsked(run.Game), Is.Not.Null, "the edit-mode test wipes that station");
         }
 
+        /// <summary>T-472: the insulators at the portal had white tops, because the lines were covered like the building. Every part by its name, as in version 3's test of this name.</summary>
+        [Test]
+        public void OnTheLinesOnlySteelHoldsSnow()
+        {
+            var holds = new Dictionary<string, bool>
+            {
+                ["Tower"] = true,
+                ["Insulator string"] = false,
+                ["24 kV jumper"] = false,
+                ["24 kV last span"] = false,
+                ["24 kV line"] = false,
+                ["110 kV line"] = false,
+                ["Earth wire"] = false,
+            };
+            var (land, ash) = (new Land(Scene), Atmosphere.Of("volcanic_ash", Scene.Light));
+            foreach (var part in land.LineParts)
+            {
+                Assert.That(holds, Does.ContainKey(part.Name), "a new part: say whether it holds snow");
+                var kind = GroundLook.Of(part.Kind);
+                Assert.That(GroundLook.On(Air, kind).Snow > 0, Is.EqualTo(holds[part.Name]), part.Name);
+                Assert.That(GroundLook.On(ash, kind).Ash, Is.EqualTo(GroundLook.On(ash, GroundKind.Walls).Ash), "ash lies on all of it, also on insulators");
+            }
+            Assert.That(land.LineParts.Select(p => p.Name).Distinct(), Is.EquivalentTo(holds.Keys));
+            foreach (var air in Atmosphere.Ids.Select(id => Atmosphere.Of(id, Scene.Light)))
+            {
+                Assert.That(GroundLook.Tint(air, GroundKind.Line), Is.EqualTo(GroundLook.Tint(air, GroundKind.Walls)).Using<Point3>((a, b) => (a.X, a.Y, a.Z) == (b.X, b.Y, b.Z)), "one material for both");
+            }
+
+            // As drawn: the mesh with the snow has only the feeder's towers after the building and the houses, and every other part is in the line's own mesh.
+            var (feeder, far) = (Scene.Surroundings.Lines.Feeder24kv, Scene.Surroundings.Lines.Background110kv);
+            var snowy = land.LineParts.Where(p => p.Mesh == land.Solid).ToList();
+            Assert.That(snowy.Select(p => p.Name), Is.EqualTo(feeder.Towers.Select(_ => "Tower")));
+            Assert.That(snowy[^1].To, Is.EqualTo(land.Solid.Points.Count));
+            Assert.That(land.LineParts.Where(p => p.Mesh == land.Line).Sum(p => p.To - p.From), Is.EqualTo(land.Line.Points.Count));
+            // Held against the file's own places, so that no insulator passes as steel.
+            var insulators = new Queue<InsulatorString>(feeder.Strings.Concat(far.Strings));
+            foreach (var part in land.LineParts.Where(p => p.Kind == LineKind.Insulator))
+            {
+                var at = insulators.Dequeue().From;
+                Assert.That(Enumerable.Range(part.From, part.To - part.From).Min(i => System.Numerics.Vector3.Distance(part.Mesh.Points[i], new((float)at.X, (float)at.Y, (float)-at.Z))), Is.LessThan(0.5));
+                Assert.That(part.Mesh, Is.SameAs(land.Line));
+            }
+            Assert.That(insulators, Is.Empty);
+        }
+
         /// <summary>What Godot covers: live parts, insulators and their caps, screens, handles and ladders stay bare; nothing hangs over a sign.</summary>
         [Test]
         public void OnlySteelAndSignsCarrySnow()
