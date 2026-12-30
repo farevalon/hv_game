@@ -6,13 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot 3.3.0 ([#LINK](https://github.com/farevalon/hv_game/pull/LINK))
+### Godot 3.3.0 ([#109](https://github.com/farevalon/hv_game/pull/109))
 
 - Fixed (T-464): snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam and the towers' steel can be white. Ash still lies on
   all of them.
 - Fixed (T-464): the incoming line has the colours of the station's parts that it is joined to: brown insulators, orange live wires, gray earth wire and towers, in every weather. They were almost black and dark red.
+- The version number is 3.3.0 in the project, the export preset and the documents.
+- `builds/v3.3.0/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI made and tested from this branch; 3.0.0, 3.0.1 and 3.2.0 stay unchanged in their folders.
 
-**Claude Code usage:** USAGE. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; two small corrections and the build on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) ([#107](https://github.com/farevalon/hv_game/pull/107))
 
