@@ -435,6 +435,21 @@ namespace HvGame.GodotTests
             Assert.That(shown, Is.InRange(1, least));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AnElectrocutionIsAGentleFlashThatNeverCoversTheView(bool reduced)
+        {
+            var (comfort, shown, most) = (new XrComfort(), new List<double>(), 0.0);
+            for (var t = 0.0; t < FlashSchedule.FlashSeconds; t += Frame)
+            {
+                var flash = comfort.Tick(Frame, 0, true, 0, XrComfort.FlashShare * FlashSchedule.Opacity(t, reduced)).Flash;
+                most = Math.Max(most, flash);
+                shown.Add(1 - flash);
+            }
+            Assert.That(most, Is.InRange(0.3, reduced ? 0.35 : 0.6), "seen, and the station stays visible behind it");
+            Assert.That(Pulses(shown), Is.LessThanOrEqualTo(reduced ? 1 : 2));
+        }
+
         [Test]
         public void OnlyHighGivesUpTheFoveationForLiveShadows()
         {

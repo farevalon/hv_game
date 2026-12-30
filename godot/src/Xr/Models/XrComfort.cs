@@ -35,6 +35,12 @@ namespace HvGame.Xr
         /// <summary>Darkness with the head in an obstacle: a little is left to find the way back.</summary>
         public const double AwayDark = 0.92;
 
+        /// <summary>
+        /// Share of the desktop's flash (<see cref="Ui.FlashSchedule"/>) that an electrocution and a violation have in the headset (T-307): there it fills
+        /// everything the player sees. The arc, the sound and the hands' vibration say the rest.
+        /// </summary>
+        public const double FlashShare = 0.6;
+
         /// <summary>Pulses in any second.</summary>
         public const int MostPulses = 3;
 

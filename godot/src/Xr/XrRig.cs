@@ -25,6 +25,7 @@ namespace HvGame.Xr
         private readonly XrControls _controls = new();
         private readonly XrComfort _comfort = new();
         private readonly HeadTrack _track = new();
+        private readonly XrHaptics _haptics = new();
         private readonly List<(double X, double Y, double Z)> _arc = new();
         private GameActions _actions = null!;
         private XROrigin3D _origin = null!;
@@ -53,6 +54,15 @@ namespace HvGame.Xr
 
         /// <summary>The controllers' state; replaced in tests.</summary>
         public Func<XrInput>? Input { get; set; }
+
+        /// <summary>Lets one hand vibrate; replaced in tests.</summary>
+        public Action<XRController3D, XrPulse> Vibrate { get; set; } = (hand, pulse) =>
+        {
+            if (Tracked(hand))
+            {
+                hand.TriggerHapticPulse("haptic", 0, pulse.Strength, pulse.Seconds, 0); // Godot's own action map; 0 Hz: the controller's usual frequency
+            }
+        };
 
         /// <summary>The origin of the play space.</summary>
         public XROrigin3D Origin => _origin;
@@ -123,6 +133,7 @@ namespace HvGame.Xr
             actions.Placed += () => rig._moved = true;
             actions.Game.On("electrocuted", _ => rig._burning = false);
             actions.Game.On("burned", _ => rig._burning = true);
+            actions.Game.Emitted += rig._haptics.Hear;
             return rig;
         }
 
@@ -223,6 +234,15 @@ namespace HvGame.Xr
             }
             _held = look.Tool;
             _latch.Add(commands);
+            // A pause holds the sequence of an electrocution or a burn; an answer in a dialog is felt at once.
+            if (_haptics.Tick(_actions.Paused && _haptics.Trembling ? 0 : delta) is { } pulse)
+            {
+                Vibrate(_right, pulse);
+                if (pulse.Both)
+                {
+                    Vibrate(_left, pulse);
+                }
+            }
         }
 
         private readonly XrLatch _latch = new();
@@ -249,7 +269,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
+            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0), over);
         }
 
         private float _aimedM;

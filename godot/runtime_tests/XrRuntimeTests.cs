@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
 using Godot;
@@ -385,6 +386,65 @@ namespace HvGame.RuntimeTests
             rig.Input = () => new XrInput { Trigger = pulls++ == 0 ? 1 : 0 };
             AssertThat(await RuntimeWorld.Until(() => main.World != world)).IsTrue();
             AssertThat(main.World!.Run.Game.GameOver).IsFalse();
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task AnAccidentIsFeltAndNeverMovesTheView(bool burns)
+        {
+            var (world, rig) = await Load(); // seed 42 of v2.0 has C11
+            var ui = new UiRoot();
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!;
+            await RuntimeWorld.Add(screen);
+            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore())));
+            world.Connect(ui);
+            rig.Screen = screen;
+            ui.Flow!.Start();
+            await RuntimeWorld.Frames(3);
+            var (game, actions) = (world.Run.Game, world.Actions);
+            var (left, right, last) = (0, 0, 1.0);
+            rig.Vibrate = (hand, pulse) =>
+            {
+                (left, right) = hand.Name == "Left" ? (left + 1, right) : (left, right + 1);
+                last = pulse.Strength;
+            };
+            if (burns)
+            {
+                var from = world.Stations.First(s => s?.Fire != null)!.Root.ToGlobal(new Vector3(0, 0, 0.72f)); // about 5 cm from the flames
+                (actions.Mover.X, actions.Mover.Z) = (from.X, from.Z);
+                rig.Recentre();
+            }
+            else
+            {
+                var part = new LivePart
+                {
+                    Label = "busbar", Voltage = "hv24",
+                    Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+                };
+                game.Electrocute(part, game.Pool.Voltages["hv24"], actions.X, actions.Z);
+            }
+            AssertThat(await RuntimeWorld.Until(() => game.Dying)).IsTrue();
+            AssertThat(game.Burning).IsEqual(burns);
+            await RuntimeWorld.PhysicsFrames(3);
+            var burnt = (actions.X, actions.Z);
+            var flames = world.Effects.Burn.Points.ToArray();
+            var (view, frames, black) = (rig.Camera.GlobalTransform, 0, 0.0);
+            while (game.Dying && frames++ < 1200)
+            {
+                AssertThat(rig.Camera.GlobalPosition.DistanceTo(view.Origin)).IsLess(0.001f);
+                AssertThat(rig.Camera.GlobalBasis.Z.DistanceTo(view.Basis.Z)).IsLess(0.001f);
+                black = ui.Flash.Last.Black;
+                await RuntimeWorld.Frames(1);
+            }
+            if (burns)
+            {
+                AssertThat(flames.All(p => new Vector2(p.X - (float)burnt.X, p.Z - (float)burnt.Z).Length() < 0.6f)).IsTrue(); // around the body
+            }
+            AssertThat(game.Dying).IsFalse();
+            AssertThat(black).IsGreater(0.9); // the jump back to the station is in the dark
+            AssertThat(right).IsGreater(3);
+            AssertThat(left).IsEqual(right);
+            AssertThat(last).IsLess(0.25);
         }
 
         [TestCase]
