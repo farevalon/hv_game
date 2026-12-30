@@ -10,7 +10,7 @@ namespace HvGame.Run
     /// Flames and smoke on the worker's burning clothes (T-378): soft flames like those of C11's fire
     /// (<see cref="FlameLook"/>), one draw call, with one light without shadows. Each stands on the side of the body that
     /// faces the camera, so that it burns on the clothes and never beside them; in first person they
-    /// stand along the lower edge of the view. <see cref="BurnLook"/> says how large.
+    /// stand along the lower edge of the view, in a headset around the body. <see cref="BurnLook"/> says how large.
     /// </summary>
     public partial class BurnEffect : Node3D
     {
@@ -77,9 +77,10 @@ namespace HvGame.Run
 
         /// <summary>
         /// Shows the sequence <paramref name="elapsed"/> seconds after its start (below 0 = none) on
-        /// <paramref name="worker"/>, seen by <paramref name="camera"/>; <paramref name="held"/> while a dialog holds the run.
+        /// <paramref name="worker"/>, seen by <paramref name="camera"/>; <paramref name="held"/> while a dialog holds the run; <paramref name="headset"/>: the view is a
+        /// person's own head.
         /// </summary>
-        public void Show(double elapsed, bool reduced, Player.WorkerModel worker, Camera3D camera, bool firstPerson, bool held)
+        public void Show(double elapsed, bool reduced, Player.WorkerModel worker, Camera3D camera, bool firstPerson, bool held, bool headset = false)
         {
             var level = (float)BurnLook.Level(elapsed);
             _flames.Visible = _light.Visible = level > 0;
@@ -105,7 +106,13 @@ namespace HvGame.Run
                 var height = Height * level * (float)FlameLook.Sway(elapsed, i, reduced);
                 var width = Width * (0.4f + 0.6f * level);
                 Vector3 foot;
-                if (firstPerson)
+                if (headset)
+                {
+                    var (x, y, z) = BurnLook.AroundTheEyes(i, _points.Length);
+                    foot = camera.GlobalPosition + new Vector3((float)x, (float)y, (float)z);
+                    height *= 0.6f;
+                }
+                else if (firstPerson)
                 {
                     var x = (i - (_points.Length - 1) / 2f) * 0.15f;
                     foot = camera.GlobalTransform * new Vector3(x, -0.46f, -0.5f - i % 2 * 0.06f);

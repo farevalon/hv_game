@@ -57,6 +57,8 @@ def test_settings_are_merged_into_their_sections():
     xr = merged.split("[xr]")[1]
     assert "openxr/enabled=true" in xr
     assert "shaders/enabled=true" in xr
+    for setting in ("foveation_level=3", "foveation_dynamic=true", "extensions/meta/dynamic_resolution=true"):
+        assert f"openxr/{setting}" in xr.splitlines()
     assert set(PROJECT.splitlines()) <= set(lines)  # nothing of the desktop's settings is lost
 
 
@@ -86,9 +88,9 @@ def test_the_preset_is_added_after_the_desktop_ones():
     ]
     assert options["xr_features/xr_mode"] == "1"
     assert options["xr_features/enable_meta_plugin"] == "true"
-    assert options["meta_xr_features/quest_1_support"] == "false"
-    for headset in ("quest_2", "quest_3", "quest_pro"):  # quest_3 also declares the 3S
-        assert options[f"meta_xr_features/{headset}_support"] == "true"
+    supported = [k for k, v in options.items() if k.startswith("meta_xr_features/") and v == "true"]
+    assert supported == ["meta_xr_features/quest_3_support"]  # the plugin's own defaults are true: each must be written
+    assert {f"meta_xr_features/quest_{n}_support" for n in ("1", "2", "3", "pro")} <= set(options)
     assert options["package/unique_name"] == f'"{quest.PACKAGE}"'
     with pytest.raises(quest.QuestError, match="already has"):
         quest.add_preset(added, PRESET)
@@ -169,19 +171,19 @@ MANIFEST = f"""N: android={ANDROID} (line=2)
       E: application (line=20)
           E: meta-data (line=30)
             A: {ANDROID}:name(0x01010003)="com.oculus.supportedDevices" (Raw: "com.oculus.supportedDevices")
-            A: {ANDROID}:value(0x01010024)="quest2|quest3|quest3s|questpro" (Raw: "quest2|quest3|quest3s|questpro")
+            A: {ANDROID}:value(0x01010024)="quest3|quest3s" (Raw: "quest3|quest3s")
           E: category (line=60)
             A: {ANDROID}:name(0x01010003)="{quest.IMMERSIVE}" (Raw: "{quest.IMMERSIVE}")
 """
 
 
-def test_manifest_with_the_four_headsets_passes():
+def test_manifest_for_the_quest_3_passes():
     assert quest.check_manifest(MANIFEST) == []
 
 
 def test_manifest_problems_are_reported():
-    text = "\n".join(quest.check_manifest(MANIFEST.replace("quest2|", "quest|quest2|").replace(quest.IMMERSIVE, "x")))
-    assert "supported devices quest|quest2" in text
+    text = "\n".join(quest.check_manifest(MANIFEST.replace("quest3|", "quest2|quest3|").replace(quest.IMMERSIVE, "x")))
+    assert "supported devices quest2|quest3" in text
     assert "flat window" in text
     assert len(quest.check_manifest("")) == 3
 

@@ -74,8 +74,8 @@ namespace HvGame.Run
             var held = _world.Actions.Paused && !_world.Run.Game.Finished;
             var (elapsed, reduced) = rig.Struck;
             var burnt = rig.Burning ? elapsed : -1;
-            Electrocution.Show(rig.Burning ? -1 : elapsed, reduced, rig.Worker.Body.GlobalPosition, held);
-            Burn.Show(burnt, reduced, rig.Worker, rig.Camera, _world.Actions.View == ViewMode.First, held);
+            Electrocution.Show(rig.Burning ? -1 : elapsed, reduced, rig.Worker.Body.GlobalPosition, held, _world.Headset?.Arc);
+            Burn.Show(burnt, reduced, rig.Worker, rig.Camera, _world.Actions.View == ViewMode.First, held, _world.Headset != null);
             _sprayLeft -= held ? 0 : delta;
             _spray.Emitting = _sprayLeft > 0;
             _spray.SpeedScale = held ? 0 : 1;

@@ -15,23 +15,21 @@ namespace HvGame.Xr
     /// </summary>
     public sealed class XrSettings : ISettingsStore
     {
-        /// <summary>Degrees of a snap turn, and the dark edges while turning.</summary>
-        public const string SnapKey = "hv-vr-snap-turn", VignetteKey = "hv-vr-vignette";
+        /// <summary>Degrees of a snap turn, the dark edges while turning, and the vibration of the controllers.</summary>
+        public const string SnapKey = "hv-vr-snap-turn", VignetteKey = "hv-vr-vignette", VibrationKey = "hv-vr-vibration";
 
         /// <summary>The angles to choose from, the default first.</summary>
         public static readonly IReadOnlyList<int> Angles = new[] { 30, 45 };
 
         /// <summary>The keys a headset's store writes, nothing else.</summary>
-        public static readonly IReadOnlyList<string> Keys = UserSettings.Keys.Append(SnapKey).Append(VignetteKey).ToArray();
+        public static readonly IReadOnlyList<string> Keys = UserSettings.Keys.Append(SnapKey).Append(VignetteKey).Append(VibrationKey).ToArray();
 
         private readonly ISettingsStore _store;
-        private readonly QualityLevel _quality;
 
-        /// <summary>Choices kept in <paramref name="store"/>, on <paramref name="headset"/>.</summary>
-        public XrSettings(ISettingsStore store, XrHeadset headset)
+        /// <summary>Choices kept in <paramref name="store"/>.</summary>
+        public XrSettings(ISettingsStore store)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            _quality = headset.Quality;
         }
 
         /// <inheritdoc/>
@@ -40,7 +38,7 @@ namespace HvGame.Xr
             UserSettings.ViewKey => "first",
             UserSettings.RemoteMouseKey => "off",
             FlashSchedule.ReduceFlashKey => FlashSchedule.ChooseReduceFlash(_store.Get(key), prefersReducedMotion: true) ? "on" : "off",
-            UserSettings.QualityKey => _store.Get(key) ?? GraphicsQuality.NameOf(_quality),
+            UserSettings.QualityKey => _store.Get(key) ?? GraphicsQuality.NameOf(XrHeadset.Quality),
             _ => _store.Get(key),
         };
 
@@ -65,6 +63,13 @@ namespace HvGame.Xr
         {
             get => _store.Get(VignetteKey) != "off";
             set => _store.Set(VignetteKey, value ? "on" : "off");
+        }
+
+        /// <summary>The controllers vibrate (T-485; default on).</summary>
+        public bool Vibration
+        {
+            get => _store.Get(VibrationKey) != "off";
+            set => _store.Set(VibrationKey, value ? "on" : "off");
         }
 
         /// <summary>The next angle, stored; returns it.</summary>

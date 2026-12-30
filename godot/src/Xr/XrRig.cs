@@ -25,6 +25,7 @@ namespace HvGame.Xr
         private readonly XrControls _controls = new();
         private readonly XrComfort _comfort = new();
         private readonly HeadTrack _track = new();
+        private readonly XrHaptics _haptics = new();
         private readonly List<(double X, double Y, double Z)> _arc = new();
         private GameActions _actions = null!;
         private XROrigin3D _origin = null!;
@@ -43,7 +44,7 @@ namespace HvGame.Xr
         private bool _moved, _placed, _wasRunning, _burning;
 
         /// <summary>The comfort settings (defaults until <c>Main</c> sets the stored ones).</summary>
-        public XrSettings Settings { get; set; } = new(new MemorySettingsStore(), XrHeadset.Of(null));
+        public XrSettings Settings { get; set; } = new(new MemorySettingsStore());
 
         /// <summary>The boards with the UI, or null (tests).</summary>
         public XrScreen? Screen { get; set; }
@@ -53,6 +54,15 @@ namespace HvGame.Xr
 
         /// <summary>The controllers' state; replaced in tests.</summary>
         public Func<XrInput>? Input { get; set; }
+
+        /// <summary>Lets one hand vibrate; replaced in tests.</summary>
+        public Action<XRController3D, XrPulse> Vibrate { get; set; } = (hand, pulse) =>
+        {
+            if (Tracked(hand))
+            {
+                hand.TriggerHapticPulse("haptic", 0, pulse.Strength, pulse.Seconds, 0); // Godot's own action map; 0 Hz: the controller's usual frequency
+            }
+        };
 
         /// <summary>The origin of the play space.</summary>
         public XROrigin3D Origin => _origin;
@@ -91,6 +101,9 @@ namespace HvGame.Xr
         public (double Elapsed, bool Reduced) Struck => Electrocution?.Invoke()
             ?? (_actions.Game.Dying ? Game.DeathSeconds - _actions.Game.DeathTime : -1, true);
 
+        /// <summary>The electrocution's arc in the scene as the view may show it now (<see cref="XrArc"/>).</summary>
+        public (double Light, double Bolts) Arc { get; private set; }
+
         /// <inheritdoc/>
         public bool Burning => _burning;
 
@@ -123,6 +136,7 @@ namespace HvGame.Xr
             actions.Placed += () => rig._moved = true;
             actions.Game.On("electrocuted", _ => rig._burning = false);
             actions.Game.On("burned", _ => rig._burning = true);
+            actions.Game.Emitted += rig._haptics.Hear;
             return rig;
         }
 
@@ -223,6 +237,14 @@ namespace HvGame.Xr
             }
             _held = look.Tool;
             _latch.Add(commands);
+            if (_haptics.Tick(delta, _actions.Paused) is { } pulse && Settings.Vibration)
+            {
+                Vibrate(_right, pulse);
+                if (pulse.Both)
+                {
+                    Vibrate(_left, pulse);
+                }
+            }
         }
 
         private readonly XrLatch _latch = new();
@@ -249,7 +271,11 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            _shade.Show(_comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, over?.Colour.A ?? 0, over?.Edge ?? 0), over);
+            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying);
+            _shade.Show(cover, over);
+            var (elapsed, reduced) = Struck;
+            // Without boards (tests) there is no flash to follow.
+            Arc = XrArc.At(elapsed, reduced, over == null ? 1 : cover.Flash / (XrComfort.FlashShare * over.Last.FlashAlpha));
         }
 
         private float _aimedM;

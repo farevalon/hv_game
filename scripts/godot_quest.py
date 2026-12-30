@@ -12,7 +12,7 @@ for the CI job's checkout; the committed desktop project (version 3.0.0, frozen)
 
 ``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
 the OpenXR loader and the plugin, the game's and the rules' assemblies, the pool equal to ``godot/data/cases.json``,
-and a manifest with the package name, the immersive OpenXR category and exactly the supported headsets.
+and a manifest with the package name, the immersive OpenXR category and exactly the headsets of :data:`DEVICES`.
 
 Exit codes: 0 passed; 1 failed; 2 bad arguments; 8 the package is above the size budget.
 """
@@ -42,8 +42,9 @@ PLUGIN_PREFIX = "asset/addons/godotopenxrvendors/"
 
 PRESET_NAME = "Meta Quest"
 PACKAGE = "hvgame.safetytrainer.vr"
-DEVICES = "quest2|quest3|quest3s|questpro"
-"""``com.oculus.supportedDevices``: one app for these, without Quest 1."""
+DEVICES = "quest3|quest3s"
+"""``com.oculus.supportedDevices``. The app is made for the Quest 3 only (T-484); the vendors plugin has one switch for
+the Quest 3 and the 3S (``meta_export_plugin.cpp``, ``_get_supported_devices``), so its manifest always names both."""
 IMMERSIVE = "org.khronos.openxr.intent.category.IMMERSIVE_HMD"
 ABI = "arm64-v8a"
 LIBRARIES = (

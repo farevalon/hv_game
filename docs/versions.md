@@ -18,7 +18,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 5 | Unreal Engine | desktop, then VR | developed in parallel with version 4 in its own repository (T-285): [guidelines](desktop-guidelines.md), [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
 
 **VR (maintainer decision, 2026-12-30):** one app for the Meta Quest 3, running on the headset itself. No other headset is supported or tested; this replaces the
-decision of 2026-12-28 (Quest 2 and newer). What the app still does for the Quest 2 is removed with T-484. VR starts with Godot (3.1.0); Unity and Unreal follow after their desktop versions.
+decision of 2026-12-28 (Quest 2 and newer). VR starts with Godot (3.1.0); Unity and Unreal follow after their desktop versions.
 
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
 it is on `main`; without the version 1.1 server it shows no assistant, so it plays as version 1.
@@ -33,8 +33,8 @@ not in game code. A folder is created when its version's work starts; frozen ver
 |---|---|---|---|
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
-| 3 (Godot) | Windows and Linux desktop, then Quest and PC VR | `godot/` | `godot.yml` |
-| 4 (Unity native) | desktop and Meta Quest | `unity/`, the same project as version 2 | `unity-desktop.yml` |
+| 3 (Godot) | Windows and Linux desktop, then Meta Quest 3 | `godot/` | `godot.yml` |
+| 4 (Unity native) | desktop and Meta Quest 3 | `unity/`, the same project as version 2 | `unity-desktop.yml` |
 | 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
 
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,

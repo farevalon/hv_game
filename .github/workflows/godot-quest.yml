@@ -1,6 +1,6 @@
 name: Godot Quest
 
-# Version 3.1 (Godot on Meta Quest 2, 3, 3S and Pro; T-304, docs/godot-v3-vr.md): the arm64 debug APK as the artifact
+# Version 3.1 (Godot on the Meta Quest 3; T-304, docs/godot-v3-vr.md): the arm64 debug APK as the artifact
 # godot-quest-apk (7 days), installed over USB with adb. Its own workflow, so that godot.yml keeps building the frozen
 # desktop version unchanged: OpenXR, the vendors plugin and the export preset come in here (scripts/godot_quest.py
 # prepare). Godot and the Android SDK (the runner image's) run only here. No secrets: the debug key is made in the job,

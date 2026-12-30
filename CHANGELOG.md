@@ -16,6 +16,22 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
+### Godot VR: the app for the Quest 3, gentle accidents (T-484 to T-487, T-307) ([#113](https://github.com/farevalon/hv_game/pull/113))
+
+- The app is made for the Meta Quest 3 only. It no longer has values for other headsets, and an unknown one gets the Quest 3's.
+- The app uses what the Quest 3 can do: a picture as fine as its display, smooth edges, relief on the surfaces, shadows on the ground, trees outside and more rain and snow. If the
+  headset cannot keep up, it makes the picture smaller by itself. None of this has been measured on a headset yet.
+- The thermographic camera's picture is drawn a quarter as often in the headset. Flames of burning clothes stay around the body when the head turns.
+- An electrocution is gentler in the headset: a weaker flash, the view never moves, and the way back to the station happens in the dark.
+- Never more than three flashes a second in the headset, also with "Reduce flashing" off and after quick jumps: the arc in the scene and the flash over the view are counted together,
+  everywhere from the middle to the edge of the view, with the dark edges after a turn and the glow of a fire.
+- The controllers vibrate: a click for a tool, one pulse for a warning, two for a mistake, a tremor that fades for an accident. An option on the start and pause screens turns it off.
+- New in [the VR app](https://farevalon.github.io/hv_game/godot-v3-vr/): what of version 3.3.0 is in it, the steps to install it for a person who has never done that, and a sheet for the first try with the headset.
+- The app draws from all 12 cases and 4 emergencies. Until now it used the desktop's default of 6 and 2, and nothing in a headset could change that.
+- The desktop game is unchanged.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: shoes, reflections and a faster start (T-482, T-495, T-496, T-497) ([#112](https://github.com/farevalon/hv_game/pull/112))
 
 - Fixed: when the worker stopped, his shoes stayed where the last step had put them and were drawn out to the legs, up to twice as long. They return to his stand now, as in Godot.
