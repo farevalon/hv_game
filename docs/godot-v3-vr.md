@@ -1,6 +1,6 @@
 # Version 3.1 (Godot): the VR app for Meta Quest
 
-Status: in development (T-304 to T-307, T-484, T-486). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
+Status: in development (T-304 to T-307, T-484 to T-487). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
 headset yet: what CI and the tests cannot show is in the [sheet for the first try](#first-try-with-the-headset-t-461).
 
 One standalone app for the **Quest 3** (maintainer decision 2026-12-30), at 72 pictures a second or more. Other headsets are
@@ -41,15 +41,16 @@ Plug the headset in with a USB-C cable that carries data, and put it on. It asks
 
 GitHub keeps each build for 7 days and gives it only to people who are signed in. Until pull request 113 is merged, the right build is the one of the branch `feature/godot-quest3`; after that use `main`.
 
-With the terminal (once: `gh auth login`):
+With the browser: on the repository's page *Actions*, *Godot Quest*, the newest green run of that branch, at the bottom *godot-quest-apk*. The download is a zip file: make the folder `~/quest` and unpack it there, so that
+`HvGameVR.apk` lies in `~/quest`.
+
+Or with the terminal, if you have GitHub's program `gh` (Ubuntu 20.04 has it not in its own packages: [how to install it](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); once: `gh auth login`):
 
 ```bash
 RUN=$(gh run list -R farevalon/hv_game --workflow godot-quest.yml --branch feature/godot-quest3 --status success --limit 1 --json databaseId --jq '.[0].databaseId')
 mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk
 gh run download "$RUN" -R farevalon/hv_game -n godot-quest-apk --dir ~/quest
 ```
-
-Or with the browser: *Actions*, *Godot Quest*, the newest green run of that branch, at the bottom *godot-quest-apk*. The download is a zip file: unpack it, so that `HvGameVR.apk` lies in `~/quest`.
 
 ### 5. Install and start
 
@@ -103,7 +104,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   inside an obstacle, the view darkens.
 - **Pulses.** Fade, dark edges, the electrocution's flash, the glow of a fire and the death fade share one count: at most three
   pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
-  it to open. A flash and the arc are counted as bright as they are, over a dark and a bright scene; after two quick jumps into a
+  it to open. The brightness is counted at fourteen places from the middle to the edge of the view and over scenes from dark to white, with the dark edges and the fire's glow (T-487). A flash and the arc are counted as bright as they are, over a dark and a bright scene; after two quick jumps into a
   live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486). The lightning in the world has its own schedule (at most 2.5 a second, one steady fade with "Reduce flashing").
 - **Teleport.** Losing the left controller while aiming cancels it. The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
   the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
@@ -123,15 +124,15 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   reaches through that board.
 - **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The
   tool in hand is in the right one and points where the ray does.
-- **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle and the dark
-  edges; no window, resolution, view or mouse. The seed is typed with buttons.
+- **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
+  edges and the vibration; no window, resolution, view or mouse. The seed is typed with buttons.
 - **A failed start.** If the case pool cannot be loaded, a board in front of the player says so (`XrFailure`).
 - **Defaults.** "Reduce flashing" is on, the quality is Medium ([the picture](#the-picture)).
 - **Burning clothes.** The flames stand around the body, below the eyes, and stay where they are when the head turns. The gloves do not burn: that would be too much, close to the eyes.
 - **Accidents** (T-307). The flash has 60 % of the desktop's strength, because it fills everything one sees: 0.33 as one slow rise and fall with "Reduce flashing", 0.51 without it. The arc in the scene follows it (T-486). The view does not move; it
   goes black, and the way back to the station happens in the dark.
 - **Vibration** (T-307). A click for a tool or a rung and a light tap for a finished step, both in the right hand; one pulse for a warning, two for a mistake, a tremor that fades for an electrocution (0.8 s) or
-  burning clothes (2.2 s), in both hands. It only repeats what is seen and heard. The strengths are in `XrHaptics`; how they feel is part of T-461.
+  burning clothes (2.2 s), in both hands. It only repeats what is seen and heard, and an option turns it off (T-485, `hv-vr-vibration`, on by default). The strengths are in `XrHaptics`; how they feel is part of T-461.
 - **Without Godot XR Tools.** Its latest stable release does not declare Godot 4.8, and its movement would bypass
   `GameActions`; the few parts needed are in `godot/src/Xr/`, the decisions without Godot types in `src/Xr/Models/`.
 
@@ -208,11 +209,13 @@ Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 a
 
 1. Install the app as described [above](#install-from-linux-over-usb).
 2. Clear a space of 2 m x 2 m: no table edges, lamps, pets or children. In the headset, set the boundary for it: *Settings*, *Environment setup*, *Boundary*, *Create new boundary*, and draw a roomscale boundary
-   ([Meta: boundary][boundary]). It may not notice people or pets.
+   ([Meta: boundary][boundary]). The names may differ in your headset. What counts is that a boundary you drew around the cleared space is active before you start. It may not notice people or pets.
 3. **No cable on the floor while you walk and turn.** Use Wi-Fi as below, or a cable of at least 3 m, led from the headset behind your back, with a second person who watches it.
 4. Start the recording on the PC as below.
+5. Leave **Reduce flashing** on for this first try, as it is when the app is new. If flashing light has ever made you unwell, do not try the app without it.
 
-Over Wi-Fi ([Meta: adb][adb]): PC and headset are in the same network and the cable is still in.
+Over Wi-Fi ([Meta: adb][adb]): PC and headset are in the same network and the cable is still in. Do this **only in your own home network**: until the headset restarts, others in the network could try to connect to it too.
+Replace `<address>` by the headset's address, for example `192.168.1.23`.
 
 ```bash
 adb tcpip 5555
@@ -220,6 +223,11 @@ adb shell ip route            # the number after "src" is the headset's address
 adb connect <address>:5555    # then pull the cable out
 adb -s <address>:5555 logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime VrApi > quest.log
 ```
+
+The headset may ask for permission again: allow it. After the headset was off your head (step 10), look whether the recording still runs. If not, repeat the lines from `adb connect` on, with `quest2.log` as the file's name, so that the first
+part is not lost.
+
+At the end: `adb disconnect`, and **restart the headset**. Disconnecting alone leaves the door open that `adb tcpip` opened.
 
 With the cable: `adb logcat -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime VrApi > quest.log`
 
@@ -243,16 +251,17 @@ Note **yes**, **no** or a word for each line.
 | 10 | Take the headset off, wait 5 seconds, put it on | the pause screen is open, and you stand where you were |
 | 11 | Hold the headset button until the view is centred again | you still stand in the same place |
 | 12 | Go to the second station and do its steps with the thermographic camera in the hand | the picture above the right hand follows the hand and can be read |
-| 13 | Go to the third station, the burning cabinet, and put the ring right in front of the flames, as close as it goes (this costs a life) | flames around you but not before your eyes, a soft glow at the edge, a tremor that fades; the view does not move, goes black, and you are back at the station |
-| 14 | Start this station's first step and answer the question wrongly on purpose | two short pulses in both hands; not too strong, not too weak |
-| 15 | Go to the transformer in the middle, to its back: the side without a DANGER sign. Put the ring right against the back of the tank (this costs a life) | an arc and a flash that is not too bright, a tremor that fades; the view does not move, and you are back at the station |
-| 16 | Restart with the seed **3** (type it on the start screen). The first station has a ladder, but only as its tenth step: **follow the panel until it says climb**. Climbing earlier is a mistake, and at live parts an electrocution. Climb up, and down again when the panel says so | the step up and down is not unpleasant |
-| 17 | Restart in **snow**, then in **heavy rain** | flakes and drops are around you, nothing sticks to your eyes, nothing judders |
-| 18 | Restart in the **thunderstorm**. When the message says so, go to the van at the gate and pull the trigger on it | sky, rain and the fade are comfortable |
-| 19 | Restart in **extreme heat** with a grumpy or cheerful worker | you hear him, and he does not cover the hum |
-| 20 | Pause, graphics **High**, walk around, then **Low** | is High smooth? Is Medium clearly better than Low? |
+| 13 | A fire alarm comes now. Go to the kiosk and do what the panel says, then go on | the alarm is heard and seen; the kiosk's screen can be read |
+| 14 | Go to the burning cabinet and put the ring right in front of the flames, as close as it goes (this costs a life) | flames around you but not before your eyes, a soft glow at the edge, a tremor that fades; the view does not move, goes black, and you are back at the station |
+| 15 | Start the first step at the burning cabinet and answer the question wrongly on purpose | two short pulses in both hands; not too strong, not too weak. If vibration bothers you, turn it off under *Pause* |
+| 16 | Go to the transformer in the middle, to its back: the side without a DANGER sign. Put the ring right against the back of the tank (this costs a life) | an arc and a flash that is not too bright, a tremor that fades; the view does not move, and you are back at the station |
+| 17 | Restart with the seed **3** (type it on the start screen). The first station has a ladder, but only as its tenth step: **follow the panel until it says climb**. Climbing earlier is a mistake, and at live parts an electrocution. Climb up, and down again when the panel says so | the step up and down is not unpleasant |
+| 18 | Restart in **snow**, then in **heavy rain** | flakes and drops are around you, nothing sticks to your eyes, nothing judders |
+| 19 | Restart in the **thunderstorm**. When the message says so, go to the van at the gate and pull the trigger on it | sky, rain and the fade are comfortable |
+| 20 | Restart in **extreme heat** with a grumpy or cheerful worker | you hear him, and he does not cover the hum |
+| 21 | Pause, graphics **High**, walk around, then **Low** | is High smooth? Is Medium clearly better than Low? |
 
-Then stop the recording with Ctrl+C and keep `quest.log`. In it, for T-308:
+Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnect and restart the headset as above. In it, for T-308:
 
 - `[XR] OpenXR on Quest 3`, `[XR] 72 pictures a second` and `[XR] quality medium, at most 2016 x 2112 pixels for each eye`. If the size says 1680 x 1760, the larger picture did not come.
 - the lines of `VrApi`, one a second ([Meta: meaning][logcat]): `FPS=72/72` is good; `Stale` above 0 for many seconds is not; `App` is the time of the graphics chip for one picture
