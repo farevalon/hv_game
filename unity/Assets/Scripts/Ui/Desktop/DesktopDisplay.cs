@@ -21,9 +21,6 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class DesktopDisplay : MonoBehaviour, IGraphicsTarget
     {
-        /// <summary>Command line: this quality for one start, without storing it.</summary>
-        public const string QualityOption = "--quality=";
-
         private const int MeasureAtFrame = 3, MeasuredFrames = 5, MeasureMs = 200;
 
         private readonly PictureScale _picture = new PictureScale();
@@ -67,14 +64,24 @@ namespace HvGame.Game
             {
                 var args = Environment.GetCommandLineArgs();
                 var display = Create(ScriptedRun.Is(args)); // looks the same on every computer: full resolution
-                if (args.FirstOrDefault(a => a.StartsWith(QualityOption, StringComparison.Ordinal)) is { } asked)
-                {
-                    display._asked = GraphicsQuality.Parse(asked.Substring(QualityOption.Length));
-                }
+                display._asked = AskedQuality(args);
                 if (args.Contains(DesktopBenchmark.Option))
                 {
                     display.gameObject.AddComponent<DesktopBenchmark>();
                 }
+            }
+        }
+
+        // An unknown name is an error on the start screen (Boot).
+        private static QualityLevel? AskedQuality(string[] args)
+        {
+            try
+            {
+                return RunChoice.QualityAsked(args);
+            }
+            catch (ArgumentException)
+            {
+                return null;
             }
         }
 
@@ -149,6 +156,13 @@ namespace HvGame.Game
                 MaterialWarmUp.Begin(gameObject, scene);
             }
             FitSize();
+        }
+
+        /// <summary>Uses <paramref name="quality"/> from now on without storing it, as if the start had asked for it: for measurements.</summary>
+        internal void Ask(QualityLevel quality)
+        {
+            _asked = quality;
+            Apply(quality, _choice);
         }
 
         private void FitSize()
