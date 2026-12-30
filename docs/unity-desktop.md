@@ -290,11 +290,13 @@ Not compared yet: the heat picture of C09 and E02, the dark section from Godot's
 |---|---|---|---|---|
 | Extreme heat, after a change from medium | 1199 to 1246 | 1183 | 9 ms | **203 ms** |
 | Volcanic ash | 1066 to 1264 | 965 | 10 ms | **173 ms** |
+| Heavy rain | 1190 to 1278 | 1104 | 10 ms | **335 ms** |
 | Thunderstorm, near | 980 to 1216 | 921 | 10 ms | 6 ms |
 
-The long picture comes 0.2 s after the scene has taken over from the start screen, so it is most likely the run's very first one and a part of the loading. In the thunderstorm the benchmark waits until the run is
-ready, and there the longest picture of the first 2 s was 6 ms. Building the graphics card's programs is a part of it: without the driver's store of them it took 350 ms instead of 203 ms (one run each). Waiting for the materials on the start screen
-did not shorten it, but without a window that screen may not have drawn them. The next build names the first picture and the time since Start apart, and draws the start screen too.
+The long picture comes 0.2 to 0.3 s after the scene has taken over from the start screen, so it is most likely the run's very first one and a part of the loading. In the thunderstorm the benchmark waits until
+the run is ready, and there the longest picture of the first 2 s was 6 ms. **The cause is not proven.** Without the driver's store of finished programs extreme heat took 350 ms, but single runs with it lie between
+173 and 335 ms, so that says nothing about the programs. Waiting for the materials on the start screen did not shorten it, but without a window that screen may not have drawn them. The next build names the first
+picture and the time since Start apart, and draws the start screen too.
 The sounds of a run take 23 to 28 ms and the worker's voice 94 ms on a quiet PC.
 
 ### The thermographic camera's picture

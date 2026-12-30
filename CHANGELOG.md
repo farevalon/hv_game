@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows
 - The pictures of all stations and emergencies were compared with Godot's; `docs/unity-desktop.md` lists what was corrected, accepted and is still open.
 - The picture mode shows the alarm lamp, the scale of a station in the thermographic camera and the dark section as in play. The benchmark names the first picture of a run and the time since Start on their own.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity desktop: ready to become version 4.0.0 (T-423, T-498, T-499, T-500) ([#114](https://github.com/farevalon/hv_game/pull/114))
 
