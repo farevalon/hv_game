@@ -6,12 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: sharp from the start, all stations compared with Godot (T-501, T-499, T-462) (#116, link follows)
+### Unity desktop: sharp from the start, all stations compared with Godot (T-501, T-499, T-462) ([#116](https://github.com/farevalon/hv_game/pull/116))
 
 - The 3D picture begins at full sharpness. Before, one measurement while the run was still being loaded could blur it for the whole run. Only play that is really uneven makes it coarser, and it is sharp again a few seconds after there is room.
 - No dark frame lies on the ground around the casualty any more.
 - The pictures of all stations and emergencies were compared with Godot's; `docs/unity-desktop.md` lists what was corrected, accepted and is still open.
 - The picture mode shows the alarm lamp, the scale of a station in the thermographic camera and the dark section as in play. The benchmark names the first picture of a run and the time since Start on their own.
+
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Godot VR: test build 1 of the Quest 3 app to download (T-510) ([#115](https://github.com/farevalon/hv_game/pull/115))
