@@ -124,7 +124,7 @@ def test_the_licence_goes_with_the_letters():
 
 
 def test_the_viewfinder_has_room_for_readable_letters():
-    """T-482: 14 units as every panel; the hint ends before the numbers of the scale, the comparison within the picture."""
+    """T-482: 14 units as every panel; the hint ends before the scale's numbers, the comparison in the picture."""
     panel = (UNITY / "Scripts" / "Ui" / "Desktop" / "ViewfinderPanel.cs").read_text(encoding="utf-8")
     assert "SmallestPx = 14;" in panel
     rules = (ROOT / "rules" / "HvGame.Rules" / "Runtime" / "Thermal.cs").read_text(encoding="utf-8")
