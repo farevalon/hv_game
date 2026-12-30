@@ -109,6 +109,7 @@ From the play tests of December 2026, some quotes shortened. These points were w
 2. **Unreal desktop:** rounder worker with cloth and face, comparison picture by picture, every case and emergency to the report, Windows build, play test, release.
 3. **Godot VR (3.1.0):** first try on a headset (T-461), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). The simulated headset on GitHub (T-425) comes last.
 4. **Unity VR, then Unreal VR:** same controls, boards and comfort rules as Godot's app. No work before Godot's app has passed on a headset.
+5. **Godot 3.3.1:** small corrections, collected, only when the maintainer asks for them (T-480).
 
 A version is finished when section 13 of the [specification](desktop-spec.md#13-when-a-feature-is-finished) holds for each feature and the maintainer has accepted it. Then it gets
 a tag and, if wished, a folder in `builds/`, and is frozen.
