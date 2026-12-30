@@ -444,5 +444,50 @@ namespace HvGame.SceneData.Tests
                 Assert.That(MathF.Abs(Quaternion.Dot(ours, inUnity)), Is.EqualTo(1).Within(1e-5), bone.Name);
             }
         }
+
+        [Test]
+        public void TheStepsAreAsFastAsInVersion3()
+        {
+            Assert.That((WorkerBlend.WalkClipMps, WorkerBlend.RunClipMps), Is.EqualTo((Three.WorkerBlend.WalkClipMps, Three.WorkerBlend.RunClipMps)));
+            Assert.That(WorkerBlend.IdlePace, Is.EqualTo(Three.WorkerBlend.IdleTimeScale).Within(1e-6));
+            for (var speed = 0f; speed < 6; speed += 0.1f)
+            {
+                Assert.That(WorkerBlend.WalkPace(speed), Is.EqualTo(Three.WorkerBlend.WalkTimeScale(speed)).Within(1e-6));
+                Assert.That(WorkerBlend.RunPace(speed), Is.EqualTo(Three.WorkerBlend.RunTimeScale(speed)).Within(1e-6));
+            }
+        }
+
+        /// <summary>T-481: the standing foot stays where it is, and the step sounds when the drawn foot comes down.</summary>
+        [TestCase("Walk", PlayerMotion.WalkSpeed, StepClock.WalkStepM)]
+        [TestCase("Run", PlayerMotion.RunSpeed, StepClock.RunStepM)]
+        public void TheFeetDoNotSlide(string clip, float speed, double stepM)
+        {
+            var pace = clip == "Walk" ? WorkerBlend.WalkPace(speed) : WorkerBlend.RunPace(speed);
+            var seconds = clip == "Walk" ? 1.333 : 0.79;
+            var feet = new[] { "Foot.L", "Foot.R" }.Select(f => Glb.Bones.ToList().FindIndex(b => b.Name == f)).ToArray();
+            const double dt = 1 / 60.0;
+            const int frames = 240;
+            var drawn = Enumerable.Range(0, frames).Select(i => Glb.Pose(clip, (float)(i * dt * pace % seconds))).ToList();
+            var slides = new List<double>();
+            foreach (var foot in feet)
+            {
+                var ground = drawn.Min(p => p[foot].At.Y) + 0.012f;
+                slides.AddRange(drawn.Zip(drawn.Skip(1)).Where(p => p.First[foot].At.Y < ground && p.Second[foot].At.Y < ground)
+                    .Select(p => ((p.Second[foot].At.Z - p.First[foot].At.Z) / dt) - speed)); // it looks along -z: the foot moves to +z
+            }
+            slides.Sort();
+            Assert.That(slides[slides.Count / 2], Is.Zero.Within(0.07 * speed), "metres a second over the ground");
+
+            var (clock, steps) = (new StepClock(), new List<int>());
+            for (var i = 0; i < frames; i++)
+            {
+                if (clock.Tick(dt, 0, speed * i * dt, 0, (drawn[i][feet[0]].At.Y, drawn[i][feet[1]].At.Y), true, out _))
+                {
+                    steps.Add(i);
+                    Assert.That(feet.Min(f => drawn[i][f].At.Y), Is.LessThanOrEqualTo(StepClock.LandedM), "a foot is down");
+                }
+            }
+            Assert.That(steps.Count, Is.EqualTo(frames * dt * speed / stepM).Within(1.6));
+        }
     }
 }

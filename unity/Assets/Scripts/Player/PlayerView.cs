@@ -549,15 +549,20 @@ namespace HvGame.Game
             SetWeight(0, _blend.Idle);
             SetWeight(1, walk);
             SetWeight(2, _blend.Run);
-            _clips[1]?.SetSpeed(WorkerBlend.WalkTimeScale(_speed));
-            _clips[2]?.SetSpeed(WorkerBlend.RunTimeScale(_speed));
-            if (_states[1] != null)
+            SetSpeed(0, FirmFeet ? WorkerBlend.IdlePace : 1f);
+            SetSpeed(1, FirmFeet ? WorkerBlend.WalkPace(_speed) : WorkerBlend.WalkTimeScale(_speed));
+            SetSpeed(2, FirmFeet ? WorkerBlend.RunPace(_speed) : WorkerBlend.RunTimeScale(_speed));
+        }
+
+        /// <summary>The clips play as fast as the feet move over the ground (T-481, the desktop game's <see cref="WorkerView"/>).</summary>
+        internal bool FirmFeet { get; set; }
+
+        private void SetSpeed(int input, float speed)
+        {
+            _clips[input]?.SetSpeed(speed);
+            if (_states[input] != null)
             {
-                _states[1]!.speed = WorkerBlend.WalkTimeScale(_speed);
-            }
-            if (_states[2] != null)
-            {
-                _states[2]!.speed = WorkerBlend.RunTimeScale(_speed);
+                _states[input]!.speed = speed;
             }
         }
 

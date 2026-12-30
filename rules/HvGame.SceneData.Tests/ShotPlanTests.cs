@@ -78,7 +78,7 @@ namespace HvGame.SceneData.Tests
                     last = body.Bounce;
                     walked += 2.2 / 120;
                     Assert.That(calm.Now(shot.X, shot.Z - walked, false, 0), Is.EqualTo(Hush.None), $"at {walked:0.0} m he is calm");
-                    body.Tick(1 / 120.0, Hush.None, true, 0.85 * Math.Sin(2 * Math.PI * walked / 2.2 / 1.333 * (2.2 / 1.8)), true);
+                    body.Tick(1 / 120.0, Hush.None, true, 0.85 * Math.Sin(2 * Math.PI * walked / 2.2 / 1.333 * WorkerBlend.WalkPace(2.2f)), true);
                     Assert.That(walked, Is.LessThan(SpringyStep.MostM), shot.Name);
                 }
                 while (!step.Reached(walked, body.Bounce));

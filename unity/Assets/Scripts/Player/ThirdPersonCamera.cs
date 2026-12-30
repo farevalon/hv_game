@@ -193,6 +193,21 @@ namespace HvGame.Game
         public static float RunTimeScale(float speed) => Math.Max(0.8f, Math.Min(1.4f, speed / 3.6f));
 
         /// <summary>
+        /// Ground speed of the walk and the run clip at their own pace for a worker 1.8 m high, m/s, version 3's (T-481): how fast the standing foot
+        /// moves back. Played faster or slower by speed / this, the feet do not slide. The desktop game uses them, version 2 keeps player.js's 1.8 and 3.6.
+        /// </summary>
+        public const double WalkClipMps = 1.31, RunClipMps = 3.13;
+
+        /// <summary>Playback speed of the idle clip in the desktop game: its breath takes 1.7 s, too fast for a resting person.</summary>
+        public const float IdlePace = 0.6f;
+
+        /// <summary>Playback speed of the walk clip in the desktop game.</summary>
+        public static float WalkPace(float speed) => (float)Math.Max(0.5, Math.Min(2.2, speed / WalkClipMps));
+
+        /// <summary>Playback speed of the run clip in the desktop game.</summary>
+        public static float RunPace(float speed) => (float)Math.Max(0.8, Math.Min(1.4, speed / RunClipMps));
+
+        /// <summary>
         /// True if an imported clip name is the glTF animation <paramref name="clip"/> (player.js finds
         /// <c>CharacterArmature|Idle</c>): the name without the armature prefix and its one separator character (an
         /// importer may write '|' as another character), or else the part after the last '|', equals it.

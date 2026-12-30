@@ -35,6 +35,7 @@
     <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Game/FootprintMover.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/PlayerMotion.cs" Link="Game/PlayerMotion.cs" />
+    <Compile Include="../../unity/Assets/Scripts/Player/ThirdPersonCamera.cs" Link="Game/ThirdPersonCamera.cs" />
     <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Game/PushOut.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/BurnLook.cs" Link="Game/BurnLook.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Game/ElectrocutionLook.cs" />

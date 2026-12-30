@@ -119,18 +119,19 @@ namespace HvGame.Game
 
         private readonly bool _up;
         private double _last;
-        private bool _highest;
+        private bool _highest, _rose;
 
         /// <summary>For the highest place (<paramref name="up"/>), or for the end of the step after it.</summary>
         public SpringyStep(bool up) => _up = up;
 
         /// <summary>
-        /// One frame: true at the moment. The bounce follows the feet softly, so its top is lower than <see cref="MoodBody.BounceM"/> (about nine tenths, T-475): a step is at
-        /// its highest when it begins to sink, not when it reaches a height.
+        /// One frame: true at the moment. The bounce follows the feet softly, so its top is lower than <see cref="MoodBody.BounceM"/> (about eight tenths, T-481): a step is at
+        /// its highest when it begins to sink after it rose, not when it reaches a height and not when he is just sinking at <see cref="LeastM"/>.
         /// </summary>
         public bool Reached(double walked, double bounce)
         {
-            var top = walked > LeastM && bounce < _last && _last > 0.6 * MoodBody.BounceM;
+            var top = walked > LeastM && _rose && bounce < _last && _last > 0.6 * MoodBody.BounceM;
+            _rose = bounce > _last;
             _last = bounce;
             _highest |= top;
             return _up ? top : _highest && bounce < 0.1 * MoodBody.BounceM;

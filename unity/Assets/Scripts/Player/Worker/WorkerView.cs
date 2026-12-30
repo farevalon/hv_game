@@ -121,6 +121,7 @@ namespace HvGame.Game
             var worker = view.gameObject.AddComponent<WorkerView>();
             (worker._view, worker._game, worker._running) = (view, game, running);
             worker._mood = mood ?? worker._mood;
+            view.FirmFeet = true;
             worker.Build();
             worker.Wire(events);
             worker.Show(0);
