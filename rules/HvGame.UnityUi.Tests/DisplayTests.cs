@@ -61,32 +61,152 @@ namespace HvGame.UnityUi.Tests
             }
         }
 
-        /// <summary>A driver without a clock: one frame at full size, measured before play, says where to begin.</summary>
-        [TestCase(2.7, 60, null, 1080)] // the maintainer's card: 370 fps
-        [TestCase(8.3, 60, null, 1080)]
-        [TestCase(8.5, 60, null, 972)]
-        [TestCase(12, 60, null, 864)]
-        [TestCase(8, 144, null, 972)] // 72 fps on a fast screen
-        [TestCase(40, 60, null, 720)] // as before: the lowest step, then up by guesses
-        [TestCase(40, 60, 864, 864)] // never down
-        [TestCase(0, 60, null, 720)]
-        [TestCase(double.NaN, 60, null, 720)]
-        public void WithoutTheGpusTimeAMeasuredFrameSaysWhereToBegin(double fullMs, double hertz, int? last, double lines)
+        /// <summary>One frame at full size says how sharp the picture can be at once; never coarser (T-501).</summary>
+        [TestCase(2.7, 60, 720, 1080)] // the maintainer's card
+        [TestCase(8.3, 60, 864, 1080)]
+        [TestCase(12, 60, 720, 1080)]
+        [TestCase(14, 60, 720, 972)]
+        [TestCase(12, 144, 720, 972)] // 72 fps on a fast screen
+        [TestCase(41.8, 60, 720, 720)] // busy or slow: nothing changes
+        [TestCase(41.8, 60, 864, 864)]
+        [TestCase(41.8, 60, 1080, 1080)]
+        [TestCase(0, 60, 720, 720)]
+        [TestCase(double.NaN, 60, 720, 720)]
+        public void AFrameAtFullSizeMakesThePictureSharperNeverCoarser(double fullMs, double hertz, int last, double lines)
         {
             var picture = new PictureScale();
             picture.Start(1080, 1, last, hertz);
+            for (var i = 0; i < 90; i++)
+            {
+                picture.Frame(picture.FrameMs, 0, true); // it settles first
+            }
             var before = picture.Scale;
-            var changed = picture.Begin(fullMs);
+            var changed = picture.Sharpen(fullMs);
             Assert.That(picture.Scale * 1080, Is.EqualTo(lines).Within(0.1));
             Assert.That(changed, Is.EqualTo(picture.Scale != before));
         }
 
+        /// <summary>
+        /// A computer with vertical sync as <c>DesktopDisplay</c> uses it: a frame at full size takes <paramref name="fullMs"/> of work, times what else the
+        /// computer does at that second. Returns the lines at each second, and how often a frame at full size was tried.
+        /// </summary>
+        private static (List<double> Lines, int Tries) Play(double fullMs, Func<double, double> load, int? last, double seconds, double gpuClock = 0)
+        {
+            const double refresh = 1000 / 60.0;
+            var (picture, probe, lines, tries) = (new PictureScale(), new PictureProbe(), new List<double>(), 0);
+            picture.Start(1080, 1, last ?? 1080);
+            for (double t = 0, ms = refresh; t < seconds; t += ms / 1000)
+            {
+                var work = fullMs * picture.Scale * picture.Scale * load(t);
+                ms = refresh * Math.Ceiling(work / refresh);
+                if (picture.Frame(ms, gpuClock * work, true))
+                {
+                    probe.Reset();
+                }
+                else if (probe.Due(ms, picture.FrameMs, picture.MaySharpen))
+                {
+                    tries++;
+                    picture.Sharpen(fullMs * load(t));
+                }
+                if (lines.Count <= t)
+                {
+                    lines.Add(1080 * picture.Scale);
+                }
+            }
+            TestContext.Out.WriteLine($"{tries} tries: {string.Join(" ", lines.Select(l => l.ToString("0")))}");
+            return (lines, tries);
+        }
+
         [Test]
-        public void ABeginningThatWasTooSharpIsTakenBackAndNotTriedAgainSoon()
+        public void AFastCardIsAlwaysSharp()
+        {
+            var (lines, tries) = Play(1.5, _ => 1, null, 60);
+            Assert.That(lines, Is.All.EqualTo(1080));
+            Assert.That(tries, Is.Zero, "nothing to win");
+        }
+
+        /// <summary>The candidate of 2026-12-30 began with 864 lines after one measurement during the loading and stayed there.</summary>
+        [Test]
+        public void APictureThatBeganTooCoarseIsSharpAfterAFewSeconds()
+        {
+            var (lines, tries) = Play(1.5, _ => 1, 864, 20);
+            Assert.That(lines.FindIndex(l => l == 1080), Is.InRange(1, 5));
+            Assert.That(lines.Skip(5), Is.All.EqualTo(1080));
+            Assert.That(tries, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SlowFirstFramesDoNotBlurThePicture()
+        {
+            var (lines, _) = Play(1.5, t => t < 0.6 ? 300 : 1, null, 20);
+            Assert.That(lines, Is.All.EqualTo(1080), "one long picture is not play");
+            (lines, _) = Play(1.5, t => t < 3 ? 28 : 1, null, 20); // 41.8 ms each while the run is prepared
+            Assert.That(lines.Skip(8), Is.All.EqualTo(1080));
+        }
+
+        /// <summary>Other work slows every frame down for a while: the picture may get coarser, and is sharp again soon after.</summary>
+        [TestCase(5, 7)]
+        [TestCase(30, 20)] // then the tries are rarer
+        [TestCase(120, 30)] // or used up: version 3's steps up begin them again
+        public void ABusyComputerIsSharpAgainWhenItIsFree(int busy, int after)
+        {
+            var (lines, _) = Play(1.5, t => t > 10 && t < 10 + busy ? 25 : 1, null, 60 + busy);
+            Assert.That(lines.Take(10), Is.All.EqualTo(1080));
+            Assert.That(lines.Min(), Is.LessThan(1080));
+            Assert.That(lines.Skip(10 + busy + after), Is.All.EqualTo(1080));
+        }
+
+        /// <summary>A card that needs 40 ms for a whole picture gets a coarser one within seconds, keeps it, and is not asked again and again.</summary>
+        [TestCase(0)]
+        [TestCase(1)] // the driver tells the time
+        public void ASlowCardStaysCoarse(double gpuClock)
+        {
+            var (lines, tries) = Play(30, _ => 1, null, 300, gpuClock);
+            Assert.That(lines.FindIndex(l => l < 865), Is.InRange(1, 6));
+            Assert.That(lines.Skip(10).Count(l => l == 1080), Is.Zero);
+            Assert.That(tries, Is.LessThan(30), "a small jerk each");
+        }
+
+        [Test]
+        public void TheProbeWaitsForEvenPlayAndGivesUp()
+        {
+            var probe = new PictureProbe();
+            double Until(double limit, Func<double, double> frame, bool calm = true)
+            {
+                for (var t = 0.0; t < limit;)
+                {
+                    var ms = frame(t);
+                    t += ms / 1000;
+                    if (probe.Due(ms, 1000 / 60.0, calm))
+                    {
+                        return t;
+                    }
+                }
+                return -1;
+            }
+            Assert.That(Until(60, _ => 1000 / 60.0, false), Is.EqualTo(-1), "a dialog, loading or a step up that just failed");
+            Assert.That(Until(60, t => t % 1 < 0.02 ? 40 : 1000 / 60.0), Is.EqualTo(-1), "a late frame every second");
+            probe.Reset();
+            foreach (var wait in PictureProbe.WaitsS)
+            {
+                Assert.That(Until(60, _ => 1000 / 60.0), Is.EqualTo(wait).Within(0.05));
+            }
+            Assert.That(Until(300, _ => 1000 / 60.0), Is.EqualTo(-1), "enough");
+            probe.Reset();
+            Assert.That(Until(60, _ => 1000 / 60.0), Is.EqualTo(PictureProbe.WaitsS[0]).Within(0.05));
+        }
+
+        /// <summary>A frame that was fast alone, but play is not: down again, and no second try for a minute.</summary>
+        [Test]
+        public void ASharpPictureThatWasTooMuchIsTakenBackAndNotTriedAgainSoon()
         {
             var picture = new PictureScale();
-            picture.Start(1080, 1, null);
-            Assert.That(picture.Begin(3), Is.True);
+            picture.Start(1080, 1, 720);
+            for (var i = 0; i < 61; i++)
+            {
+                picture.Frame(1000 / 60.0, 0, true);
+            }
+            Assert.That(picture.Sharpen(3), Is.True);
             var t = 0.0;
             for (; picture.Scale == 1 && t < 10; t += 1 / 30.0)
             {
@@ -96,6 +216,8 @@ namespace HvGame.UnityUi.Tests
             for (; t < 50; t += 1 / 60.0)
             {
                 picture.Frame(1000 / 60.0, 0, true);
+                Assert.That(picture.MaySharpen, Is.False);
+                Assert.That(picture.Sharpen(3), Is.False);
                 Assert.That(picture.Scale, Is.LessThan(1));
             }
         }

@@ -33,9 +33,6 @@ namespace HvGame.Game
         /// <summary>Shares of late frames: uneven, bad (one second is enough to go down), and clean.</summary>
         public const double Uneven = 0.05, Bad = 0.25, Clean = 0.02;
 
-        /// <summary>A step chosen from one measured frame (<see cref="Begin"/>) may need this share of a refresh: well below the limit.</summary>
-        public const double SpareShare = 0.5;
-
         // Without vertical sync no frame waits for the screen: the mean says what is too slow.
         private const double SlowShare = 1.1;
 
@@ -52,8 +49,8 @@ namespace HvGame.Game
         private int _index;
         private int _frames, _measured, _lines, _late, _uneven;
         private double _refresh = 1000 / 60.0;
-        private double _settle, _time, _sum, _gpu, _good, _since, _blocked;
-        private bool _raised;
+        private double _settle, _time, _sum, _gpu, _good, _since, _blocked, _doubt;
+        private bool _raised, _sharpened;
 
         /// <summary>The 3D picture's size relative to the window's, 0-1.</summary>
         public double Scale => _steps[_index];
@@ -99,24 +96,28 @@ namespace HvGame.Game
                 _index = i;
             }
             (_lines, _good, _since, _blocked, _raised) = (windowLines, 0, 0, 0, false);
+            (_doubt, _sharpened) = (0, false);
             _uneven = 0;
             Forget(SettleS);
         }
 
+        /// <summary>Whether <see cref="Sharpen"/> could do something: the picture is not the sharpest, has settled, and the last measured step did not just prove too much.</summary>
+        public bool MaySharpen => _index > 0 && _settle <= 0 && _doubt <= 0;
+
         /// <summary>
-        /// For a driver that does not tell the GPU's time, where the way up needs <see cref="GuessAfterS"/> for each step: a whole frame at full
-        /// resolution, drawn without waiting for the screen, took <paramref name="fullMs"/>. Goes at once to the sharpest step that stays well below
-        /// the limit, never down, and treats it as a step up: if it is too much after all, <see cref="Frame"/> takes it back. Returns true if
-        /// <see cref="Scale"/> changed. Only here: version 3's renderer measures the GPU's time itself.
+        /// A whole frame at full resolution, drawn beside the window and so without waiting for the screen, took <paramref name="fullMs"/> (T-501,
+        /// <see cref="PictureProbe"/>). Goes at once to the sharpest step that fits into the room for a step up, never down, and treats it as one: if it is too much
+        /// after all, <see cref="Frame"/> takes it back. Returns true if <see cref="Scale"/> changed. Only here: version 3 goes up one step
+        /// after the other, every <see cref="RaiseAfterS"/> or <see cref="GuessAfterS"/> seconds.
         /// </summary>
-        public bool Begin(double fullMs)
+        public bool Sharpen(double fullMs)
         {
-            if (!(fullMs > 0))
+            if (!(fullMs > 0) || !MaySharpen)
             {
                 return false;
             }
             var step = 0;
-            while (step < _index && fullMs * _steps[step] * _steps[step] > SpareShare * _refresh)
+            while (step < _index && (fullMs * _steps[step] * _steps[step] > RoomShare * _refresh || Failures(step) >= 2))
             {
                 step++;
             }
@@ -125,6 +126,7 @@ namespace HvGame.Game
                 return false;
             }
             Change(step, true);
+            _sharpened = true;
             return true;
         }
 
@@ -141,7 +143,7 @@ namespace HvGame.Game
                 return false;
             }
             var s = ms / 1000;
-            (_since, _blocked) = (_since + s, Math.Max(0, _blocked - s));
+            (_since, _blocked, _doubt) = (_since + s, Math.Max(0, _blocked - s), Math.Max(0, _doubt - s));
             if (_settle > 0)
             {
                 _settle -= s;
@@ -206,6 +208,7 @@ namespace HvGame.Game
             {
                 _failed.Add(_steps[_index] * _lines); // the higher step was too much
                 _blocked = RetryS;
+                _doubt = _sharpened ? RetryS : 0; // a guess that failed says nothing against a measurement
             }
             // The time goes with the number of pixels; two steps at most, as part of it does not.
             var wanted = gpu > 0 ? FitShare * _refresh / gpu : _refresh / mean;
@@ -221,6 +224,7 @@ namespace HvGame.Game
         private void Change(int index, bool raised)
         {
             (_index, _raised, _since, _good, _uneven) = (index, raised, 0, 0, 0);
+            _sharpened = false;
             Forget(SettleS); // the new buffers' first frames are slow
         }
 
