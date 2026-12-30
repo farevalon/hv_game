@@ -19,6 +19,19 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop: sharp from the start, all stations compared with Godot (T-501, T-502, T-504, T-499, T-462) ([#116](https://github.com/farevalon/hv_game/pull/116))
+
+- Every run begins with a sharp 3D picture. Before, one measurement during the loading could blur it for the whole run and the next ones. It gets coarser if the graphics card is too slow. Other
+  work on the PC can still make it coarser for a few seconds; after a long load it is sharp again at the next dialog, pause or change of view, otherwise after about five minutes of even play.
+- A graphics card near its limit no longer changes the sharpness every few seconds, and a slow one is measured rarely, mostly while a dialog or the pause is open.
+- After every build a Windows machine at GitHub starts the game and plays it (T-504).
+- Version 4.0.0 is frozen: its Windows build is in `builds/v4.0.0`. Corrections come as 4.0.1.
+- No dark frame lies on the ground around the casualty any more.
+- The pictures of all stations and emergencies were compared with Godot's; `docs/unity-desktop.md` lists what was corrected, accepted and is still open.
+- The picture mode shows the alarm lamp, the scale of a station in the thermographic camera and the dark section as in play. The benchmark names the first picture of a run and the time since Start on their own.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: test build 1 of the Quest 3 app to download (T-510) ([#115](https://github.com/farevalon/hv_game/pull/115))
 
 - The VR app lies in the repository, in `builds/v3.1.0-test1/`: [download](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no login), with a short guide and the licences. It is for tests: nobody

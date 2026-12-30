@@ -57,6 +57,19 @@ namespace HvGame.Game
             }
             CursorLock.Scripted = true;
             Application.runInBackground = true;
+            if (Application.isBatchMode && CameraPicture.CanDraw)
+            {
+                // Without a window a camera draws only into a texture. The start screen's needs it too: else the materials are not made ready there, and the
+                // first picture of the run builds all their programs.
+                _picture = CameraPicture.NewLight(size.Width, size.Height);
+                _pulse = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32);
+                _pulse.Create();
+                var camera = Camera.main != null ? Camera.main : FindAnyObjectByType<Camera>();
+                if (camera != null)
+                {
+                    camera.targetTexture = _picture;
+                }
+            }
             yield return Wait(() => Boot.Current != null && Boot.Current.Done);
             var screen = FindAnyObjectByType<StartScreen>();
             if (screen == null || !screen.StartEnabled)
@@ -73,9 +86,14 @@ namespace HvGame.Game
                 Debug.Log($"[Benchmark] quality changed from {GraphicsQuality.NameOf(before)} to {GraphicsQuality.NameOf(measured)}");
             }
             yield return Wait(() => !MaterialWarmUp.Runs, WarmUpS);
+            var pressed = Stopwatch.StartNew();
             screen.PressStart();
             yield return Wait(() => GameRunner.Current != null && GameRunner.Current.Player != null);
             var runner = GameRunner.Current;
+            if (_picture != null && runner != null && runner.Player != null)
+            {
+                runner.Player.Eye!.targetTexture = _picture; // from its first picture on
+            }
             if (runner == null || runner.Player == null || runner.Game == null)
             {
                 Fail("the Game scene did not start");
@@ -90,18 +108,12 @@ namespace HvGame.Game
             Application.targetFrameRate = -1;
             var quality = DesktopDisplay.Current != null ? GraphicsQuality.NameOf(DesktopDisplay.Current.Quality) : "";
             var eye = runner.Player.Eye!;
-            if (Application.isBatchMode && CameraPicture.CanDraw)
-            {
-                _picture = CameraPicture.NewLight(size.Width, size.Height);
-                _pulse = new RenderTexture(1, 1, 0, RenderTextureFormat.ARGB32);
-                _pulse.Create();
-                eye.targetTexture = _picture;
-            }
             Debug.Log($"[Benchmark] quality {quality}, {eye.pixelWidth}x{eye.pixelHeight}{(_picture != null ? (SystemInfo.supportsAsyncGPUReadback ? " without a window" : " without a window, not in step with the graphics card") : "")}, {SystemInfo.graphicsDeviceName}");
             if (BenchmarkPlan.SizeWarning(size, (eye.pixelWidth, eye.pixelHeight)) is { } warning)
             {
                 Debug.LogWarning(warning);
             }
+            Debug.Log(FormattableString.Invariant($"[Benchmark] from Start to the first view: {pressed.Elapsed.TotalSeconds:0.0} s"));
             var (startX, startZ, startYaw) = (runner.Player.FeetX, runner.Player.FeetZ, runner.Player.Yaw);
             yield return View("start");
             for (var i = 0; i < Math.Min(Stations, runner.Game.Stations.Count); i++)
@@ -192,13 +204,14 @@ namespace HvGame.Game
         private IEnumerator View(string name)
         {
             yield return Frames(SettleS);
-            var first = FrameTimes.Worst(_times);
+            // The very first picture of the run ends its loading; what comes after it is play.
+            var (first, then) = (_times.Count > 0 ? _times[0] : 0, FrameTimes.Worst(_times.Skip(1).ToList()));
             var garbage = GC.CollectionCount(0);
             yield return Frames(MeasureS);
             garbage = GC.CollectionCount(0) - garbage;
             Debug.Log($"[Benchmark] {name}: {FrameTimes.Summary(_times)}");
             Debug.Log(FormattableString.Invariant(
-                $"[Benchmark]   hitches: {FrameTimes.Hitches(_times)}; first {SettleS:0.0} s: worst {first}; garbage collections {garbage}"));
+                $"[Benchmark]   hitches: {FrameTimes.Hitches(_times)}; first {SettleS:0.0} s: picture 1 {first:0} ms, then worst {then}; garbage collections {garbage}"));
         }
 
         private IEnumerator Frames(double seconds)

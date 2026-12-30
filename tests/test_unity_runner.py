@@ -500,9 +500,16 @@ def test_only_the_settings_store_uses_the_players_preferences():
     scripts = SCRIPTS.parent / "unity" / "Assets" / "Scripts"
     users = [p.name for p in scripts.rglob("*.cs") if re.search(r"\bPlayerPrefs\.", p.read_text(encoding="utf-8"))]
     assert users == ["DesktopSettings.cs"]
+    # The automatic 3D resolution of one run says nothing about the next one (T-501).
     display = (scripts / "Ui" / "Desktop" / "DesktopDisplay.cs").read_text(encoding="utf-8")
-    assert re.search(r"if \(_asked == null\)[^\n]*\n\s*\{\n\s*DesktopSettings\.Current\.AutomaticLines = ", display)
-    assert display.count("AutomaticLines = ") == 1
+    assert not re.search(r"DesktopSettings\.", display)
+
+
+def test_the_rims_on_the_ground_are_those_of_the_pure_list():
+    # SceneRun.Shaded leaves the casualty out (AtmosphereTests); the view must not make a list of its own (T-499).
+    scene = SCRIPTS.parent / "unity" / "Assets" / "Scripts" / "Scene"
+    atmosphere = (scene / "SceneAtmosphere.cs").read_text(encoding="utf-8")
+    assert re.findall(r"ContactRim\.Mesh\(.*", atmosphere) == ["ContactRim.Mesh(run.Shaded());"]
 
 
 def test_main_playthrough(monkeypatch, tmp_path):

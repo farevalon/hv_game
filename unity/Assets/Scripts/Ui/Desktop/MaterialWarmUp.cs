@@ -32,6 +32,7 @@ namespace HvGame.Game
         private Light? _sun, _lamp;
         private Mesh? _mesh;
         private int _next;
+        private bool _behindStart;
 
         /// <summary>Whether materials are being drawn now.</summary>
         internal static bool Runs => _running != null;
@@ -72,6 +73,7 @@ namespace HvGame.Game
             }
             var warm = _running = owner.AddComponent<MaterialWarmUp>();
             warm._materials.AddRange(fresh.Values);
+            warm._behindStart = boot;
             if (boot)
             {
                 warm._sun = SceneLighting.Apply(warm.transform); // the start screen covers the whole picture; its settings go with its scene
@@ -95,7 +97,8 @@ namespace HvGame.Game
             }
             if (_next >= 2 * _materials.Count)
             {
-                Debug.Log($"[Display] warm-up: {_materials.Count} kinds of material drawn, {SceneQuality.Current.Name}");
+                var names = _behindStart ? "" : ": " + string.Join(", ", _materials.Where(m => m != null).Select(m => m.name)); // in the run: what the start screen did not have
+                Debug.Log($"[Display] warm-up: {_materials.Count} kinds of material drawn, {SceneQuality.Current.Name}{names}");
                 foreach (var material in _materials.Where(m => m != null))
                 {
                     Warmed.Add(Key(material));

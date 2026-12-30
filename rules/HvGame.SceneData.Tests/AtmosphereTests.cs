@@ -210,6 +210,33 @@ namespace HvGame.SceneData.Tests
             Assert.That(Area(ContactRim.Mesh(new[] { Post(1, 2, 0.2) })), Is.EqualTo(0.04 + 4 * 0.2 * r + Math.PI * r * r).Within(0.02));
         }
 
+        /// <summary>T-499: C10's casualty has spots of its own; a rim around the box that stops the player was a frame on the ground.</summary>
+        [Test]
+        public void NoRimAroundTheCasualty()
+        {
+            static string Text(Extent box) => FormattableString.Invariant($"{box.Low.X} {box.Low.Y} {box.Low.Z} {box.High.X} {box.High.Y} {box.High.Z}");
+            var pool = SceneFixtures.GamePool;
+            foreach (var kase in pool.Cases)
+            {
+                var run = Game.RunPlan.For(pool, new[] { kase }, pool.Emergencies[0], 1, SceneFixtures.Scene).Scene!;
+                var station = run.Stations[0];
+                foreach (var target in station.Entry.Steps.Select(s => s.Target).Prepend("").ToList())
+                {
+                    if (target != "")
+                    {
+                        run.ApplyEffect(0, target);
+                    }
+                    Assert.That(station.Obstacles().Count - station.Equipment().Count(), Is.EqualTo(kase.Id == "C10" ? 1 : 0), $"{kase.Id} {target}");
+                    var casualty = station.Obstacles().Values.Except(station.Equipment()).Select(Text).Where(b => !station.Equipment().Select(Text).Contains(b)).ToList();
+                    var shaded = run.Shaded().Select(Text).ToList();
+                    Assert.That(casualty, Has.Count.EqualTo(kase.Id == "C10" ? 1 : 0));
+                    Assert.That(shaded.Intersect(casualty), Is.Empty, $"{kase.Id} {target}: what the view draws");
+                    Assert.That(station.Equipment().Select(Text), Is.SubsetOf(shaded));
+                    Assert.That(station.Equipment().Any(ContactRim.Stands), $"{kase.Id} {target}: the equipment keeps its rim");
+                }
+            }
+        }
+
         [Test]
         public void EveryStationHasARim()
         {

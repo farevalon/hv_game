@@ -405,6 +405,9 @@ namespace HvGame.Game
 
         private const long HeatScreenSeed = 4;
 
+        // Where version 3 stands for its last heat picture and then for the dark section (MainViews.cs, HeatViews).
+        private static (double X, double Z) BeforeTransformer => (2.4, SiteDimensions.TankZ + SiteDimensions.TankD / 2 + 3.6);
+
         /// <summary>
         /// The pictures of one of the runs of <see cref="PoolSeeds"/>: its first station and those that are not in <paramref name="seen"/> yet, each from the approach, from
         /// the working place of its first step, and as the thermographic camera shows it; switches and casualty as in version 3's <c>--connection-views</c> and
@@ -471,12 +474,13 @@ namespace HvGame.Game
                 var camera = new ShotWorker(Array.Empty<string>(), "thermal_camera");
                 var c12 = AtStation("pool-4-heat-screen", run.Stations[0], false);
                 shots.Add(new Shot(c12.Name, c12.X, c12.Z, c12.Yaw, c12.LookDown, worker: camera, scene: new ShotScene(0), panels: true));
-                var (x, z) = (2.4, SiteDimensions.TankZ + SiteDimensions.TankD / 2 + 3.6);
+                var (x, z) = BeforeTransformer;
                 shots.Add(new Shot("pool-4-heat-screen-transformer", x, z, PlayerMotion.YawTowards(-x, SiteDimensions.TankZ - z), c12.LookDown, true, worker: camera, scene: new ShotScene(0), panels: true));
             }
             if (plan.Game.Seed == PoolSeeds.Last())
             {
-                last.Add(new Shot(FormattableString.Invariant($"pool-{plan.Game.Seed}-outage"), plan.Spawn.X, plan.Spawn.Z, plan.Spawn.Yaw, 0, scene: new ShotScene(0, outage: true)));
+                var (x, z) = BeforeTransformer;
+                last.Add(new Shot(FormattableString.Invariant($"pool-{plan.Game.Seed}-outage"), x, z, PlayerMotion.YawTowards(-x, SiteDimensions.TankZ - z), 0, scene: new ShotScene(0, outage: true)));
             }
             return shots.Concat(last).ToList();
         }

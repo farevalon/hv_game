@@ -14,7 +14,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 3.2.0 | Godot | desktop | weather, active thunderstorm, volcano, free choice of the station, heat picture of the thermographic camera, light panels (2026-12-29), tag `v3.2.0`; playable on Windows from `builds/v3.2.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.3.0 | Godot | desktop | 3.2.0 with the sounds of the weather and the steps, snow on the equipment, shimmering air and the worker's mood (2026-12-30), tag `v3.3.0`; playable on Windows from `builds/v3.3.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.1.0 | Godot | VR: Meta Quest 3 | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; test build 1 is in `builds/v3.1.0-test1/` ([download, 58 MB](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip), not tried on a headset yet; [install](godot-v3-vr.md#install-from-linux-over-usb)) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
-| 4 | Unity 6 (native) | desktop, then Meta Quest 3 | 4.0.0 is ready for the last play test (T-284, T-423): all stations, cases, emergencies and weathers as in Godot 3.3.0; [how to download and start it](user-guide.md#version-4-unity-desktop), [how it is made](unity-desktop.md), [desktop target](desktop-target.md) |
+| 4 | Unity 6 (native) | desktop, then Meta Quest 3 | 4.0.0 (2026-12-30), tag `v4.0.0`: the desktop game with all stations, cases, emergencies and weathers of Godot 3.3.0 (T-284, T-423); playable on Windows from `builds/v4.0.0/` (double-click launcher); VR comes later; [how to download and start it](user-guide.md#version-4-unity-desktop), [how it is made](unity-desktop.md), [desktop target](desktop-target.md) |
 | 5 | Unreal Engine | desktop, then VR | developed in parallel with version 4 in its own repository (T-285): [guidelines](desktop-guidelines.md), [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
 
 **VR (maintainer decision, 2026-12-30):** one app for the Meta Quest 3, running on the headset itself. No other headset is supported or tested; this replaces the
@@ -34,7 +34,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
 | 3 (Godot) | Windows and Linux desktop, then Meta Quest 3 | `godot/` | `godot.yml` |
-| 4 (Unity native) | desktop and Meta Quest 3 | `unity/`, the same project as version 2 | `unity-desktop.yml` |
+| 4 (Unity native) | desktop and Meta Quest 3 | `unity/`, the same project as version 2; frozen build in `builds/v4.0.0/` | `unity-desktop.yml` |
 | 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
 
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
@@ -146,6 +146,11 @@ Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it does
 `Play HV Safety Trainer v3.cmd`. **Linux, or a newer build:** the artifacts `godot-windows` and `godot-linux` of the Godot workflow on
 GitHub (30 days, GitHub sign-in needed): see [Getting the Windows build](user-guide.md#getting-the-windows-build) and
 [Getting the Linux build](user-guide.md#getting-the-linux-build).
+
+## Playing version 4.0.0
+
+**Windows:** the finished game is in the repository, in `builds/v4.0.0/` (about 112 MB, committed once; it does not change). Clone or pull the repository and double-click `Play HV Safety Trainer v4.cmd`.
+**Linux:** the artifact `unity-linux` of the Unity desktop workflow (7 days, GitHub sign-in needed): see [Version 4](user-guide.md#version-4-unity-desktop).
 
 ## Playing version 2.0.0
 

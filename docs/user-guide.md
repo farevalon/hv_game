@@ -642,24 +642,25 @@ acts, `X` uses the tool, `B` climbs down, `Y` inventory, the shoulder buttons ch
 ## Version 4 (Unity, desktop)
 
 Version 4 is the same desktop game as version 3, made with the Unity engine: all 12 cases, four emergencies, seven weathers, the volcano, the heat picture and
-the worker's mood, with the same rules, texts, points and keys. It is finished and waits for the last play test, so it can still change.
-
-You need a GitHub account: GitHub gives build files only to people who are signed in. Open the
-[Unity desktop workflow, runs on main](https://github.com/farevalon/hv_game/actions/workflows/unity-desktop.yml?query=branch%3Amain) and then the
-newest run with a green tick. The files are at the bottom under **Artifacts**. GitHub deletes them after **7 days**; ask the maintainer for a new build if there is none.
+the worker's mood, with the same rules, texts, points and keys.
 
 ### Windows (version 4)
 
-1. Download **unity-windows** (a zip of about 50 MB; 64-bit Windows).
-2. Unzip the whole file into a new folder. Keep all files together.
-3. Double-click **HvSafetyTrainer.exe**. Nothing is installed.
+The finished game is in the repository, in the folder `builds/v4.0.0`.
 
-The program is not signed, so Windows may show "Windows protected your PC". If you downloaded the file yourself from the page above, click **More info**, then
+1. Get the repository: `git clone https://github.com/farevalon/hv_game.git`, or on its [GitHub page](https://github.com/farevalon/hv_game) **Code**, **Download ZIP** (large, as it holds all versions), and unzip the whole file.
+2. Open the folder `builds/v4.0.0` and double-click **Play HV Safety Trainer v4.cmd**. Nothing is installed. Keep the folder `game` next to it.
+
+A smaller download, for people who are signed in to GitHub: **unity-windows** (about 50 MB) from the newest green run on the page named below for Linux. Unzip everything and start `HvSafetyTrainer.exe`.
+
+The program is not signed, so Windows may show "Windows protected your PC". If you downloaded the file yourself from the pages named here, click **More info**, then
 **Run anyway**. If you got it from anywhere else, click **Don't run** and delete it.
 
 ### Linux (version 4)
 
-You need a 64-bit Linux with glibc 2.34 or newer, for example Ubuntu 22.04 (`ldd --version` shows it). Download **unity-linux** (about 55 MB), then in the folder of the download:
+You need a 64-bit Linux with glibc 2.34 or newer, for example Ubuntu 22.04 (`ldd --version` shows it), and a GitHub account, since GitHub gives build files only to people who are signed in. Open the
+[Unity desktop workflow, runs on main](https://github.com/farevalon/hv_game/actions/workflows/unity-desktop.yml?query=branch%3Amain) and then the newest run with a green tick. The files are at the bottom under **Artifacts**; GitHub deletes them after
+**7 days**, so ask the maintainer for a new build if there is none. Download **unity-linux** (about 55 MB), then in the folder of the download:
 
 ```bash
 unzip unity-linux.zip
