@@ -42,6 +42,9 @@ namespace HvGame.World
         /// <summary>True if snow lies on a part of this look: painted, galvanised or bare steel. Everything plain, glowing or see-through stays bare.</summary>
         public static bool Holds(Surface surface) => surface is Surface.PaintedSteel or Surface.Weathered or Surface.Galvanised or Surface.Steel;
 
+        /// <summary>True if snow lies on a part of an overhead line: only on steel. Wires and insulators stay bare (T-464).</summary>
+        public static bool Holds(LineKind kind) => kind == LineKind.Steel;
+
         /// <summary>
         /// The height of the highest roof over each cell of the site, metres (rows along z, then x, from -<see cref="HalfM"/>), 0 in the open and
         /// <see cref="Warm"/> over warm equipment.

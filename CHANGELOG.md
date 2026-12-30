@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot 3.3.0 ([#LINK](https://github.com/farevalon/hv_game/pull/LINK))
+
+- Fixed (T-464): snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam and the towers' steel can be white. Ash still lies on
+  all of them.
+
+**Claude Code usage:** USAGE. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) ([#107](https://github.com/farevalon/hv_game/pull/107))
 
 - Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.

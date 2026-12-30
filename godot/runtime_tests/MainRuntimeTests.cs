@@ -209,6 +209,10 @@ namespace HvGame.RuntimeTests
             var covered = RuntimeWorld.All<MeshInstance3D>(snowy).Where(m => m.MaterialOverlay != null).ToList();
             AssertThat(covered.Count).IsEqual(snowy.Film!.Count).IsGreater(10);
             AssertThat(covered.All(m => SnowPlan.Holds(Materials.SurfaceOf(m.MaterialOverride)) || Materials.IsSignBoard(m.MaterialOverride))).IsTrue();
+            float SnowOn(string mesh) => RuntimeWorld.All<MeshInstance3D>(snowy).Where(m => m.Name == mesh && m.GetParent() is SurroundingsView)
+                .Select(m => (float)((ShaderMaterial)m.MaterialOverride).GetShaderParameter("snow")).Single();
+            AssertThat(SnowOn("Near")).IsGreater(0.5f);
+            AssertThat(SnowOn("Line")).IsEqual(0f); // T-464: wires and insulators stay bare
             AssertThat(snowy.Shimmer == null).IsTrue();
             var cleaned = snowy.Run.Game.CaseIndex;
             snowy.Run.Game.WeatherStoppedAt.Add(cleaned);

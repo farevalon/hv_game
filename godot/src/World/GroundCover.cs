@@ -25,6 +25,9 @@ namespace HvGame.World
         /// <summary>Road, earth and masts outside.</summary>
         Land,
 
+        /// <summary>Wires and insulators of the line outside: wet or with ash as <see cref="Land"/>, but never snowy.</summary>
+        Line,
+
         /// <summary>The buildings outside.</summary>
         Walls,
 
@@ -84,6 +87,7 @@ namespace HvGame.World
                 GroundKind.Slab => (0.9, 0, 0.45, 0.8),
                 GroundKind.Grass => (0.6, 0.15, 1.05, 0.7),
                 GroundKind.Land => (0.9, 0.5, 1, 0.9),
+                GroundKind.Line => (0.9, 0.5, 0, 0.9),
                 GroundKind.Walls => (0.4, 0, 0.9, 0.9),
                 GroundKind.Plants => (0.5, 0, 0.6, 0.6),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
@@ -92,11 +96,14 @@ namespace HvGame.World
             {
                 GroundKind.Grass => look.DryGrass,
                 GroundKind.Plants => look.DryPlants,
-                GroundKind.Gravel or GroundKind.Land => look.Dry,
+                GroundKind.Gravel or GroundKind.Land or GroundKind.Line => look.Dry,
                 _ => (1.0, 1.0, 1.0),
             };
             return new Cover(look.Wet * wet, look.Puddles * puddles, Math.Min(look.Snow * snow, 1), look.Ash * ash, tint);
         }
+
+        /// <summary>The cover of a part of an overhead line, by what it is.</summary>
+        public static GroundKind Of(LineKind kind) => SnowPlan.Holds(kind) ? GroundKind.Land : GroundKind.Line;
 
         /// <summary>The places kept free of snow and ash: the gate and where people stand to work.</summary>
         public static IReadOnlyList<(double X, double Z)> ClearSpots(SitePlan site, IEnumerable<StationPlan?> stations) =>

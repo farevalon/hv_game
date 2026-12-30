@@ -64,6 +64,38 @@ public class SnowTests
         TestContext.Out.WriteLine($"snow at {string.Join(" ", covered.Order())}");
     }
 
+    /// <summary>T-464: the strings at the portal had white tops, because the whole line was covered like the land.</summary>
+    [Test]
+    public void OnTheLinesOnlySteelHoldsSnow()
+    {
+        var holds = new Dictionary<string, bool>
+        {
+            ["Tower"] = true,
+            ["Insulator string"] = false,
+            ["24 kV jumper"] = false,
+            ["24 kV last span"] = false,
+            ["24 kV line"] = false,
+            ["110 kV line"] = false,
+            ["Earth wire"] = false,
+        };
+        var (snow, ash, seen) = (WeatherLook.Of("snow"), WeatherLook.Of(WeatherLook.AshId), new HashSet<string>());
+        foreach (var part in PowerLines.Feeder().Parts.Concat(PowerLines.Background().Parts))
+        {
+            Assert.That(holds, Does.ContainKey(part.Name), "a new part: say whether it holds snow");
+            var kind = GroundCover.Of(part.Kind);
+            Assert.That(GroundCover.On(snow, kind).Snow > 0, Is.EqualTo(holds[part.Name]), $"{part.Name} at {part.At}");
+            Assert.That(GroundCover.On(ash, kind).Ash, Is.EqualTo(GroundCover.On(ash, GroundKind.Land).Ash), "ash lies on all of it, also on insulators");
+            seen.Add(part.Name);
+        }
+        Assert.That(seen, Is.EquivalentTo(holds.Keys));
+
+        // As drawn: the mesh that gets the snow has only the towers' colour.
+        var (snowy, bare) = (new SceneryMesh(), new SceneryMesh());
+        PowerLines.Feeder().Draw(kind => GroundCover.On(snow, GroundCover.Of(kind)).Snow > 0 ? snowy : bare);
+        Assert.That(snowy.Colours.Distinct(), Is.EqualTo(new[] { SceneryMesh.Colour(PowerLines.SteelColour) }));
+        Assert.That(bare.Colours.Distinct(), Is.EquivalentTo(new[] { SitePlan.InsulatorColour, SitePlan.LiveColour, PowerLines.WireColour }.Select(c => SceneryMesh.Colour(c))));
+    }
+
     [Test]
     public void SnowLiesOnlyUnderTheOpenSkyAndMeltsOnWarmTransformers()
     {
