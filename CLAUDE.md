@@ -404,7 +404,7 @@ Two halves joined by one JSON file:
   low quality and in VR. `HeatWeather.Covered`: snowy housing tops show the air's temperature (Unity takes it over with its snow). `--off=snow|shimmer` measure them. The worker's mood (`docs/worker-mood.md`): looks and
   sounds only, only in extreme weather, never from the seed. Pure parts: `MoodChoice`, `MoodCalm` (when he is silent), `MoodVoice`, `Mumbling`/`MoodSounds`, `MoodBody`, `WorkerThumb`, joined by `MoodRun`
   (`UiRoot.Mood`); `WorkerGestures` turns the bones, `AudioDirector.Mood.cs` plays the voice. A new danger or dialog needs a case in `MoodCalm`. Scripted runs have no mood without `--mood=<id>`;
-  `--mood-list` and `--mood-views` take CI's pictures (`MoodViews.cs`). Levels of sounds are compared as the ear hears them (`EarLevel`, A-weighted): warnings, hum and buzz win by at least 6 dB(A). `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
+  `--mood-list` and `--mood-views` take CI's pictures (`MoodViews.cs`). Levels of sounds are compared as the ear hears them (`EarLevel`, A-weighted): near live 24 kV parts hum and buzz win over weather and steps by at least 6 dB(A); a warning wins because the worker breaks off within 0.06 s and the weather gives way (figures in `docs/weather.md`). The levels of voice and steps were accepted by the maintainer by ear (2026-12-30, T-473): don't change them without the maintainer. `WeatherView.InTheVan` is the one text for the wait in the van. Warm-up quads must be tiny in mesh size and scale
   (billboards ignore the scale). Colours in the ground and film shaders are calibrated in `SceneLightTests.InThePicture`.
 
 Invariants that span files:
