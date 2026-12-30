@@ -447,6 +447,19 @@ namespace HvGame.RuntimeTests
             AssertThat(right).IsGreater(3);
             AssertThat(left).IsEqual(right);
             AssertThat(last).IsLess(0.25);
+
+            // T-485: turned off, nothing vibrates.
+            var felt = right;
+            rig.Settings.Vibration = false;
+            game.ToggleItem("hv_detector"); // the first tool goes into the hand, else a click
+            await RuntimeWorld.PhysicsFrames(5);
+            AssertThat(right).IsEqual(felt);
+            rig.Settings.Vibration = true;
+            await RuntimeWorld.PhysicsFrames(5);
+            AssertThat(right).IsEqual(felt); // nor is it made up for afterwards
+            game.ToggleItem("hv_detector"); // laid down
+            await RuntimeWorld.PhysicsFrames(5);
+            AssertThat(right).IsEqual(felt + 1);
         }
 
         [TestCase]
@@ -511,6 +524,8 @@ namespace HvGame.RuntimeTests
             boxes.Find(b => b.Text == HeadsetText.DarkEdges)!.ButtonPressed = false;
             AssertThat(ui.Comfort!.SnapDegrees).IsEqual(45);
             AssertThat(ui.Comfort.Vignette).IsFalse();
+            boxes.Find(b => b.Text == HeadsetText.Vibration)!.ButtonPressed = false;
+            AssertThat(ui.Comfort.Vibration).IsFalse();
             long? asked = null;
             ui.RunRequested += seed => asked = seed;
             void Press(string text) => RuntimeWorld.All<Button>(start).Find(b => b.Text == text)!.EmitSignal(BaseButton.SignalName.Pressed);

@@ -27,7 +27,7 @@ namespace HvGame.Ui
         public const string Quality = "quality-";
 
         /// <summary>The headset's options (T-306): the angle of a snap turn is this and its degrees; the dark edges while turning.</summary>
-        public const string Turn = "turn-", DarkEdges = "dark-edges";
+        public const string Turn = "turn-", DarkEdges = "dark-edges", Vibration = "vibration";
 
         /// <summary>Icon size in px.</summary>
         private const int IconSize = 20;
@@ -115,6 +115,7 @@ namespace HvGame.Ui
                 Option(string.Format(System.Globalization.CultureInfo.InvariantCulture, HeadsetText.Turn, angle), comfort.SnapDegrees == angle, Chosen, angles, turns);
             }
             Option(HeadsetText.DarkEdges, comfort.Vignette, on => changed(DarkEdges, on));
+            Option(HeadsetText.Vibration, comfort.Vibration, on => changed(Vibration, on));
         }
 
         /// <summary>Shows the sound's state after M.</summary>

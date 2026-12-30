@@ -512,6 +512,9 @@ namespace HvGame.Ui
                 case OptionsBox.DarkEdges when Comfort != null:
                     Comfort.Vignette = on;
                     break;
+                case OptionsBox.Vibration when Comfort != null:
+                    Comfort.Vibration = on;
+                    break;
                 case var turn when turn.StartsWith(OptionsBox.Turn, StringComparison.Ordinal) && Comfort != null:
                     Comfort.SnapDegrees = int.Parse(turn[OptionsBox.Turn.Length..], System.Globalization.CultureInfo.InvariantCulture);
                     break;

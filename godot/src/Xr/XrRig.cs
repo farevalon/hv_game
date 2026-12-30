@@ -237,7 +237,7 @@ namespace HvGame.Xr
             }
             _held = look.Tool;
             _latch.Add(commands);
-            if (_haptics.Tick(delta, _actions.Paused) is { } pulse)
+            if (_haptics.Tick(delta, _actions.Paused) is { } pulse && Settings.Vibration)
             {
                 Vibrate(_right, pulse);
                 if (pulse.Both)

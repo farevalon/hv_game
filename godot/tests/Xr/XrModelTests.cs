@@ -613,7 +613,10 @@ namespace HvGame.GodotTests
             Assert.That(Again().NextAngle(), Is.EqualTo(30));
             store.Set(XrSettings.SnapKey, "720");
             Assert.That(Again().SnapDegrees, Is.EqualTo(30), "an angle that is none of the choices");
-            Assert.That(XrSettings.Keys, Is.SupersetOf(UserSettings.Keys).And.Contains(XrSettings.SnapKey).And.Contains(XrSettings.VignetteKey));
+            Assert.That(XrSettings.Keys, Is.SupersetOf(UserSettings.Keys).And.Contains(XrSettings.SnapKey).And.Contains(XrSettings.VignetteKey).And.Contains(XrSettings.VibrationKey));
+            Assert.That(Again().Vibration, Is.True, "on until the player turns it off");
+            Again().Vibration = false;
+            Assert.That(Again().Vibration, Is.False);
         }
 
         [Test]
