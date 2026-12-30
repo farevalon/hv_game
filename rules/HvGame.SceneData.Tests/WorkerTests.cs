@@ -264,21 +264,59 @@ namespace HvGame.SceneData.Tests
             Assert.That(over[9], Is.EqualTo(188), "half the light, not half the number");
         }
 
+        /// <summary>T-478: version 3 lays the face right through the head, so that its mouth shows on the neck. Here every triangle belongs to one half of the picture.</summary>
+        [Test]
+        public void TheBackOfTheHeadHasNoFace()
+        {
+            var plain = Ours("Worker_Head").Single(p => p.Name == WorkerShape.Skin);
+            var head = WorkerShape.Turned(plain, Glb.Unit);
+            const int size = WorkerPaint.Size;
+            foreach (var closed in new[] { false, true })
+            {
+                var picture = WorkerPaint.Over(WorkerPaint.Head(closed), 0xb99c79);
+                byte[] Half(byte[] all, int first) => Enumerable.Range(0, size).SelectMany(row => all.Skip(4 * (2 * row * size + first)).Take(4 * size)).ToArray();
+                Assert.That(Half(WorkerPaint.Head(closed), 0), Is.EqualTo(Three.WorkerPaint.Face(closed)), "the face itself is version 3's");
+                var back = Half(picture, size);
+                // Only the even shade of the neck: nothing redder than the skin, and the same from left to right below the hair.
+                Assert.That(Enumerable.Range(0, size * size).Max(i => back[4 * i] - back[4 * i + 1]), Is.LessThanOrEqualTo(0xb9 - 0x9c));
+                var mouth = (int)((0.5 - (1.5465 - WorkerPaint.FaceMiddleM) / WorkerPaint.FaceM) * size);
+                Assert.That(Enumerable.Range(size / 2 - 60, 120).Select(x => back[4 * (mouth * size + x)]).Distinct().Count(), Is.EqualTo(1));
+            }
+            // The shape stays; the points at the border are there twice.
+            Assert.That(head.Index.Select(v => head.Points[v]), Is.EqualTo(plain.Index.Select(v => plain.Points[v])));
+            Assert.That(head.Index.Select(v => head.Shade[v]), Is.EqualTo(plain.Index.Select(v => plain.Shade[v])));
+            Assert.That(head.Joints.Length, Is.EqualTo(4 * head.Points.Length));
+            Assert.That(head.Points, Has.Length.LessThan(1.4 * plain.Points.Length));
+            for (var t = 0; t < head.Index.Length; t += 3)
+            {
+                var corners = head.Index[t..(t + 3)];
+                var right = corners.Select(v => WorkerPaint.OnPicture(head.Uv[v], head.Name, true).X > 0.5f).Distinct().ToList();
+                Assert.That(right, Has.Count.EqualTo(1), "no triangle over both halves");
+                var middle = corners.Aggregate(Vector3.Zero, (sum, v) => sum + Vector3.Transform(head.Points[v], Glb.ToModel) / 3);
+                if (Math.Abs(middle.X) < 0.05 && middle.Y is > 1.53f and < 1.56f)
+                {
+                    Assert.That(right[0] || middle.Z <= 0, $"{middle}: the neck");
+                    Assert.That(!right[0] || middle.Z >= -0.05, $"{middle}: the mouth");
+                }
+            }
+        }
+
         /// <summary>The eyes painted on the picture lie on the eyes of the face, and cloth, leather and tape have version 3's scale.</summary>
         [Test]
         public void ThePicturesLieWhereVersion3PutsThem()
         {
-            var face = Ours("Worker_Head").Single(p => p.Name == WorkerShape.Skin);
-            var picture = WorkerPaint.Over(WorkerPaint.Face(false), 0xb99c79);
-            double Darkness(double x, double y)
+            var face = WorkerShape.Turned(Ours("Worker_Head").Single(p => p.Name == WorkerShape.Skin), Glb.Unit);
+            var picture = WorkerPaint.Over(WorkerPaint.Head(false), 0xb99c79);
+            double Darkness(double x, double y, int side = -1)
             {
-                // Seen from the front: the point of the face there.
-                var at = Enumerable.Range(0, face.Points.Length).Where(v => face.Normals[v] is var n && Vector3.TransformNormal(n, Glb.ToModel).Z < 0)
+                // Seen from the front (or from behind): the point of the head there.
+                var at = face.Index.Distinct().Where(v => face.Normals[v] is var n && Vector3.TransformNormal(n, Glb.ToModel).Z * side > 0)
                     .MinBy(v => Vector3.Transform(face.Points[v], Glb.ToModel) is var p ? Math.Pow(p.X - x, 2) + Math.Pow(p.Y - y, 2) : 0);
                 var exact = Vector3.Transform(face.Points[at], Glb.ToModel);
-                var uv = WorkerPaint.OnPicture(face.Uv[at], face.Name, true) + new Vector2((float)(exact.X - x), (float)(exact.Y - y)) / (float)WorkerPaint.FaceM;
+                var uv = WorkerPaint.OnPicture(face.Uv[at], face.Name, true) + new Vector2((float)(exact.X - x) / 2, (float)(exact.Y - y)) / (float)WorkerPaint.FaceM;
                 Assert.That(uv.X is > 0 and < 1 && uv.Y is > 0 and < 1, $"{uv} is on the picture");
-                var pixel = 4 * ((int)(uv.Y * WorkerPaint.Size) * WorkerPaint.Size + (int)(uv.X * WorkerPaint.Size));
+                Assert.That(uv.X, side < 0 ? Is.LessThan(0.5) : Is.GreaterThan(0.5), "the face in front, the back of the head behind (T-478)");
+                var pixel = 4 * ((int)(uv.Y * WorkerPaint.Size) * 2 * WorkerPaint.Size + (int)(uv.X * 2 * WorkerPaint.Size));
                 return 255 - picture[pixel];
             }
             foreach (var side in new[] { -1, 1 })
@@ -286,6 +324,7 @@ namespace HvGame.SceneData.Tests
                 Assert.That(Darkness(side * WorkerPaint.EyeX, WorkerPaint.EyeY), Is.GreaterThan(150), "a pupil");
             }
             Assert.That(Darkness(0, 1.66), Is.LessThan(100), "the forehead");
+            Assert.That(Darkness(0, 1.5465), Is.GreaterThan(80), "the lip");
 
             var metre = Vector2.One;
             Assert.That(WorkerPaint.OnPicture(metre, "Worker_Vest", false).X, Is.EqualTo(1 / WorkerPaint.ClothM).Within(1e-5));

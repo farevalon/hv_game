@@ -111,6 +111,10 @@ namespace HvGame.Game
             _rounding = Task.Run(() => read.Where(m => m.Parts.Count > 0).ToDictionary(m => m.Name, m =>
             {
                 var parts = WorkerShape.Refine(m.Parts, m.Name.Contains("Head"), j => m.Hands[j], m.Unit);
+                if (m.Name.Contains("Head"))
+                {
+                    parts = parts.Select(p => p.Name == WorkerShape.Skin ? WorkerShape.Turned(p, m.Unit) : p).ToList();
+                }
                 return new Rounded(WorkerKit.Add(m.Name, parts, m.Unit), m.Bind, m.Name.Contains("Head"));
             }));
         }

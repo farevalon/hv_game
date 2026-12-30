@@ -112,7 +112,7 @@ namespace HvGame.Tests
             Assert.IsNotNull(face.mainTexture);
             Assert.IsNotNull(band.mainTexture);
             var (red, cloth) = (glove.color, suit.color);
-            Assert.AreEqual((Color32)WorkerMaterials.Srgb(0xc62828), (Color32)red, "insulating gloves are red"); // a material rounds its colour
+            Assert.AreEqual((Color32)WorkerMaterials.OnLit(WorkerMaterials.Srgb(0xc62828)), (Color32)red, "insulating gloves are red"); // a material rounds its colour
             materials.Burn(1, 0);
             Assert.AreEqual(red, glove.color, "no soot on the gloves");
             Assert.AreNotEqual(cloth, suit.color);
