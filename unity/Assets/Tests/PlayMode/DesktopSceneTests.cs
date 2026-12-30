@@ -412,6 +412,14 @@ namespace HvGame.Tests
             Assert.IsFalse(list.IsOpen);
             yield return null;
             Assert.IsFalse(DropList.TakesEscape(), "nothing is open");
+            var mood = start.Q<DropList>("mood");
+            var before = DesktopSettings.Current.Mood;
+            Submit(mood);
+            Submit(start.Q("mood-grumpy"));
+            Assert.AreEqual("Worker's mood: grumpy", mood.Shown);
+            Assert.AreEqual("grumpy", DesktopSettings.Current.Mood);
+            Assert.IsNull(start.ReloadQuery, "the mood changes nothing of the run");
+            DesktopSettings.ChooseMood(before);
             Submit(list);
             Assert.IsTrue(start.Q<OptionsBox.Option>("order-free").On);
             Submit(start.Q("weather-heavy_rain"));
@@ -436,6 +444,45 @@ namespace HvGame.Tests
             yield return null;
             Assert.IsTrue(runner.Scene.RouteLine.activeSelf);
             ui.Flow.SetGuide(false);
+        }
+
+        /// <summary>T-471: rain, wet steps while the worker walks, and silence in a pause. What it sounds like is tested without Unity (SoundTests).</summary>
+        [UnityTest]
+        public IEnumerator RainAndWetStepsAreHeardAndAPauseIsSilent()
+        {
+            AddDevices();
+            DesktopSettings.Current.RemoteMouse = true; // no pointer lock in batch mode
+            yield return LoadBoot("?seed=42&weather=heavy_rain");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            var sound = runner.GetComponent<AudioDirector>();
+            runner.View.SetView(ViewMode.Third);
+            Assert.IsNotNull(runner.Worker.Ankles, "the drawn feet are known");
+            yield return Until(() => sound.WeatherLevels.Any(l => l.Name == WeatherSounds.Rain && l.Volume > 0.05f));
+            Assert.IsTrue(sound.WeatherLevels.Any(l => l.Name == WeatherSounds.Rain && l.Volume > 0.05f), "it rains");
+            Assert.IsEmpty(sound.Stepped, "nobody has walked");
+
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.W));
+            yield return Until(() => sound.Stepped.Count >= 2);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+            Assert.GreaterOrEqual(sound.Stepped.Count, 2, "the feet are heard");
+            CollectionAssert.AreEqual(new[] { StepSounds.Wet }, sound.Stepped.Distinct());
+
+            ui.Key(UiKey.Pause);
+            yield return Until(() => !sound.WeatherLevels.Any());
+            Assert.IsFalse(sound.WeatherLevels.Any(), "a pause is silent");
+            ui.Key(UiKey.Pause);
+            yield return Until(() => sound.WeatherLevels.Any());
+            Assert.IsTrue(sound.WeatherLevels.Any(), "and the rain comes back");
+        }
+
+        private static IEnumerator Until(System.Func<bool> there)
+        {
+            for (var waited = 0f; !there() && waited < 5f; waited += Time.deltaTime)
+            {
+                yield return null;
+            }
         }
 
         private static void Submit(VisualElement button)

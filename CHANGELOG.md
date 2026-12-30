@@ -16,6 +16,22 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; two small corrections and the build on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop: sounds of the weather, snow on the equipment, shimmering air and the worker's mood (T-471, T-441, T-462) ([#108](https://github.com/farevalon/hv_game/pull/108))
+
+- T-471: rain, snow, heat and ash are heard, and the worker's quiet steps in time with his feet, as in the Godot game. Sounds that warn always win.
+- Snow lies on level tops of the equipment and is wiped off where the work goes on. Snow and ash lie on the upper leaves of plants and on the roof of the building outside, with a calm rim, and leave no
+  stripes on the meadow. The roof was never black here: its colour is converted once.
+- In extreme heat the air shimmers far away; off with "Reduce flashing" and in low quality. `--benchmark --off=snow` and `--off=shimmer` measure both.
+- In extreme weather the worker has a mood: quiet, cheerful or grumpy, with gestures, humming or mumbling that no one can make out, a springy walk and a thumbs-up. He is silent near danger and beside
+  the casualty, makes no pleased gesture at C10 or after an accident, only nods after an emergency, and puts no insulating glove to his face. The weather dips
+  softly while he hums or mumbles. New list "Worker's mood" beside the weather on the start screen; `--mood=<id>` sets it for one start. It changes no rule, point, clock or draw.
+- `--shots` takes pictures of snow, shimmering air and the mood, also two moments of the cheerful walk.
+- T-441: the dark rims on the ground follow the equipment, so the barrier of C01 leaves none where it stood before.
+- T-462, still open: the pictures that wet ground and metal mirror are now prepared on a background thread, a likely cause of one short stop in the thunderstorm. The gain is not measured, and the stop at the
+  start of an ash fall is not explained; sky and volcano pictures that hold the game up for 15 ms or more now write a `[Scene]` line to the log.
+
+**Claude Code usage:** not measured separately; most of it was done in the same evening as #107. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Weather in the Godot game: snow on the equipment, shimmering air, sounds and the worker's mood (T-459, T-470) ([#107](https://github.com/farevalon/hv_game/pull/107))
 
 - Snow lies on level tops of steel, on fence rails, the portal, the kiosk's canopy and the upper edges of signs. Live parts, insulators, screens, everything under a roof and the warm transformers stay bare.
@@ -1876,7 +1892,6 @@ holds.
   re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
 
-
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 #### Changed
@@ -1970,7 +1985,6 @@ holds.
 - CPU % limits relaxed now that Turbo Boost is off and the temperature rule protects the hardware (user decision):
   YELLOW from 80 %, RED above 90 % for 3 minutes or 95 % at once; up to three agents when CPU < 50 %, RAM < 70 % and
   the cores < 75 °C. Temperature and RAM limits unchanged.
-
 
 ### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), merged 2026-12-23)
 

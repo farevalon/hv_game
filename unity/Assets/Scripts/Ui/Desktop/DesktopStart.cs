@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HvGame.SceneData;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -177,6 +178,9 @@ namespace HvGame.Game
             var weathers = RunChoice.Weathers(result.Pool!);
             var chosen = Math.Max(0, weathers.ToList().FindIndex(w => w.Id == asked));
             new DropList("weather", StartModel.WeatherLabel + ": ", StartModel.WeatherHint, weathers, chosen, i => Reload(seed, weather: weathers[i].Id)).In(_orders);
+            // No new run for it: the rules do not know the mood.
+            new DropList("mood", "", "", MoodChoice.Ids.Zip(MoodChoice.Labels, (id, text) => (id, text)).ToList(), Math.Max(0, MoodChoice.Ids.ToList().IndexOf(DesktopSettings.Current.Mood)),
+                i => DesktopSettings.ChooseMood(MoodChoice.Ids[i])).In(_orders);
         }
 
         private void PlaySeed()

@@ -83,6 +83,20 @@ namespace HvGame.SceneData
             return (solid, fence);
         }
 
+        /// <summary>The pieces on which snow lies (<see cref="SnowPlan.On"/>) as one mesh in its own frame; U is 1 where a rim hangs over the edge, else 0.</summary>
+        public ShapeMesh Snow(ShapeBook shapes, SceneFile scene)
+        {
+            var mesh = new ShapeMesh();
+            foreach (var (what, at) in _pieces)
+            {
+                if (!shapes.IsPuff(what.Shape) && SnowPlan.On(scene, what) is var kind && kind != SnowKind.None)
+                {
+                    mesh.AddMarked(shapes.Mesh(what.Shape), at, kind == SnowKind.Rim ? 1 : 0);
+                }
+            }
+            return mesh;
+        }
+
         /// <summary>The puffs of smoke: shape, look and place in its own frame.</summary>
         public IEnumerable<(string Shape, string Look, Point3 At)> Puffs(ShapeBook shapes) =>
             _pieces.Where(p => shapes.IsPuff(p.What.Shape)).Select(p => (p.What.Shape, p.What.Look, p.At.At));

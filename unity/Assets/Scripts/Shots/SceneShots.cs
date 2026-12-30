@@ -37,6 +37,7 @@ namespace HvGame.Game
         private string _folder = "";
         private Camera? _camera;
         private (Point3 From, Point3 To)? _free;
+        private string? _problem;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Create()
@@ -99,8 +100,10 @@ namespace HvGame.Game
                 _free = shot.Free;
                 _camera.fieldOfView = _free != null ? shot.Fov : eyeFov;
                 Dress(runner.Game!, view, shot);
+                Feel(runner, shot.Mood);
                 Move(ui, runner.Scene, shot.Storm);
-                Settle(runner.Game!, runner.Scene, shot.Ash);
+                Settle(runner.Game!, runner.Scene, shot.Fall);
+                runner.Scene.Draw("shimmer", shot.Shimmer);
                 var ready = Time.time + (shot.Alarm ? AlarmSeconds : shot.Storm != null ? LampSeconds : shot.Worker != null ? ToolSeconds : 0);
                 runner.Scene.Effects.Emergency.Overheats = shot.Alarm;
                 for (var i = 0; i < FramesPerShot || Time.time < ready; i++)
@@ -112,7 +115,11 @@ namespace HvGame.Game
                     }
                     runner.Scene.Heat.Tick(Time.deltaTime);
                 }
-                var problem = runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null);
+                if (shot.Mood?.Up is { } up)
+                {
+                    yield return Walk(runner, shot, up);
+                }
+                var problem = _problem ?? (runner.Game!.Dying ? $"{shot.Name}: the player stands in a danger zone" : Save(_camera, shot.Name, shot.Heat ? runner.Scene.Heat : null));
                 if (problem != null)
                 {
                     DesktopSettings.Current.View = stored;
@@ -126,7 +133,73 @@ namespace HvGame.Game
             DesktopApp.Quit();
         }
 
-        // Moves an ash fall to its moment: version 3's AshViews. The rules' clocks stand still, and the player quits afterwards.
+        // Walks on until a springy step is at its highest place, or at its end; the camera goes along. The clocks of the rules stand still.
+        private IEnumerator Walk(GameRunner runner, Shot shot, bool up)
+        {
+            const float frame = 1 / 120f;
+            const double least = 1, most = 6; // metres: until he walks evenly, and far from every danger
+            var (from, to) = shot.Free!.Value;
+            var (worker, body) = (runner.Worker!, runner.Mood!.Body);
+            var (highest, walked) = (false, 0.0);
+            Time.captureDeltaTime = frame;
+            while (true)
+            {
+                walked += PlayerMotion.WalkSpeed * frame;
+                runner.Player!.Teleport((float)shot.X, (float)(shot.Z - walked), shot.Yaw);
+                _free = (new Point3(from.X, from.Y, from.Z - walked), new Point3(to.X, to.Y, to.Z - walked));
+                yield return null; // what this place looks like is ready
+                highest |= walked > least && worker.Stride != null && body.Bounce > 0.95 * MoodBody.BounceM;
+                if (highest && (up || body.Bounce < 0.1 * MoodBody.BounceM))
+                {
+                    break;
+                }
+                if (walked > most)
+                {
+                    _problem = $"{shot.Name}: no such step within {most} m";
+                    break;
+                }
+            }
+            Time.captureDeltaTime = 0;
+        }
+
+        // The worker's mood at its moment, which he holds; without one he is as in every other picture.
+        private static void Feel(GameRunner runner, ShotMood? shot)
+        {
+            const double step = 0.02;
+            if (runner.Worker is not { } worker || (shot == null && !worker.Still))
+            {
+                return;
+            }
+            runner.SetMood(shot?.Mood);
+            worker.Still = shot != null;
+            worker.Moves.Reset();
+            if (shot == null || runner.Mood is not { } mood)
+            {
+                return;
+            }
+            for (var t = 0.0; t < 1.5; t += step) // the posture comes slowly
+            {
+                mood.Body.Tick(step, Hush.None, false, null, true);
+            }
+            if (shot.Gesture is { } gesture)
+            {
+                mood.Body.Show(gesture);
+                while (mood.Body.Progress < shot.At)
+                {
+                    mood.Body.Tick(step, Hush.None, false, null, true);
+                }
+            }
+            if (shot.Thumb)
+            {
+                worker.Moves.Play(mood.Body.AfterStation);
+                while (worker.Moves.Thumb < 1 && worker.Moves.Current != null)
+                {
+                    worker.Moves.Tick(step);
+                }
+            }
+        }
+
+        // Moves an ash fall or snowfall to its moment: version 3's AshViews. The rules' clocks stand still, and the player quits afterwards.
         private static void Settle(HvGame.Rules.Game game, SceneView scene, string? moment)
         {
             if (moment == "volcano")
@@ -144,7 +217,7 @@ namespace HvGame.Game
                 game.WeatherStoppedAt.Add(asked);
             }
             scene.Falling?.Show(FallingView.FadeSeconds, !game.WeatherStopped, scene.Atmosphere.Share);
-            scene.Ash?.Step((float)AshPlan.WipeS);
+            scene.Film?.Step((float)AshPlan.WipeS);
         }
 
         // Moves the storm to its moment and holds it there: version 3's StormViews.

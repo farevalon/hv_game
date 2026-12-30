@@ -7,6 +7,7 @@ Shader "HvGame/Heat"
         [MainTexture] _BaseMap("Leaves to cut out, or a picture of its own", 2D) = "white" {}
         _Kind("0 temperature of each corner, 1 one for all, 2 leaves, 3 the picture", Float) = 1
         _Kelvin("Temperature for all, K over the air", Float) = 0
+        _Swept("How much of the snow has been wiped off, 0-1", Float) = 0
         _Cutoff("Leaves are where the picture is more opaque than this", Float) = 0.5
     }
 
@@ -35,6 +36,7 @@ Shader "HvGame/Heat"
                 float _Kind;
                 float _Kelvin;
                 float _Cutoff;
+                float _Swept;
             CBUFFER_END
 
             struct Attributes
@@ -42,7 +44,7 @@ Shader "HvGame/Heat"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;   // the temperature and how much it mirrors, or a place in the picture
-                float2 more : TEXCOORD1; // what the oil alarm adds, and what a dry surface has more than a wet one
+                float2 more : TEXCOORD1; // what the oil alarm adds, and what a dry surface has more than a wet one, or a swept one more than a snowy one
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -89,7 +91,7 @@ Shader "HvGame/Heat"
                 float k = _Kelvin;
                 if (_Kind < 0.5)
                 {
-                    k = input.uv.x + input.more.x * _HeatExtra.x + input.more.y * _HeatExtra.y;
+                    k = input.uv.x + input.more.x * _HeatExtra.x + input.more.y * (_HeatExtra.y + _Swept);
                     // Bare metal: a shimmer, colder where it mirrors the sky.
                     k += input.uv.y * (0.9 * spot - 1.4 * smoothstep(0.0, 0.7, reflect(-view, normal).y));
                 }

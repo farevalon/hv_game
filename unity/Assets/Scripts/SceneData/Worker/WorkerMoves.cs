@@ -17,7 +17,7 @@ namespace HvGame.SceneData
         /// <summary>A small nod after a done step.</summary>
         Nod,
 
-        /// <summary>A finished station.</summary>
+        /// <summary>A finished station: the clip is a wave, named as in player.js.</summary>
         ThumbsUp,
 
         /// <summary>Steps back from a vicinity zone.</summary>
@@ -25,6 +25,9 @@ namespace HvGame.SceneData
 
         /// <summary>Looks around after an outage.</summary>
         LookAround,
+
+        /// <summary>A finished station in a cheerful mood (T-471): a real thumbs-up (<see cref="WorkerThumb"/>).</summary>
+        GoodJob,
     }
 
     /// <summary>
@@ -60,6 +63,9 @@ namespace HvGame.SceneData
         /// <summary>The body's step back, metres (visual only: the player's position does not move).</summary>
         public double Back { get; private set; }
 
+        /// <summary>How far the hand is up with the thumb, 0..1.</summary>
+        public double Thumb { get; private set; }
+
         /// <summary>Length of <paramref name="move"/>, seconds (player.js <c>DURATIONS</c>).</summary>
         public static double Seconds(WorkerMove move) => move switch
         {
@@ -68,6 +74,7 @@ namespace HvGame.SceneData
             WorkerMove.Nod => 0.7,
             WorkerMove.ThumbsUp => 1.2,
             WorkerMove.Recoil => 0.8,
+            WorkerMove.GoodJob => 1.5,
             _ => 3.5,
         };
 
@@ -97,12 +104,25 @@ namespace HvGame.SceneData
             }
         }
 
+        /// <summary>A station is done: <paramref name="move"/>, or none; then the nod for its last step, begun in the same moment, stops too.</summary>
+        public void Finish(WorkerMove? move)
+        {
+            if (move is { } m)
+            {
+                Play(m);
+            }
+            else if (Current == WorkerMove.Nod)
+            {
+                Reset();
+            }
+        }
+
         /// <summary>Back to the neutral pose (respawn, a new run).</summary>
         public void Reset()
         {
             Current = null;
             Clip = null;
-            Progress = Weight = TorsoYaw = HeadYaw = HeadPitch = Back = 0;
+            Progress = Weight = TorsoYaw = HeadYaw = HeadPitch = Back = Thumb = 0;
         }
 
         /// <summary>One frame of <paramref name="dt"/> seconds.</summary>
@@ -110,6 +130,7 @@ namespace HvGame.SceneData
         {
             TorsoYaw = HeadYaw = HeadPitch = Back = 0;
             _t += dt;
+            Thumb = Math.Clamp(Thumb + dt / (Current == WorkerMove.GoodJob && _t < Seconds(WorkerMove.GoodJob) - 0.25 ? 0.25 : -0.25), 0, 1);
             if (Current is { } move && _t < Seconds(move))
             {
                 var f = _t / Seconds(move);

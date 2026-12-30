@@ -118,6 +118,9 @@ namespace HvGame.SceneData
         /// <summary>The gray film of volcanic ash on the ground and on what lies flat, 0-1 (under 1 mm: everything stays recognisable).</summary>
         public double Ash { get; private set; }
 
+        /// <summary>How much the air shimmers far away over the hot ground, 0-1 (<see cref="HeatShimmer"/>).</summary>
+        public double Shimmer { get; private set; }
+
         /// <summary>What falls.</summary>
         public Falling Falls { get; private set; }
 
@@ -201,16 +204,16 @@ namespace HvGame.SceneData
                     (air.Front, air.Wetness, air.Puddles) = (1, 0.9, 0.26);
                     (air.Mirror, air.VolcanoHaze, air.VolcanoLight) = (0.32, 0.22, 0.62);
                     break;
-                case "extreme_heat": // no cloud, a white sky around the sun, a dusty horizon, pale gravel, straw for grass, dusty trees
+                case HeatId: // no cloud, a white sky around the sun, a dusty horizon, pale gravel, straw for grass, dusty trees
                     air.Sky("#6a9cc8", "#b9cbcf", "#d3ccbb", "#b3a98f", 0.35);
                     air.Hills = (Seen("#9a9075"), 0.5);
                     air.Cover("#f6f0e2", "#e0d8c6", 0.75, 1);
                     air.Light("#fff2da", 1.2, new Point3(0.285, 0.275, 0.25), "#fffaea", 2.2);
                     (air.HazeFromM, air.HazeFullM) = (26, 95);
                     (air.Dry, air.DryGrass, air.DryPlants) = (new Point3(1.1, 1.06, 1.05), new Point3(1.65, 1.1, 1.5), new Point3(1.3, 1.0, 0.85));
-                    (air.VolcanoHaze, air.VolcanoSnow) = (0.5, 0.88);
+                    (air.VolcanoHaze, air.VolcanoSnow, air.Shimmer) = (0.5, 0.88, 1);
                     break;
-                case "snow": // a bright even cover; the walkways and working places are cleared
+                case SnowId: // a bright even cover; the walkways and working places are cleared
                     air.Sky("#98a3ad", "#aab4bc", "#c3cbd1", "#c2c8cd", 0.35);
                     air.Hills = (Seen("#e4e8eb"), 0.6);
                     air.Cover("#bfc7cd", "#919ca6", 0.2, 0.8);
@@ -245,6 +248,12 @@ namespace HvGame.SceneData
             air.Plume = new VolcanoPlume(highM: 72, driftM: 62, wideM: 42, thick: 0.96, ash: 0.95);
             return air;
         }
+
+        /// <summary>The pool's weather with extreme heat.</summary>
+        public const string HeatId = "extreme_heat";
+
+        /// <summary>The pool's weather with snow.</summary>
+        public const string SnowId = "snow";
 
         /// <summary>The pool's weather with an erupting volcano (T-457).</summary>
         public const string AshId = "volcanic_ash";

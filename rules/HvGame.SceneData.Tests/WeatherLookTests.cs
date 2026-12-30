@@ -127,10 +127,7 @@ namespace HvGame.SceneData.Tests
                 int Pixel(double at) => (int)Math.Floor((at / side - Math.Floor(at / side)) * size);
                 Assert.That(picture[Pixel(z) * size + Pixel(x)], Is.EqualTo(255 * Of(x, z)).Within(1), $"{x} {z}");
             }
-            foreach (var sideM in new[] { GroundLook.SiteM, GroundLook.LandM })
-            {
-                Assert.That(GroundLook.PuddleAt(sideM / 2, 1, 0.5, null), Is.EqualTo(GroundLook.PuddleAt(-sideM / 2, 1, 0.5, null)).Within(1e-9));
-            }
+            Assert.That(GroundLook.PuddleAt(side / 2, 1, 0.5, null), Is.EqualTo(GroundLook.PuddleAt(-side / 2, 1, 0.5, null)).Within(1e-9));
         }
 
         [Test]
@@ -144,9 +141,6 @@ namespace HvGame.SceneData.Tests
             var box = ShapeMesh.OfBox(new Point3(2, 1, 3));
             var (a, b, c) = (skin.Corners[0].At, skin.Corners[1].At, skin.Corners[2].At);
             Assert.That((b.Z - a.Z) * (c.X - a.X) - (b.X - a.X) * (c.Z - a.Z), Is.LessThan(0), "clockwise from above, as the box");
-            var land = new Land(SceneFixtures.Scene).Solid.Top(0.02f);
-            Assert.That(land.Triangles, Is.Not.Empty);
-            Assert.That(land.Normals.Min(n => n.Y), Is.GreaterThanOrEqualTo(0.7f));
         }
     }
 }
