@@ -312,7 +312,7 @@ namespace HvGame.Game
         // The texture has one texel per finish.
         private static Mesh Of(string name, ToolMesh mesh) => Filled(name, new[] { (mesh.Triangles.ToArray(), mesh.Points.Count) }, mesh.Points, mesh.Normals, null,
             mesh.Colours.Select(c => new System.Numerics.Vector2(((int)HandTools.Finish(c) + 0.5f) / WorkerMaterials.Finishes, 0.5f)),
-            mesh.Colours.Select(c => WorkerMaterials.Srgb(c).linear), WorkerView.Unity);
+            mesh.Colours.Select(c => (HandTools.Finish(c) == ToolFinish.Metal ? WorkerMaterials.Srgb(c) : WorkerMaterials.OnLit(WorkerMaterials.Srgb(c))).linear), WorkerView.Unity);
 
         private static Mesh Filled(string name, IEnumerable<(int[] Index, int Points)> index, IEnumerable<Point> points, IEnumerable<Point> normals, IEnumerable<Point>? right,
             IEnumerable<System.Numerics.Vector2> uv, IEnumerable<Color> colours, Func<Point, Vector3> toUnity)

@@ -11,12 +11,20 @@ namespace HvGame.Game
     /// </summary>
     internal static class PanelFonts
     {
+        private static bool _missed;
+
         /// <summary>Gives <paramref name="label"/> white or light letters for a dark ground, regular or bold.</summary>
         public static void OnDark(VisualElement label, bool bold)
         {
-            var font = Resources.Load<Font>(bold ? "Fonts/HvTrainerSans-OnDarkBold" : "Fonts/HvTrainerSans-OnDark");
+            var file = bold ? "Fonts/HvTrainerSans-OnDarkBold" : "Fonts/HvTrainerSans-OnDark";
+            var font = Resources.Load<Font>(file);
             if (font == null)
             {
+                if (!_missed) // once: the kiosk's screen asks for every text
+                {
+                    _missed = true;
+                    Debug.LogError($"[Ui] the font {file} is missing: letters of the computer, without the symbols");
+                }
                 label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal; // the player's own letters
                 return;
             }
