@@ -679,7 +679,7 @@
                 {
                     "name": "",
                     "id": "78072e5d-9974-5094-8c22-0777c4a647d0",
-                    "path": "<Gamepad>/dpad/x",
+                    "path": "<Gamepad>/leftShoulder",
                     "interactions": "",
                     "processors": "",
                     "groups": ";Gamepad",
@@ -723,7 +723,7 @@
                 {
                     "name": "",
                     "id": "4975a31d-1059-5b7d-a290-5e59c1ab0fa1",
-                    "path": "<Gamepad>/rightStickPress",
+                    "path": "<Gamepad>/select",
                     "interactions": "",
                     "processors": "",
                     "groups": ";Gamepad",
@@ -745,7 +745,7 @@
                 {
                     "name": "",
                     "id": "da7d9c92-6fb7-5c9c-b8fb-cb3e20515e25",
-                    "path": "<Gamepad>/select",
+                    "path": "<Gamepad>/dpad/up",
                     "interactions": "",
                     "processors": "",
                     "groups": ";Gamepad",
@@ -760,17 +760,6 @@
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
-                    "action": "ToggleSound",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "1a9c791d-c612-40ae-8a69-6332939f83a6",
-                    "path": "<Gamepad>/leftShoulder",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
                     "action": "ToggleSound",
                     "isComposite": false,
                     "isPartOfComposite": false

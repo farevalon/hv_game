@@ -23,6 +23,7 @@ namespace HvGame.Tests
         private bool _remote;
         private Keyboard _keyboard;
         private Mouse _mouse;
+        private Gamepad _gamepad;
         private InputSettings.BackgroundBehavior _background;
 #if UNITY_EDITOR
         private InputSettings.EditorInputBehaviorInPlayMode _editorInput;
@@ -45,11 +46,11 @@ namespace HvGame.Tests
         {
             DesktopSettings.Current.View = _view;
             DesktopSettings.Current.RemoteMouse = _remote;
-            foreach (var device in new InputDevice[] { _keyboard, _mouse }.Where(d => d != null))
+            foreach (var device in new InputDevice[] { _keyboard, _mouse, _gamepad }.Where(d => d != null))
             {
                 InputSystem.RemoveDevice(device);
             }
-            (_keyboard, _mouse) = (null, null);
+            (_keyboard, _mouse, _gamepad) = (null, null, null);
             InputSystem.settings.backgroundBehavior = _background;
 #if UNITY_EDITOR
             InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;
@@ -568,6 +569,55 @@ namespace HvGame.Tests
             ui.Key(UiKey.Pause);
             yield return Until(() => sound.WeatherLevels.Any());
             Assert.IsTrue(sound.WeatherLevels.Any(), "and the rain comes back");
+        }
+
+        private IEnumerator Press(GamepadButton button)
+        {
+            InputSystem.QueueStateEvent(_gamepad, new GamepadState(button));
+            yield return Frames(2);
+            InputSystem.QueueStateEvent(_gamepad, new GamepadState());
+            for (var waited = 0f; waited <= 2 * ToolInput.WheelCooldownSeconds; waited += Time.unscaledDeltaTime)
+            {
+                yield return null;
+            }
+        }
+
+        /// <summary>The buttons that once did something else than in the Godot game (T-498); tests/test_unity_gamepad.py compares the whole table.</summary>
+        [UnityTest]
+        public IEnumerator TheGamepadChangesToolsViewAndTaskPanel()
+        {
+            AddDevices();
+            _gamepad = InputSystem.AddDevice<Gamepad>();
+            DesktopSettings.Current.RemoteMouse = true; // no pointer lock in batch mode
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var (ui, game) = (Ui(runner), runner.Game);
+            foreach (var tool in new[] { "hv_detector", "lv_tester", "thermal_camera" })
+            {
+                game.Equipped.Add(tool);
+            }
+            yield return Press(GamepadButton.RightShoulder);
+            var first = game.Held;
+            yield return Press(GamepadButton.RightShoulder);
+            Assert.AreNotEqual(first, game.Held, "the next tool");
+            yield return Press(GamepadButton.LeftShoulder);
+            Assert.AreEqual(first, game.Held, "and back");
+            var sound = DesktopSettings.Current.Sound;
+            var view = runner.View.View;
+            yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(view, runner.View.View, "nothing");
+            yield return Press(GamepadButton.Select);
+            Assert.AreNotEqual(view, runner.View.View, "the view");
+            var on = ui.Flow.TaskPanelOn;
+            yield return Press(GamepadButton.DpadUp);
+            Assert.AreEqual(!on, ui.Flow.TaskPanelOn, "the task panel");
+            yield return Press(GamepadButton.Start);
+            Assert.AreEqual(Dialog.Pause, ui.Flow.Dialog);
+            yield return Press(GamepadButton.DpadUp);
+            Assert.AreEqual(!on, ui.Flow.TaskPanelOn, "in a dialog it chooses a button");
+            ui.Flow.ToggleTaskPanel(); // the choice is stored
+            Assert.AreEqual(sound, DesktopSettings.Current.Sound);
         }
 
         private static IEnumerator Until(System.Func<bool> there)
