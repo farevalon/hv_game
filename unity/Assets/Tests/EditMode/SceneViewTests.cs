@@ -418,7 +418,7 @@ namespace HvGame.Tests
             Assert.IsNotNull(RenderSettings.customReflectionTexture);
             Assert.AreEqual("HvGame/Sky", RenderSettings.skybox.shader.name);
             Assert.IsTrue(RenderSettings.fog);
-            Assert.AreEqual((float)TheScene.Value.Light.HazeFullM, RenderSettings.fogEndDistance);
+            Assert.AreEqual((float)Atmosphere.Normal(TheScene.Value.Light).FogFullM, RenderSettings.fogEndDistance);
             var down = air.Sun.transform.forward;
             var sun = TheScene.Value.Light.ToSun;
             Assert.Less(Vector3.Distance(down, new Vector3(-(float)sun.X, -(float)sun.Y, (float)sun.Z)), 1e-3f, "the sun shines from its place");
