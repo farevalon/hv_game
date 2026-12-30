@@ -11,6 +11,7 @@ namespace HvGame.Xr
     /// <summary>
     /// Writes the headset's speed to the log (<see cref="XrSpeed"/>). The graphics chip's time is not in it: Godot 4.8 measures it with
     /// OpenGL's clock, which OpenGL ES on the Quest does not have (utilities.cpp, <c>capture_timestamp</c>); the system's own lines (<c>VrApi</c>, <c>App</c>) name it.
+    /// The memory is the main thread's, where the game runs: on the Quest .NET is Mono, and that counts the sum of all threads anew only when it collects.
     /// </summary>
     public partial class XrSpeedLog : Node
     {
@@ -64,7 +65,7 @@ namespace HvGame.Xr
             var moved = origin != _origin;
             _origin = origin;
             Tell(_speed.Add(new XrFrame(ms, !_ui.BlocksPlay && !game.Finished, game.Dying, moved, game.Held, _ui.Settings.Quality, 1000 / _session.Rate,
-                GC.GetTotalAllocatedBytes(), GC.CollectionCount(0), GC.CollectionCount(GC.MaxGeneration))));
+                GC.GetAllocatedBytesForCurrentThread(), GC.CollectionCount(0), GC.CollectionCount(GC.MaxGeneration))));
             if (_speed.WantsDrawn)
             {
                 var size = _session.PictureSize;

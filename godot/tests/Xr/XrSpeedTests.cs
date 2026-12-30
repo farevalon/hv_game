@@ -203,7 +203,7 @@ namespace HvGame.GodotTests
             Go(72 * 10 + 3, i => Picture(bytes: 99_000_000, collections: 50, full: 9));
             Assert.That(lines, Has.Count.EqualTo(1));
             Assert.That(lines[0], Does.StartWith("[Speed] 30 s of play, quality medium: 71.9 pictures a second, 1 late (0.0 %), worst 48.2 ms 44 s ago (first seconds, garbage collection, event caseDone); ")
-                .And.Contain(" draw calls (most 900), 250000 triangles (most 250000), 2016 x 2112 pixels for each eye; garbage 2.5 MB, collected 3 times (1 full)"));
+                .And.Contain(" draw calls (most 900), 250000 triangles (most 250000), 2016 x 2112 pixels for each eye; garbage 2.5 MB, collected 3 small, 1 full"));
             Assert.That(lines[0], Does.Not.Contain("secret"));
             Go(72 * 20, i => Picture(i % 10 == 0 ? 2 * Ms : Ms, bytes: 99_000_000, collections: 50, full: 9));
             Assert.That(lines, Has.Count.EqualTo(1));
@@ -220,22 +220,23 @@ namespace HvGame.GodotTests
         [TestCase("death sequence")]
         [TestCase("the view jumped or turned")]
         [TestCase("dialog closed")]
+        [TestCase("garbage collection")]
         [TestCase("nothing special")]
         public void TheWorstPictureNamesWhatHappened(string why)
         {
             var speed = new XrSpeed();
-            void Go(int n, string? tool = null, bool dying = false, bool moved = false, bool playing = true, double ms = Ms)
+            void Go(int n, string? tool = null, bool dying = false, bool moved = false, bool playing = true, double ms = Ms, int full = 0)
             {
                 for (var i = 0; i < n; i++)
                 {
-                    speed.Add(Picture(ms, playing, tool, dying: dying, moved: moved));
+                    speed.Add(Picture(ms, playing, tool, dying: dying, moved: moved, full: full));
                 }
             }
             Go(72 * 8);
             Go(why == "dialog closed" ? 20 : 0, playing: false);
             Go(2);
-            Go(1, why == "tool changed" ? "hv_detector" : null, why == "death sequence", why == "the view jumped or turned", ms: 40);
-            Go(100, why == "tool changed" ? "hv_detector" : null);
+            Go(1, why == "tool changed" ? "hv_detector" : null, why == "death sequence", why == "the view jumped or turned", ms: 40, full: why == "garbage collection" ? 1 : 0); // Mono counts a full one only there
+            Go(100, why == "tool changed" ? "hv_detector" : null, full: why == "garbage collection" ? 1 : 0);
             Assert.That(speed.End(), Does.Contain($"worst 40.0 ms 1 s ago ({why}); 0 draw calls (most 0), 0 triangles (most 0), picture size not known; "));
         }
 

@@ -17,8 +17,8 @@ namespace HvGame.Xr
     /// <param name="Tool">The tool in hand.</param>
     /// <param name="Quality">The graphics quality.</param>
     /// <param name="FrameMs">The time it should have taken.</param>
-    /// <param name="Bytes">Everything .NET has allocated so far.</param>
-    /// <param name="Collections">How often .NET has collected garbage so far.</param>
+    /// <param name="Bytes">Everything .NET has allocated on the main thread so far.</param>
+    /// <param name="Collections">How often .NET has collected new garbage so far; on the Quest (Mono) without the full ones.</param>
     /// <param name="Full">How often all of it.</param>
     public readonly record struct XrFrame(double Ms, bool Playing, bool Dying, bool Moved, string? Tool, QualityLevel Quality, double FrameMs,
         long Bytes, int Collections, int Full);
@@ -96,7 +96,7 @@ namespace HvGame.Xr
                 var size = _most.Height == 0 ? "picture size not known" : (_least == _most ? Size(_most) : $"{Size(_least)} to {Size(_most)}") + " pixels for each eye";
                 var n = Math.Max(1, _samples);
                 return string.Create(CultureInfo.InvariantCulture,
-                    $"[Speed] {name}{Seconds:0} s of play, quality {string.Join(" and ", qualities)}: {_frames / Math.Max(1e-9, Seconds):0.0} pictures a second, {_late} late ({100.0 * _late / Math.Max(1, _frames):0.0} %), worst {_worst:0.0} ms {clock - _worstAt:0} s ago ({Words(_cause)}); {_draws / n} draw calls (most {_mostDraws}), {_triangles / n} triangles (most {_mostTriangles}), {size}; garbage {_bytes / 1e6:0.0} MB, collected {_collections} times ({_full} full)");
+                    $"[Speed] {name}{Seconds:0} s of play, quality {string.Join(" and ", qualities)}: {_frames / Math.Max(1e-9, Seconds):0.0} pictures a second, {_late} late ({100.0 * _late / Math.Max(1, _frames):0.0} %), worst {_worst:0.0} ms {clock - _worstAt:0} s ago ({Words(_cause)}); {_draws / n} draw calls (most {_mostDraws}), {_triangles / n} triangles (most {_mostTriangles}), {size}; garbage {_bytes / 1e6:0.0} MB, collected {_collections} small, {_full} full");
             }
 
             private static string Words(Cause cause)
@@ -152,7 +152,7 @@ namespace HvGame.Xr
             _sinceTool = f.Tool != _tool ? 0 : _sinceTool + s;
             _sinceEvent += s;
             _tool = f.Tool;
-            var moments = _moments.Of(f.Ms, f.Playing, f.Dying, 1, (int)f.Quality, f.Collections);
+            var moments = _moments.Of(f.Ms, f.Playing, f.Dying, 1, (int)f.Quality, f.Collections + f.Full);
             // A line has one quality: what was measured with the last one is told now.
             var line = changed && _line.Seconds >= 1 ? Tell() : null;
             if (changed)

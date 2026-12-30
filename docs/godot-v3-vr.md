@@ -274,7 +274,7 @@ Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnec
 - the lines `[Speed]` of the game itself (T-511): one for every 30 seconds of play, one when you change the graphics quality, `run so far` when the app goes to the background and `run` at the end of a run. Dialogs and the first
   two seconds do not count. The test build 1 (`builds/v3.1.0-test1`) does not write them yet; take a newer build of the *Godot Quest* workflow for them. An example with invented numbers:
 
-  `[Speed] 30 s of play, quality medium: 71.9 pictures a second, 12 late (0.6 %), worst 41.7 ms 8 s ago (tool changed, event stationStarted); 640 draw calls (most 820), 410000 triangles (most 520000), 2016 x 2112 pixels for each eye; garbage 6.1 MB, collected 2 times (0 full)`
+  `[Speed] 30 s of play, quality medium: 71.9 pictures a second, 12 late (0.6 %), worst 41.7 ms 8 s ago (tool changed, event stationStarted); 640 draw calls (most 820), 410000 triangles (most 520000), 2016 x 2112 pixels for each eye; garbage 6.1 MB, collected 2 small, 0 full`
 
 | In a line `[Speed]` | Meaning |
 |---|---|
@@ -282,7 +282,7 @@ Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnec
 | worst ... ago | the longest wait for a picture, how long before this line it was (the log has the time of day), and what had just happened. `event` is an event of the game's rules, for example `caseDone`: a station was finished |
 | draw calls, triangles | of everything that is drawn for a picture, the boards too; Meta's range is [above](#the-picture) |
 | pixels for each eye | the picture's largest size. The system may draw into a part of it only: `SF` and `Fov` of `VrApi` |
-| garbage, collected | memory that the program threw away in this time, and how often it was cleared; each clearing can cost a late picture |
+| garbage, collected | memory that the game asked for and mostly threw away again in this time, on its main thread only, and how often .NET cleared it: small clearings of what is new, and full ones. Each can cost a late picture, a full one more likely |
 
 The graphics chip's time is only in the lines of `VrApi` (`App`): Godot measures it with a clock that OpenGL ES on the Quest does not have. The lines name no person, no answers and no points.
 
