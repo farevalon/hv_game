@@ -30,7 +30,7 @@ namespace HvGame.SceneData.Tests
             var (far, near) = (Of("distant"), Of("near"));
             static double Mean(IReadOnlyList<float[]> sky) => sky[^1].Where((_, i) => i % 4 == 1).Average();
             var share = Mean(near) / Mean(far);
-            Assert.That(share, Is.LessThan(0.5), "the clouds are dark");
+            Assert.That(share, Is.LessThan(0.6), "the clouds are dark");
             Assert.That(SkyMirror.Between(far, near, 0)[0], Is.EqualTo(far[0]));
             Assert.That(SkyMirror.Between(far, near, 1)[0], Is.EqualTo(near[0]).Within(1e-6));
             Assert.That(StormMirror.Of(0, share), Is.EqualTo((0, 1.0)));
@@ -45,7 +45,7 @@ namespace HvGame.SceneData.Tests
 
         /// <summary>
         /// Level gravel and a puddle beside it seen from a man's height a few metres away. Version 3's picture <c>storm-near</c> shows them at 18-20 and 11-16 of 255, and
-        /// the gravel at 124 before the storm and 60 after it; this renderer's curve is flatter, so they only have to be close.
+        /// the gravel at 124 before the storm and 60 after it.
         /// </summary>
         [Test]
         public void WetGroundIsDarkBelowTheStorm()
@@ -60,7 +60,7 @@ namespace HvGame.SceneData.Tests
                 var sky = Enumerable.Range(0, 16).Average(i => ToneMap.Light(Linear(picture.Colour(
                     new Point3(Math.Cos(i * Math.PI / 8) * Math.Sqrt(1 - down * down), down, Math.Sin(i * Math.PI / 8) * Math.Sqrt(1 - down * down))).Y)));
                 var ground = gravel * GroundLook.Tint(air, GroundKind.Gravel).Y * (picture.Ambient(new Point3(0, 1, 0)).Y + air.SunStrength * air.ToSun.Y);
-                var (straight, most, through) = air.Water;
+                var (straight, most, through) = Atmosphere.Water;
                 var mirrored = straight + (most - straight) * Math.Pow(1 - down, 5);
                 return (Seen(ground + 0.05 * sky), Seen(sky * mirrored + (1 - mirrored) * through * ground));
             }

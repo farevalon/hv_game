@@ -110,12 +110,7 @@ namespace HvGame.SceneData
         /// <summary>Its place in the pool's axes, as the builder puts it.</summary>
         public ScenePose Pose => new ScenePose(new Point3(Foot.X, Foot.Y, Foot.Z), Turn.AboutUp(YawDeg));
 
-        // This renderer shows dark paint too light (ToneMap.Dark).
-        private Vector2 Colour(uint rgb)
-        {
-            var c = LandMesh.Linear(rgb);
-            return Colours.Of(new Vector3((float)ToneMap.Dark(c.X), (float)ToneMap.Dark(c.Y), (float)ToneMap.Dark(c.Z)));
-        }
+        private Vector2 Colour(uint rgb) => Colours.Of(LandMesh.Linear(rgb));
 
         private static double At((double S, double V)[] line, double s)
         {

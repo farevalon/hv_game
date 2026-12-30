@@ -344,6 +344,11 @@ namespace HvGame.Game
                     {
                         problem = "the renderer cannot draw into a picture";
                     }
+                    var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
+                    if (heat != null && !heat.DrawPanelNow()) // before the panels, which show it
+                    {
+                        problem = "the renderer cannot draw the thermographic camera's picture";
+                    }
                     await Frames(1);
                     problem ??= CameraPicture.Save(picture, Path.Combine(_owner._folder, $"{name}.png"));
                 }

@@ -26,9 +26,6 @@ namespace HvGame.SceneData
         /// <summary>Lines are drawn at least this thick for each metre of distance: about a pixel, else they would flicker.</summary>
         public const double ThicknessPerM = 0.0016;
 
-        // Version 3: the plaster is its concrete, of this mean brightness, times the file's gain.
-        private const float Concrete = 0.2f;
-
         private readonly SceneSurroundings _land;
 
         /// <summary>The land of a scene.</summary>
@@ -43,8 +40,8 @@ namespace HvGame.SceneData
             MakeEdges();
             MakeTrees();
             MakeBushes();
-            Coloured(_land.Building.TrimAndFarHouses, 1);
-            Coloured(_land.Building.Walls, Concrete * (float)_land.Building.WallsGain);
+            Coloured(_land.Building.TrimAndFarHouses);
+            MakeWalls();
             Draw(_land.Lines.Feeder24kv, kind => GroundLook.Of(kind) == GroundKind.Line ? Line : Solid);
             Draw(_land.Lines.Background110kv, _ => Line); // far away in the haze: no snow is drawn on it, as in version 3
         }
@@ -60,6 +57,9 @@ namespace HvGame.SceneData
 
         /// <summary>The building, the houses and the towers of the feeder in the colours of <see cref="Colours"/>: what may be snowy.</summary>
         public LandMesh Solid { get; } = new LandMesh();
+
+        /// <summary>The building's plastered walls (T-476), with places in the picture of the plaster in metres: to the right as seen from outside, and the height.</summary>
+        public LandMesh Walls { get; } = new LandMesh();
 
         /// <summary>The wires and insulators, on which no snow lies (<see cref="GroundKind.Line"/>), and the line far away, in the same colours.</summary>
         public LandMesh Line { get; } = new LandMesh();
@@ -79,16 +79,69 @@ namespace HvGame.SceneData
             var mesh = new HeatMesh(weather, toSun);
             bool Live(int corner) => Conductors.Exists(c => corner >= c.From && corner < c.To);
             mesh.Add(Solid, new SceneHeat(HeatKind.Unloaded), _ => true);
+            mesh.Add(Walls, new SceneHeat(HeatKind.Unloaded), _ => true);
             mesh.Add(Line, new SceneHeat(HeatKind.Unloaded), i => !Live(i));
             mesh.Add(Line, new SceneHeat(HeatKind.Conductor), Live);
             return mesh;
+        }
+
+        /// <summary>
+        /// The colour of the meadow as version 3 shows it, on average, for a linear colour of the file (T-475): dark, because its renderer takes the corners of the mesh, which
+        /// hold the colour over <see cref="GrassMean"/>, as sRGB.
+        /// </summary>
+        public static Vector3 Meadow(Vector3 colour) => LandMesh.Written(colour / (float)GrassMean) * (float)GrassMean;
+
+        /// <summary>The colour of the walls on the picture of their look, linear, without that picture and its tint, where they are lightest.</summary>
+        public Vector3 WallColour => LandMesh.Written(Wall(Shades.OrderByDescending(s => s.Colour.Y).First().Height)) * (float)_land.Building.WallsGain;
+
+        /// <summary>How high the walls reach, metres.</summary>
+        public float WallTopM => Shades[^1].Height;
+
+        /// <summary>
+        /// The light on the walls from the ground up to <see cref="WallTopM"/> as <paramref name="rows"/> gray bytes for Unity's detail map (twice the value times the
+        /// picture): darker at the foot and below the roof.
+        /// </summary>
+        public byte[] WallShade(int rows)
+        {
+            var most = WallColour.Y / (float)_land.Building.WallsGain;
+            return Enumerable.Range(0, rows).Select(i => (byte)Math.Round(127.5 * LandMesh.Written(Wall((i + 0.5f) / rows * WallTopM)).Y / most)).ToArray();
+        }
+
+        // The colours of the walls by height, from the lowest.
+        private List<(float Height, Vector3 Colour)> Shades => _shades ??= _land.Building.Walls.Points
+            .Select((p, i) => ((float)p.Y, LandMesh.Of(_land.Building.Walls.Palette[_land.Building.Walls.Colours[i]]))).Distinct().OrderBy(s => s.Item1).ToList();
+
+        private List<(float Height, Vector3 Colour)>? _shades;
+
+        private Vector3 Wall(float height)
+        {
+            var above = Shades.FindIndex(s => s.Height >= height);
+            if (above <= 0)
+            {
+                return Shades[above < 0 ? Shades.Count - 1 : 0].Colour;
+            }
+            var (low, high) = (Shades[above - 1], Shades[above]);
+            return Vector3.Lerp(low.Colour, high.Colour, (height - low.Height) / (high.Height - low.Height));
+        }
+
+        private void MakeWalls()
+        {
+            var walls = _land.Building.Walls;
+            for (var i = 0; i < walls.Triangles.Count; i += 3)
+            {
+                var corners = new[] { walls.Triangles[i], walls.Triangles[i + 1], walls.Triangles[i + 2] }.Select(c => LandMesh.Of(walls.Points[c])).ToList();
+                var normal = Vector3.Normalize(Vector3.Cross(corners[2] - corners[0], corners[1] - corners[0]));
+                var right = Vector3.Cross(Vector3.UnitY, normal);
+                var at = corners.Select(p => Walls.Corner(p, normal, new Vector2(Vector3.Dot(p, right), p.Y))).ToList();
+                Walls.Triangle(at[0], at[1], at[2]);
+            }
         }
 
         /// <summary>The linear colour of a kind of tone: darker or lighter, greener or yellower.</summary>
         public static Vector3 Tone(int kind)
         {
             var (bright, dry) = (kind / 2 == 0 ? 0.83 : 0.93, kind % 2 == 0 ? 0.25 : 0.75);
-            return new Vector3((float)(bright * (0.86 + 0.14 * dry)), (float)bright, (float)(bright * (0.95 - 0.15 * dry)));
+            return LandMesh.Written(new Vector3((float)(bright * (0.86 + 0.14 * dry)), (float)bright, (float)(bright * (0.95 - 0.15 * dry))));
         }
 
         private void MakeGrass()
@@ -176,9 +229,9 @@ namespace HvGame.SceneData
             Crossed(_land.TallGrass, 22, PlantPictures.Tufts, 2, 2.2, 1);
         }
 
-        private void Coloured(SceneMesh mesh, float gain)
+        private void Coloured(SceneMesh mesh)
         {
-            Vector3 Colour(int corner) => Shown(LandMesh.Of(mesh.Palette[mesh.Colours[corner]]) * gain);
+            Vector3 Colour(int corner) => Trim(LandMesh.Of(mesh.Palette[mesh.Colours[corner]]));
             for (var i = 0; i < mesh.Triangles.Count; i += 3)
             {
                 var (a, b, c) = (mesh.Triangles[i], mesh.Triangles[i + 1], mesh.Triangles[i + 2]);
@@ -188,6 +241,16 @@ namespace HvGame.SceneData
                 Solid.Triangle(Solid.Corner(p, normal, uvs[0]), Solid.Corner(q, normal, uvs[1]), Solid.Corner(r, normal, uvs[2]));
             }
         }
+
+        // The roof and the frames, which version 3 corrects for its renderer (Surroundings.ForTheRenderer there).
+        private const uint Roof = 0x9a9c9b, Frame = 0x7d8182;
+        private static readonly Vector3[] AsWritten = { LandMesh.Linear(Roof), LandMesh.Linear(Frame), LandMesh.Linear(Frame) * 0.7f };
+
+        /// <summary>The colour that version 3 shows for one of the building and the houses (T-475): the roof and the frames in their own, all others darker.</summary>
+        public static Vector3 Trim(Vector3 colour) => AsWritten.Any(own => Vector3.Distance(colour, own) < 1e-3f) ? colour : LandMesh.Written(colour);
+
+        /// <summary>How much lighter version 3 draws the feeder's copper and porcelain: this dull material neither glows nor mirrors the sky.</summary>
+        public const float LiveGain = 1.75f, InsulatorGain = 1.6f;
 
         // Draws each part of a line into the mesh that `into` gives for its kind.
         private void Draw(PowerLine line, Func<LineKind, LandMesh> into)
@@ -216,7 +279,7 @@ namespace HvGame.SceneData
             {
                 var points = Enumerable.Range(0, steps + 1).Select(i => Hanging(wire, (float)i / steps)).ToList();
                 Part(wire.Name, LineKind.Conductor, mesh =>
-                    mesh.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(Paint(wire.Live ? line.Live : line.Earth))));
+                    mesh.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(wire.Live ? Paint(line.Live) * LiveGain : Paint(line.Earth))));
                 if (wire.Live)
                 {
                     Conductors.Add((LineParts[^1].From, LineParts[^1].To));
@@ -228,7 +291,7 @@ namespace HvGame.SceneData
                 var close = from.Length() < 40;
                 var rings = close ? 9 : 2; // wide and narrow in turn: four sheds
                 Part("Insulator string", LineKind.Insulator, mesh => mesh.Rod(Enumerable.Range(0, rings).Select(i => Vector3.Lerp(from, to, i / (rings - 1f))).ToList(),
-                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(Paint(line.Insulator)), close ? 6 : 3));
+                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(Paint(line.Insulator) * InsulatorGain), close ? 6 : 3));
             }
         }
 
@@ -236,9 +299,7 @@ namespace HvGame.SceneData
         public static Vector3 Hanging(LineWire wire, float t) =>
             Vector3.Lerp(LandMesh.Of(wire.From), LandMesh.Of(wire.To), t) - new Vector3(0, (float)(4 * wire.SagM * t * (1 - t)), 0);
 
-        private static Vector3 Paint(string hex) => Shown(LandMesh.Linear(hex));
-
-        private static Vector3 Shown(Vector3 c) => new Vector3((float)ToneMap.Dark(c.X), (float)ToneMap.Dark(c.Y), (float)ToneMap.Dark(c.Z));
+        private static Vector3 Paint(string hex) => LandMesh.Linear(hex);
 
         private static float Thickness(Vector3 p, double real) => (float)Math.Max(real, ThicknessPerM * Math.Sqrt(p.X * p.X + p.Z * p.Z));
 
@@ -337,7 +398,7 @@ namespace HvGame.SceneData
             return Bytes(Enumerable.Range(0, PatchSize * PatchSize).Select(i =>
             {
                 double x = ((i % PatchSize + 0.5) / PatchSize * 2 - 1) * half, z = ((i / PatchSize + 0.5) / PatchSize * 2 - 1) * half;
-                return (GrassAt(x, z, own, dry, fresh) - own * (1 - PatchShare)) / PatchShare;
+                return (Land.Meadow(GrassAt(x, z, own, dry, fresh)) - Land.Meadow(own) * (1 - PatchShare)) / PatchShare;
             }), (byte)Math.Round(255 * PatchShare));
         }
 

@@ -113,7 +113,7 @@ namespace HvGame.Game
                 double half = _halfM;
                 _painting = Task.Run(() => (PlantPictures.Paint(), LandPictures.Grass(), LandPictures.Patches(colours, half)));
             }
-            var own = LandMesh.Linear(colours[0]);
+            var own = Land.Meadow(LandMesh.Linear(colours[0]));
             static System.Numerics.Vector3 Of(Point3 p) => new System.Numerics.Vector3((float)p.X, (float)p.Y, (float)p.Z);
             var (meadow, plants) = (Of(GroundLook.Tint(air, GroundKind.Grass)), Of(GroundLook.Tint(air, GroundKind.Plants)));
             _grass = looks.Land("Grass", false, null, own * meadow);
@@ -125,9 +125,12 @@ namespace HvGame.Game
             }
             _field = Draw("Grass", land.Grass, _grass);
             Cover(_field, ground?.OnLand(GroundKind.Grass));
+            var building = scene.Surroundings.Building;
             var solid = Picture("Colours", ColourSheet.Width, ColourSheet.Height, land.Colours.Paint(), TextureWrapMode.Clamp, null);
             var paint = looks.Land("Building and lines", false, solid, Of(GroundLook.Tint(air, GroundKind.Walls))); // one tint for both
-            Cover(Draw("Building and towers", land.Solid, paint), ground?.OnLand(GroundKind.Walls, building: scene.Surroundings.Building));
+            Cover(Draw("Building and towers", land.Solid, paint), ground?.OnLand(GroundKind.Walls, building: building));
+            var plaster = land.WallColour * Of(GroundLook.Tint(air, GroundKind.Walls));
+            Draw("Walls", land.Walls, looks.Plaster(building.WallsLook, plaster, land.WallShade(64), land.WallTopM)); // no snow or ash holds on them
             Cover(Draw("Line", land.Line, paint), ground?.OnLand(GroundKind.Line)); // ash, but no snow
             _cut.Add(Draw("Edges", land.Edges, looks.Land("Edges", true, null, own * meadow / (float)Land.GrassMean)));
             Cover(_cut[0], ground?.OnLand(GroundKind.Grass, true)); // it belongs to the meadow

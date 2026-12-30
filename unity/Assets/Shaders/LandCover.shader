@@ -119,20 +119,21 @@ Shader "HvGame/LandCover"
                 float roof = over ? 1.0 - smoothstep(hang - 0.012, hang, below) : 0.0;
                 float tone = lerp(1.0, lerp(_EavesTone.x, _EavesTone.y, smoothstep(0.2, 1.0, below / max(hang, 0.001))), roof);
                 float alpha;
-                float3 colour = _Colour.rgb * tone;
+                float shade;
                 if (_Snow > 0.0)
                 {
                     float place = 0.6 * large + 0.4 * small + 0.5 * wide;
                     float lies = smoothstep(1.0 - _Snow - 0.12, 1.0 - _Snow + 0.16, place) * smoothstep(0.35, 0.8, normal.y);
                     alpha = 0.96 * max(_Rows > 0.5 ? 0.92 * leaves : lies, roof);
-                    colour *= 0.93 + 0.07 * small;
+                    shade = 0.93 + 0.07 * small;
                 }
                 else
                 {
                     float lies = _Dust * (0.78 + 0.3 * large + 0.14 * (small - 0.5) + 0.2 * wide) * smoothstep(0.3, 0.85, normal.y);
                     alpha = min(max(_Rows > 0.5 ? 0.95 * _Dust * leaves : lies, _Dust * roof), 0.9);
-                    colour *= 0.93 + 0.14 * small;
+                    shade = 0.93 + 0.14 * small;
                 }
+                float3 colour = _Colour.rgb * pow(tone * shade, 2.2); // ToneMap.WrittenFactor
                 alpha *= seen;
                 clip(alpha - 0.004);
                 float3 light = max(SampleSH(normal), 0.0) + _MainLightColor.rgb * saturate(dot(normal, _MainLightPosition.xyz));

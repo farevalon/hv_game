@@ -203,6 +203,20 @@ namespace HvGame.Game
             return material;
         }
 
+        /// <summary>The walls outside (T-476): <paramref name="look"/>'s picture as a rough plaster in <paramref name="colour"/>, shaded from the ground up to <paramref name="topM"/>.</summary>
+        public Material? Plaster(string look, System.Numerics.Vector3 colour, byte[] shade, float topM)
+        {
+            var own = _scene.Looks[look];
+            var tint = own.Tint ?? new Point3(1, 1, 1);
+            var material = own.Textures == null ? null : _surfaces.Plaster($"Plaster {look}", own, new Color(Mathf.LinearToGammaSpace(colour.X * (float)tint.X),
+                Mathf.LinearToGammaSpace(colour.Y * (float)tint.Y), Mathf.LinearToGammaSpace(colour.Z * (float)tint.Z)), shade, topM);
+            if (material != null)
+            {
+                _own.Add(material);
+            }
+            return material;
+        }
+
         /// <summary>A material of its own for something that changes while it is seen (T-417): <paramref name="resource"/> is one of the assets above.</summary>
         public Material? Own(string name, string resource)
         {
@@ -252,10 +266,6 @@ namespace HvGame.Game
                 return Color.black;
             }
             var tint = look.Tint ?? new Point3(1, 1, 1);
-            if (look.Textures == null)
-            {
-                tint = new Point3(ToneMap.Dark(tint.X), ToneMap.Dark(tint.Y), ToneMap.Dark(tint.Z));
-            }
             return new Color(Mathf.LinearToGammaSpace((float)tint.X), Mathf.LinearToGammaSpace((float)tint.Y),
                 Mathf.LinearToGammaSpace((float)tint.Z), (float)(look.Alpha ?? 1));
         }

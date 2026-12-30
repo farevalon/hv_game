@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476) (link follows)
+
+- Transformer, trousers, meadow, plants, wet ground and the shade are as dark and as strong in colour as in the Godot game. The cause was one curve that turns light into colours on the screen: Unity's own showed
+  everything dark about twice as light. The game now uses Godot's. Signs, warnings, sky and haze keep their brightness.
+- The building outside the fence has rough beige plaster, darker at the foot and below the roof. It was one smooth gray.
+- A new test calculates the colours of both games for the main surfaces in every weather and compares them.
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
+### Unity desktop: compared with Godot picture by picture (T-463) (link follows)
+
+- Fixed: the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher had a spike from their corner.
+- Fixed: the pictures of the scripted play show what the thermographic camera sees; until now that part was black.
+- New table in [Unity for the desktop](https://farevalon.github.io/hv_game/unity-desktop/): every difference between the two games, accepted, corrected or with a task (T-475 to T-477).
+
+**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+
+### Guidelines for Unity, Unreal and the VR versions (T-474)
+
+- New page [Guidelines](https://farevalon.github.io/hv_game/desktop-guidelines/): what belongs to each version, how it is developed, how code is commented, and what the maintainer said in the play tests
+  with the rule that follows from it. Godot 3.3.0 is frozen and is the model; Godot goes on as the VR app.
+- The specification and the desktop target show the state of 2026-12-30.
+
+**Claude Code usage:** not measured separately; documents only. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: the worker is heard, no snow on the line's insulators (T-472, T-473) ([#109](https://github.com/farevalon/hv_game/pull/109))
 
 - T-473: the worker hums or mumbles twice as loud (6 dB), for the first time 4 to 8 seconds after play begins and then every 15 to 30 seconds, as in the Godot game. In ash he is heard through the dust mask, and only

@@ -31,12 +31,6 @@ namespace HvGame.SceneData
     {
         private const string Glare = "#fff7e4";
 
-        /// <summary>
-        /// The ambient light relative to version 3's. Its curve has more contrast than <see cref="ToneMap"/>'s; with less light in the shade both show
-        /// the same.
-        /// </summary>
-        public const double ShadeShare = 0.7;
-
         /// <summary>A name.</summary>
         public string Name { get; private set; } = "normal";
 
@@ -133,14 +127,14 @@ namespace HvGame.SceneData
         /// <summary>The same for trees and bushes.</summary>
         public Point3 DryPlants { get; private set; } = One;
 
-        /// <summary>How much of the sky a puddle mirrors when one looks straight down, 0-1.</summary>
+        /// <summary>How much of the sky a puddle mirrors in version 3's numbers, 0-1; <see cref="Water"/> is what this renderer draws.</summary>
         public double Mirror { get; private set; } = 0.2;
 
         /// <summary>
         /// The puddles as this renderer draws them: the share of the sky they mirror straight down and at most, and the share of the ground's light that comes
-        /// through the water. Below a storm's clouds and after it they are nearly black, as version 3 shows them there.
+        /// through the water. They are nearly black, as version 3 shows them in the rain and below a storm.
         /// </summary>
-        public (double Down, double Most, double Through) Water => Name.StartsWith(StormId, StringComparison.Ordinal) ? (0.04, 0.6, 0.35) : (Mirror, 1, 0.72);
+        public static readonly (double Down, double Most, double Through) Water = (0.04, 0.6, 0.35);
 
         /// <summary>The volcano on the horizon (T-452): the share the haze covers.</summary>
         public double VolcanoHaze { get; private set; } = 0.3;

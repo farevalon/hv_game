@@ -5,37 +5,69 @@ using System;
 namespace HvGame.SceneData
 {
     /// <summary>
-    /// From light to the screen on the desktop (T-421): the exposure and the "Neutral" curve of Unity's renderer, set in
-    /// <c>Settings/DesktopVolume.asset</c>. Light above 1 rolls off towards white instead of being cut. What must be seen in exactly its colour
-    /// (signs, displays, the route, the sky and the haze) is drawn as <see cref="Light(double)"/> of it: <c>Shaders/ToneMap.hlsl</c> does the same for
-    /// pictures. Pure.
+    /// From light to the screen on the desktop (T-421, T-475): version 3's ACES curve (<c>SceneLight.Displayed</c> there is its inverse), so that the same light on the same
+    /// paint shows the same colour. The renderer has no setting for it, so <c>SceneCurve</c> gives it <see cref="Table"/>; <c>Settings/DesktopVolume.asset</c> turns its own
+    /// curve and exposure off. The "Neutral" curve used until then showed everything dark twice as light. As there, light above 1 is shown as 1. What must be seen in
+    /// exactly its colour (signs, displays, the route, the sky and the haze) is drawn as <see cref="Light(double)"/> of it: <c>Shaders/ToneMap.hlsl</c> does the same
+    /// for pictures. Pure.
     /// </summary>
     public static class ToneMap
     {
-        /// <summary>The exposure: fitted, with <see cref="Atmosphere.ShadeShare"/>, to what version 3 shows of grey surfaces in the sun and in the shade.</summary>
-        public const double Gain = 2;
+        // Godot's tonemap_inc.glsl: the light is scaled, mixed, bent and mixed back; 1 is shown as white.
+        private const double Scale = 1.8;
+        private const double A = 0.0245786, B = 0.000090537, C = 0.983729, D = 0.432951, E = 0.238081;
 
-        // The renderer's curve (Color.hlsl NeutralTonemap): white is reached at 5.3 on its own scale.
-        private const double A = 0.2, B = 0.29, C = 0.24, D = 0.272, E = 0.02, F = 0.3, WhiteLevel = 5.3;
-
-        private static readonly double WhiteScale = 1 / Curve(WhiteLevel);
+        private static readonly double[] Into = { 0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777 };
+        private static readonly double[] Back = { 1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602 };
+        private static readonly double[] FromInto = Inverse(Into), FromBack = Inverse(Back);
+        private static readonly double WhiteLevel = Curve(Scale);
 
         /// <summary>The light that is shown as full white.</summary>
-        public static double White => Light(1);
+        public const double White = 1;
 
-        /// <summary>What the screen shows of a light, linear 0-1.</summary>
-        public static double Shown(double light) => Math.Min(1, Curve(Math.Max(0, light) * Gain * WhiteScale) * WhiteScale);
+        /// <summary>The side of <see cref="Table"/>'s cube: what the renderer's assets say (<c>m_ColorGradingLutSize</c>).</summary>
+        public const int TableSide = 32;
 
-        /// <summary>The light that the screen shows as <paramref name="shown"/> (linear 0-1).</summary>
-        public static double Light(double shown)
+        /// <summary>What the screen shows of a gray light, linear 0-1.</summary>
+        public static double Shown(double light) => Limit(Curve(Limit(light) * Scale) / WhiteLevel);
+
+        /// <summary>What the screen shows of a light (linear RGB). A coloured light is mixed with the others as in a film, so this is not each part by itself.</summary>
+        public static Point3 Shown(Point3 light)
         {
-            var y = Math.Max(0, Math.Min(1, shown)) / WhiteScale + E / F;
-            var (a, b, c) = (A * (1 - y), B * (C - y), D * (E - F * y));
-            return (-b + Math.Sqrt(Math.Max(0, b * b - 4 * a * c))) / (2 * a) / WhiteScale / Gain;
+            var v = Times(Into, new Point3(Limit(light.X) * Scale, Limit(light.Y) * Scale, Limit(light.Z) * Scale));
+            v = Times(Back, new Point3(Curve(v.X) / WhiteLevel, Curve(v.Y) / WhiteLevel, Curve(v.Z) / WhiteLevel));
+            return new Point3(Limit(v.X), Limit(v.Y), Limit(v.Z));
         }
 
-        /// <summary>The light that is shown as a colour (linear RGB).</summary>
-        public static Point3 Light(Point3 shown) => new Point3(Light(shown.X), Light(shown.Y), Light(shown.Z));
+        /// <summary>The gray light that the screen shows as <paramref name="shown"/> (linear 0-1).</summary>
+        public static double Light(double shown) => Bent(Limit(shown) * WhiteLevel) / Scale;
+
+        /// <summary>
+        /// The light that is shown as a colour (linear RGB). A pure yellow or red cannot be reached: a little of the other colours stays in it, as in version 3.
+        /// </summary>
+        public static Point3 Light(Point3 shown)
+        {
+            var v = Times(FromBack, new Point3(Limit(shown.X) * WhiteLevel, Limit(shown.Y) * WhiteLevel, Limit(shown.Z) * WhiteLevel));
+            v = Times(FromInto, new Point3(Bent(v.X), Bent(v.Y), Bent(v.Z)));
+            return new Point3(Math.Max(v.X, 0) / Scale, Math.Max(v.Y, 0) / Scale, Math.Max(v.Z, 0) / Scale);
+        }
+
+        /// <summary>
+        /// The curve as the picture that the renderer looks colours up in: <see cref="TableSide"/> squares side by side for blue, in each red to the right and green up,
+        /// the lowest row first. Light goes in and comes out in the numbers of a picture (sRGB).
+        /// </summary>
+        public static Point3[] Table()
+        {
+            const int side = TableSide;
+            var table = new Point3[side * side * side];
+            for (var i = 0; i < table.Length; i++)
+            {
+                double Of(int step) => Linear(step / (side - 1.0));
+                var shown = Shown(new Point3(Of(i % side), Of(i / (side * side)), Of(i / side % side)));
+                table[i] = new Point3(Seen(shown.X), Seen(shown.Y), Seen(shown.Z));
+            }
+            return table;
+        }
 
         /// <summary>
         /// The opacity that looks here as <paramref name="opacity"/> looks in version 3. That one mixes colours as they are seen, this renderer mixes
@@ -55,13 +87,47 @@ namespace HvGame.SceneData
         }
 
         /// <summary>
-        /// The colour of a dark surface without a texture, linear. Version 3's curve has more contrast: it shows dark paint, roofs and bricks darker than the
-        /// "Neutral" one. From 0.14 on both show the same.
+        /// Version 3's renderer takes every number that its meshes and shaders give it for a colour as sRGB, also those that were linear already (measured there: T-459,
+        /// T-464). This is the linear colour it then shows for <paramref name="written"/>.
         /// </summary>
-        public static double Dark(double albedo) => albedo * Math.Min(1, 0.3 + 5 * Math.Max(0, albedo));
+        public static Point3 Written(Point3 written) => new Point3(Linear(written.X), Linear(written.Y), Linear(written.Z));
+
+        /// <summary>The same for a factor on a colour: what version 3 writes as 0.56 leaves 0.28 of the light.</summary>
+        public static double WrittenFactor(double factor) => Math.Pow(factor, 2.2);
 
         private static double Linear(double seen) => seen <= 0.04045 ? seen / 12.92 : Math.Pow((seen + 0.055) / 1.055, 2.4);
 
-        private static double Curve(double x) => (x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F) - E / F;
+        private static double Seen(double linear) => linear <= 0.0031308 ? 12.92 * linear : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055;
+
+        private static double Limit(double v) => Math.Max(0, Math.Min(1, v));
+
+        private static double Curve(double x) => (x * (x + A) - B) / (x * (C * x + D) + E);
+
+        // Curve backwards.
+        private static double Bent(double y)
+        {
+            y = Limit(y);
+            var (a, b, c) = (1 - C * y, A - D * y, -B - E * y);
+            return (-b + Math.Sqrt(b * b - 4 * a * c)) / (2 * a);
+        }
+
+        private static Point3 Times(double[] m, Point3 v) => new Point3(
+            m[0] * v.X + m[1] * v.Y + m[2] * v.Z, m[3] * v.X + m[4] * v.Y + m[5] * v.Z, m[6] * v.X + m[7] * v.Y + m[8] * v.Z);
+
+        private static double[] Inverse(double[] m)
+        {
+            double Minor(int row, int column)
+            {
+                int At(int i, int j) => (row + i) % 3 * 3 + (column + j) % 3;
+                return m[At(1, 1)] * m[At(2, 2)] - m[At(1, 2)] * m[At(2, 1)];
+            }
+            var whole = m[0] * Minor(0, 0) + m[1] * Minor(0, 1) + m[2] * Minor(0, 2);
+            var inverse = new double[9];
+            for (var i = 0; i < 9; i++)
+            {
+                inverse[i] = Minor(i % 3, i / 3) / whole;
+            }
+            return inverse;
+        }
     }
 }

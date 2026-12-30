@@ -70,7 +70,7 @@ namespace HvGame.SceneData
                     (r, g, b, sum) = (r + w * Arriving(c.X), g + w * Arriving(c.Y), b + w * Arriving(c.Z), sum + w);
                 }
             }
-            double Mix(double sky, double fill) => Atmosphere.ShadeShare * (fill + (sky / sum - fill) * _air.SkyShare);
+            double Mix(double sky, double fill) => fill + (sky / sum - fill) * _air.SkyShare;
             return new Point3(Mix(r, _air.Fill.X), Mix(g, _air.Fill.Y), Mix(b, _air.Fill.Z));
         }
 

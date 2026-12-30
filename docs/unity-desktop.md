@@ -130,7 +130,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
 | what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces |
 | the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
-| tone mapping | `ToneMap`, `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
+| tone mapping | `ToneMap` (Godot's curve), `SceneCurve` (gives it to the renderer), `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
+| walls outside | `Land.Walls`, `SceneSurfaces.Plaster` |
 
 - **Lists (T-435):** weather and 3D resolution are a `DropList`: its list lies over the whole dialog in the panels' own colours (`ListPlace` keeps it in the window); arrows, Enter, Esc or a
   click elsewhere. Unity's `DropdownField` would open outside `Light.uss`. Bold words get their weight from an outline in their own colour and `letter-spacing: -5px` (hundredths of the size).
@@ -145,7 +146,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   thunder means "stop work". `WeatherGround` lays the film on the ground, clearly lighter than the gravel and in patches (`GroundLook.AshAt`, `AshShade`), and `WeatherFilm` with `Shaders/AshFilm.shader` on everything that looks up on the equipment, as a second material on the same meshes; signs, doors,
   the yellow line, glass and people carry none. `AshPlan` says which station is clean, wiped in 3 s. `FallingView` lets grains fall, `WorkerView` puts on the `DustMask` (never under the arc face shield), `AudioDirector.Ash` plays one soft breath of air.
 - **Weather (T-435):** `Atmosphere.Of` has one set of values per weather of the pool: sky, clouds, sun, ambient light, haze, wetness, puddles, snow
-  and what falls, with the numbers of version 3's `WeatherLook` (compared by `WeatherParityTests`; only the snow is lighter, because the tone curve differs). Puddles let the wet gravel show through and mirror the sky (`Shaders/Puddle.shader`). `GroundLook` says where puddles and
+  and what falls, with the numbers of version 3's `WeatherLook` (compared by `WeatherParityTests`). Puddles let the wet gravel show through and mirror the sky (`Shaders/Puddle.shader`). `GroundLook` says where puddles and
   snow lie: never under the kiosk's canopy, and no snow on working places. `WeatherGround` draws them as thin skins on the ground, `SceneSurfaces` darkens the wet
   ground, `FallingView` with `Shaders/Falling.shader` lets rain or snow fall around the camera and stops it on `weatherStopped`. For the eye only: no rules, no colliders.
   The drops cost by graphics level (`SceneQuality.Drops`: 2200, 5000, 9000; rain has 1.8 thin streaks for each); rain and snow have no sun shadows, which pays for them.
@@ -154,7 +155,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   and gets its own back as it is wiped (`HeatWeather.Covered`, `Swept`). Outside the fence `Shaders/LandCover.shader` covers the meadow, its edge, the leaves that look up and the whole roof of the building, for snow and ash.
   On the overhead lines what a part is decides (`LineKind`, `SnowPlan.Holds`, `GroundLook.Of`, as in version 3): the feeder's towers hold snow, wires and insulators never do, also at the portal (T-472). They are a mesh of
   their own, "Line", one more draw call. The far 110 kV line has no snow at all. Ash lies on all of them, since ash on live insulators belongs to that weather. Heavy rain darkens them by about a sixth, like the building; version 3's do not darken.
-  The snow's colours are above 1, since this tone curve flattens near white. `--shots` takes `snow-*.png`; `--benchmark --off=snow` measures it.
+  `--shots` takes `snow-*.png`; `--benchmark --off=snow` measures it.
 - **Shimmering air (T-471):** in extreme heat `HeatShimmer` (pure, version 3's, compared by `HeatShimmerTests`) says how much the picture sways: only what is far away and low over the ground, never equipment,
   live parts or signs. `ShimmerView` draws it with `Shaders/Shimmer.shader` as one card behind everything see-through. It needs the camera's copies of picture and depth, and asks for them only while it shows
   and only from the game's own camera; the copy has the full size (`m_OpaqueDownsampling: 0`), else the far ground would be soft, and what does not sway keeps its own pixels. `SceneQuality.Shimmer` turns it
@@ -180,12 +181,49 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   shown as it is defined.
 - **Opacity:** Godot mixes colours as they are seen, Unity mixes light. `ToneMap.Opacity` turns an opacity of Godot's into one that looks the
   same here; letters, the fence, covers, smoke and soft shadows use it.
-- **Dark paint** without a texture gets `ToneMap.Dark`, as Godot's tone mapping has more contrast there.
+- **The tone curve is Godot's** (T-475). The renderer's own curves show dark surfaces about twice as light, and correcting that paint by paint did not work. So `DesktopVolume.asset` turns its curve off, and `SceneCurve`
+  gives it Godot's as a picture in which it looks up every colour (`ColorLookup`, 1024 x 32). It needs a grading table of 32 and HDR grading in the URP assets; `tests/test_unity_quality.py` checks that. If the renderer
+  does not take the picture, the log says so. Pure yellow and orange keep a little blue, as in Godot; their brightness is the same.
+- **Colours that Godot makes darker** (T-475): its renderer takes the numbers of a mesh's corners and of its shaders as sRGB, also those that are linear already. `ToneMap.Written` and `WrittenFactor` give the colour it
+  then shows: meadow, plants, plaster, doors and the factors for wet ground, snow and ash. `Land.Trim` leaves out what Godot corrects itself.
+- **Calculated before it is drawn** (T-475): `PictureTests` compares both games' colours of the main surfaces in every weather, in sun and shade (`PictureModel`: both renderers' formulas). In the shade they differ by less than 13 of 255 in
+  brightness, in the sun by less than 18: Godot adds the sun to the finished picture, Unity adds light.
+- **Plaster outside** (T-476): the walls of the building have the concrete picture in metres, in Godot's colour. A small detail picture makes them darker at the foot and below the roof. Nothing lies on them; snow and ash hang over the
+  edge of the roof as before. One more draw call.
 - **Screenshots** are drawn in half floats (`CameraPicture`), because the renderer takes the format of the texture it draws into. In 8 bits, light
   above 1 is cut and white becomes grey.
 - **A new combination of maps** needs a material asset in `Resources/Scene`. A build leaves out shader variants that no asset uses.
   The Editor sets the keywords from the slots, so every map in such an asset needs a texture (`NeutralNormal`, `NeutralGrey`) and a glow
   needs the emission flag; `tests/test_unity_stripping.py` checks it.
+
+### Comparison with Godot 3.3.0, picture by picture
+
+State: 2026-12-30 (T-463). Godot's pictures are CI's of the frozen version (run 52723507635). CI draws no pictures of Unity, so Unity's are from the graphics card, of the builds of December 29 and 30: older
+than today's code. Rows with "new picture" wait for pictures of a build of today. Same seed (42), same places. Numbers are the brightness or colour on the screen, 0 to 255, the median of a small area.
+
+| View | Difference in Unity | Decision |
+|---|---|---|
+| Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
+| Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); new picture |
+| Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | corrected (T-475); new picture |
+| Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475); new picture |
+| Station, gate | almost no dark rim at the feet of fence posts and masts | the curve makes them stronger (T-475); new picture |
+| Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476); new picture |
+| Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | open, T-477 |
+| Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
+| Emergency with the camera in hand | the camera's picture in the panel is black. The scripted play had not drawn it; the views `heat-*` are right | the scripted play is corrected (T-463); new picture, and once in a window |
+| Heat picture, stations and transformer, rain and ash | none in colours; Unity's own views stand closer | accepted |
+| Haze | the volcano is not to be seen; the picture is older than the volcano (T-452) | new picture |
+| Heavy rain | puddles mirror more sky and are lighter than the ground; Godot's are darker | corrected (T-475): wet ground was a third too light, and its puddles are Godot's now; new picture |
+| After the thunderstorm | puddles look like shadows, without the sky in them; the picture is older than the last change of the reflections | new picture |
+| Snow, ash | patches are larger and softer, the snow is an even light gray | the colours are Godot's now (T-475); new picture |
+| Snow in front of the control kiosk | the ground under its roof is bare; Godot draws snow there | accepted: nothing lies under a roof ([Weather](weather.md)) |
+| Snow, ash, equipment | none that matters: insulators and warm transformers carry no snow, ash lies on them | accepted |
+| Eruption | the glow in the column is a little redder | accepted |
+| Van | its stripe is yellow, Godot's looks orange; both have the same colour in the code | Godot's curve is used now (T-475); new picture |
+| Worker: face, mask and goggles, four gestures (hands, thumb, forehead, drink), burning on the ground | none that matters besides the trousers | accepted |
+
+Not compared yet, because no picture of Unity exists: the stations of C02, C03, C04, C08, C09, C10 and C12, the emergencies E01, E02 and E03, the gestures in rain and ash, the mood list on the start screen, and the panels in today's build.
 
 ### The thermographic camera's picture
 
@@ -319,5 +357,5 @@ project that links these files, as `godot/tests` does.
 | Numbers in the file have five decimals, the traces more | compare station input within 0.00001 m, not exactly; the rules themselves stay at 1e-9 |
 | Something is mirrored only half | tests on text sides, headings and the worked example; then a screenshot next to version 3 |
 | Thousands of small parts slow the game down | share meshes and materials, join the details of a station into one mesh per look; measure in T-416 |
-| Materials look different from Godot | expected: compare picture by picture in T-421 |
+| Materials look different from Godot | see the comparison with Godot 3.3.0 above; open points T-475 to T-477 |
 | The file also lands in the WebGL build | about 0.4 MB before compression; leave it out there if the 40 MB budget gets tight |

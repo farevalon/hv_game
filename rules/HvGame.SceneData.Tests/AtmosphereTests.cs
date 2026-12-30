@@ -24,7 +24,7 @@ namespace HvGame.SceneData.Tests
             {
                 Assert.That(ToneMap.Shown(ToneMap.Light(shown)), Is.EqualTo(shown).Within(1e-9));
             }
-            Assert.That(ToneMap.White, Is.InRange(1.5, 3), "sunlit white stays below full white, a lamp reaches it");
+            Assert.That(ToneMap.Shown(ToneMap.White), Is.EqualTo(1).Within(1e-9), "a lamp is full white");
         }
 
         [TestCase(0.1)]
@@ -101,16 +101,16 @@ namespace HvGame.SceneData.Tests
         }
 
         [Test]
-        public void TheAmbientLightIsGodotsWithLessInTheShade()
+        public void TheAmbientLightIsGodots()
         {
             var (even, x, y, z) = Sky.AmbientProbe();
             foreach (var n in new[] { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) })
             {
                 var godot = Light.Ambient(n);
                 var ours = Sky.Ambient(new Point3(n.Item1, n.Item2, n.Item3));
-                Assert.That(ours.X / Atmosphere.ShadeShare, Is.EqualTo(godot.R).Within(0.02));
-                Assert.That(ours.Y / Atmosphere.ShadeShare, Is.EqualTo(godot.G).Within(0.02));
-                Assert.That(ours.Z / Atmosphere.ShadeShare, Is.EqualTo(godot.B).Within(0.03));
+                Assert.That(ours.X, Is.EqualTo(godot.R).Within(0.02));
+                Assert.That(ours.Y, Is.EqualTo(godot.G).Within(0.02));
+                Assert.That(ours.Z, Is.EqualTo(godot.B).Within(0.03));
                 Assert.That(even.Y + n.Item1 * x.Y + n.Item2 * y.Y + n.Item3 * z.Y, Is.EqualTo(ours.Y).Within(0.03), "the probe");
             }
         }

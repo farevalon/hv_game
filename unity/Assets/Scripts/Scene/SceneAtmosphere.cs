@@ -84,6 +84,7 @@ namespace HvGame.Game
             made._sun.type = LightType.Directional;
             made._sun.shadowStrength = 1;
             made.Rims(run, looks);
+            SceneCurve.Build(made.transform);
             var light = run.File.Light;
             if (run.Game.StormPhase is { } phase && phase != "passed")
             {

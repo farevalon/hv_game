@@ -1,9 +1,10 @@
 # Specification: from Godot to Unity and Unreal
 
-What the finished Godot desktop game (3.2.0) has, and what the Unity (4) and Unreal (5) desktop games must therefore have. State: 2026-12-29.
+What the finished Godot desktop game (3.3.0, frozen on 2026-12-30) has, and what the Unity (4) and Unreal (5) desktop games must therefore have. State: 2026-12-30.
+How we work, the scope and the maintainer's comments are in the [guidelines](desktop-guidelines.md).
 
 **The rule (maintainer, 2026-12-29): all desktop games share the same details.** A wish for one of them counts for all three: same content, same values, same texts,
-same look. The Godot game is the reference, because it is nearly finished. The [desktop target](desktop-target.md) sets the level of detail and speed; this page lists
+same look. The Godot game is the reference: it is finished and does not change any more. The [desktop target](desktop-target.md) sets the level of detail and speed; this page lists
 the features one by one and says where each game stands.
 
 ## 1. Where the truth is
@@ -164,41 +165,41 @@ still near danger. It is for the eye and the ear only and never comes from the s
 
 ## 11. Where each game stands
 
-✅ built and seen running · 🔨 being built · ⬜ planned
+✅ built and seen running · 🔨 built or being built, not yet reviewed or accepted · ⬜ planned
 
-| Feature | Godot 3.2.0 | Unity 4 | Unreal 5 |
+| Feature | Godot 3.3.0 | Unity 4 | Unreal 5 |
 |---|---|---|---|
-| Rules of all cases and emergencies | ✅ | ✅ | ✅ C++ twin, before the weather rules |
-| Site and stations drawn | ✅ | ✅ | 🔨 first pictures; shade, colours and early black pictures to correct (T-6) |
-| Player, tools, PPE | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
-| Screens and sounds | ✅ | ✅ | 🔨 logic done, not in the engine yet (T-7, T-13) |
-| All cases playable to the report | ✅ | ✅ | ⬜ T-8 |
-| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer T-471 | ⬜ T-14 |
-| The worker's mood | ✅ T-470 | ✅ T-471 | ⬜ |
-| Weather as a dropdown | ✅ | ✅ T-435 | ⬜ T-14 |
-| Free choice of station | ✅ T-442 | ✅ T-446 | ⬜ T-16 |
-| Light gray panels | ✅ T-453 | ✅ T-447 | ⬜ T-19 |
-| Quiet volcano | ✅ T-451 | ✅ T-452 | ⬜ T-18 |
-| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | ⬜ T-20 |
-| Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | ⬜ T-15 |
-| Heat map of everything | ✅ T-444 | ✅ T-445 | ⬜ T-17 |
+| Rules of all cases and emergencies | ✅ | ✅ | ✅ C++ twin; weather, storm and free order in review (T-23) |
+| Site and stations drawn | ✅ | ✅ | 🔨 in review (T-6) |
+| Player, tools, PPE | ✅ | ✅ | 🔨 in review (T-7, T-13) |
+| Screens and sounds | ✅ | ✅ | 🔨 in review (T-7, T-13) |
+| All cases playable to the report | ✅ | ✅ | 🔨 scripted runs pass; no play test of each case yet (T-8) |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer T-471 | 🔨 in review (T-14) |
+| The worker's mood | ✅ T-470, T-473 | ✅ T-471, T-473 | 🔨 in review, not listened to yet (T-29) |
+| Round worker with cloth and face | ✅ | ✅ | 🔨 T-28 |
+| Weather as a dropdown | ✅ | ✅ T-435 | ✅ T-24 |
+| Free choice of station | ✅ T-442 | ✅ T-446 | ✅ T-24 |
+| Light gray panels | ✅ T-453 | ✅ T-447 | 🔨 built, to be reviewed (T-19) |
+| Quiet volcano | ✅ T-451 | ✅ T-452 | 🔨 in review (T-18) |
+| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | 🔨 in review (T-20, T-31) |
+| Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | 🔨 in review (T-15) |
+| Heat map of everything | ✅ T-444 | 🔨 T-445: right in its own views, not yet seen in the panel (T-463) | 🔨 in review (T-17) |
 
 The numbers in the Unreal column belong to the task board of its own repository.
 
 ## 12. Order of work
 
 **Godot first (maintainer, 2026-12-29).** A feature is finished and checked in Godot, then carried to Unity, then to Unreal. So mistakes are corrected once and not three
-times, and Unity and Unreal get a fixed target. The other two do not stand still: what does not depend on Godot's last features goes on, above all the riskiest part of Unreal.
+times, and Unity and Unreal get a fixed target.
 
-| Phase | Godot | Unity | Unreal |
+| | Godot | Unity | Unreal |
 |---|---|---|---|
-| **Now**, until 3.2.0 is finished | tests of heat map, thunderstorm and ash fall, sounds of the weather, release | small corrections only: look of the weather, dropdown, bold titles, quiet volcano | only the basics: light, colours, no black pictures, first playable station (C01, then E04) |
-| **Then** | corrections only | all new features from Godot: heat map, thunderstorm, eruption; comparison picture by picture, play test, release | goes on slowly: more stations |
-| **Last** | – | corrections only | all cases and emergencies, newest rules, weather, volcano, heat map, light gray panels, speed; comparison, play test, release |
+| **Now** | frozen (3.3.0) | comparison picture by picture (T-463), then play test and release | rounder worker, graphics quality; versions to try |
+| **Then** | VR app | corrections only | comparison, every case and emergency, play test, release |
 
-When the computer has no room for everyone, Godot's coders run first, then Unity's, then Unreal's.
+Unity's coder has the first place when the computer has little room, then Unreal's. What is left in each version: [guidelines](desktop-guidelines.md#5-order-and-what-is-left).
 
-**Estimates (2026-12-29):** Godot 3.2.0 on December 30; Unity between December 31 and January 1; Unreal first playable about January 1, complete about January 4 to 6.
+**Estimates (2026-12-30):** Unity on December 31; Unreal between January 1 and 3; no date for VR.
 
 ## 13. When a feature is finished
 

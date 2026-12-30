@@ -54,6 +54,7 @@ namespace HvGame.Game
         private Camera _camera = null!;
         private Transform _air = null!;
         private RenderTexture? _picture;
+        private int _looked = -2; // the frame in which somebody last looked through the camera
         private Vector2 _ownEnds = new Vector2(0, 80);
         private float _clock, _veil, _own, _over;
         private bool _ownWanted, _volcano, _begun;
@@ -372,7 +373,25 @@ namespace HvGame.Game
             {
                 _ownEnds = new Vector2((float)ends.From, (float)ends.To);
             }
+            _looked = Time.frameCount;
             Aim(eye.position, eye.rotation, (float)ViewfinderModel.HeatFovDeg(fovDeg, aspect));
+        }
+
+        /// <summary>
+        /// Draws the panel's picture at once, if somebody looks through the camera: without a window the renderer draws no camera by itself, and the panel stayed
+        /// black in the pictures of <see cref="DesktopPlaythrough"/> (T-463). False if the renderer cannot.
+        /// </summary>
+        internal bool DrawPanelNow()
+        {
+            if (_picture == null || Time.frameCount - _looked > 1)
+            {
+                return true;
+            }
+            foreach (var skin in _skins)
+            {
+                skin.enabled = true;
+            }
+            return CameraPicture.Draw(_camera, _picture);
         }
 
         /// <summary>Draws into <paramref name="target"/> at once what the camera of the picture mode sees (<see cref="SceneShots"/>); false if the renderer cannot.</summary>

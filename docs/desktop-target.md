@@ -3,7 +3,7 @@
 The features one by one, with the state of each game: [Specification: from Godot to Unity and Unreal](desktop-spec.md).
 
 What the Unreal version (5) and the native Unity version (4) have to reach: **the scope, detail and resolution of version 3 (Godot) as it is
-now, on desktop first** (maintainer, 2026-12-28). Reference: version 3 with the changes T-392 to T-403.
+now, on desktop first** (maintainer, 2026-12-28). Reference since 2026-12-30: the frozen Godot 3.3.0. How we work: [guidelines](desktop-guidelines.md).
 
 | | Decision |
 |---|---|
@@ -46,8 +46,7 @@ the scene differently. Unreal's Lumen and Nanite stay off in the basic settings,
 | Speed | the screen's refresh rate (60 pictures a second) with at most 5 % late pictures, and no pause above 0.1 s in play |
 | Log | resolution, quality, pictures a second, late share and worst moment of each run, as version 3 writes them |
 
-The speed must be measured on a training PC. The maintainer's present PC has only integrated graphics: enough for version 3, far below Epic's
-recommendation for Unreal.
+The speed is measured on a PC with a middle-class graphics card, and again on a training PC before the release.
 
 ## Milestones
 
@@ -60,12 +59,9 @@ recommendation for Unreal.
 | E. Detail and resolution | the two tables above, compared picture by picture with version 3 | the same |
 | F. Release | full play-through of every case, maintainer's play test | the same |
 
-**The 5-day budget was set for the small scope.** The whole scope is larger; a new estimate follows after milestone B, when build times are known.
+**Reached (2026-12-30):** Unity A to D, with E being compared (T-463). Unreal A and C; B on Linux only; D is built and being reviewed.
+What is left: [guidelines](desktop-guidelines.md#5-order-and-what-is-left).
 
-## Open decisions (Unreal, before milestone B)
+## Open decision (Unreal)
 
-1. Which Windows PC with a graphics card, or which rented cloud PC, builds and shows the game?
-2. Who is the licensee, and does it (with its company group) earn $10 million a year or more? Then each user needs a paid seat.
-3. Does the maintainer accept Epic's licence? Agents download nothing from Epic before that.
-
-Milestone A needs none of these.
+Where the Windows version is built: Epic's normal tools do not build it on Linux.

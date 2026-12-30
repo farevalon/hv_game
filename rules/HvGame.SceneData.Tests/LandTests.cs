@@ -15,7 +15,7 @@ namespace HvGame.SceneData.Tests
         private static SceneSurroundings File => SceneFixtures.Scene.Surroundings;
 
         private static IEnumerable<(string Name, LandMesh Mesh)> Meshes =>
-            TheLand.Value.Plants.Select((m, i) => ($"plants {i}", m)).Concat(new[] { ("grass", TheLand.Value.Grass), ("edges", TheLand.Value.Edges), ("solid", TheLand.Value.Solid), ("line", TheLand.Value.Line) });
+            TheLand.Value.Plants.Select((m, i) => ($"plants {i}", m)).Concat(new[] { ("grass", TheLand.Value.Grass), ("edges", TheLand.Value.Edges), ("solid", TheLand.Value.Solid), ("walls", TheLand.Value.Walls), ("line", TheLand.Value.Line) });
 
         [Test]
         public void ThePlantsHaveVersion3sPicture() => Assert.That(PlantPictures.Paint().AsSpan().SequenceEqual(Three.PlantPictures.Paint()), Is.True);
@@ -97,6 +97,45 @@ namespace HvGame.SceneData.Tests
             Assert.That(seen, Is.SupersetOf(new[] { 0x9a9c9b, 0x7d8182 }));
         }
 
+        /// <summary>Version 3 corrects some colours for its renderer, which makes every colour of a mesh linear once more; what it then shows is what is drawn here.</summary>
+        [Test]
+        public void TheBuildingAndTheLineAreAsDarkAsInGodot()
+        {
+            static void Same(Vector3 ours, Vector3 given, string what) =>
+                Assert.That(Vector3.Distance(ours, LandMesh.Written(Three.Surroundings.ForTheRenderer(given))), Is.LessThan(2e-3f), what);
+            foreach (var colour in File.Building.TrimAndFarHouses.Palette.Select(LandMesh.Of))
+            {
+                Same(Land.Trim(colour), colour, $"{colour}");
+            }
+            var line = File.Lines.Feeder24kv;
+            Same(LandMesh.Linear(line.Live) * Land.LiveGain, Three.SceneryMesh.Colour(Three.SitePlan.LiveColour), "live");
+            Same(LandMesh.Linear(line.Insulator) * Land.InsulatorGain, Three.SceneryMesh.Colour(Three.SitePlan.InsulatorColour), "insulators");
+            Same(LandMesh.Linear(line.Steel), Three.SceneryMesh.Colour(Three.PowerLines.SteelColour), "towers");
+        }
+
+        /// <summary>The plaster (T-476): its places in the picture are metres, its colour and its shade from the foot to the roof are version 3's.</summary>
+        [Test]
+        public void TheWallsHaveGodotsPlaster()
+        {
+            var (land, building) = (TheLand.Value, File.Building);
+            Assert.That(land.Walls.Triangles, Has.Count.EqualTo(building.Walls.Triangles.Count));
+            for (var i = 0; i < land.Walls.Triangles.Count; i += 3)
+            {
+                var (a, b) = (land.Walls.Triangles[i], land.Walls.Triangles[i + 1]);
+                Assert.That(Vector2.Distance(land.Walls.Uvs[a], land.Walls.Uvs[b]), Is.EqualTo(Vector3.Distance(land.Walls.Points[a], land.Walls.Points[b])).Within(1e-4), "metres");
+                Assert.That(land.Walls.Uvs[a].Y, Is.EqualTo(land.Walls.Points[a].Y), "from the ground");
+            }
+            const int rows = 64;
+            var shade = land.WallShade(rows);
+            Assert.That(land.WallTopM, Is.EqualTo(building.Max.Y).Within(1e-3));
+            foreach (var (height, light) in new[] { (0.36, 0.72), (0.75, 0.94), (2.5, 1.0), (building.Max.Y - 0.25, 0.92), (building.Max.Y - 0.03, 0.62) })
+            {
+                var plaster = LandMesh.Written(LandMesh.Linear(0xf2eee4) * (float)light) * Three.Surroundings.WallGain;
+                var ours = land.WallColour * (2 * shade[(int)(height / land.WallTopM * rows)] / 255f);
+                Assert.That(ours.Y, Is.EqualTo(plaster.Y).Within(0.09 * plaster.Y + 0.02), $"at {height:0.00} m");
+            }
+        }
+
         [Test]
         public void TheGrassHasTheFilesColours()
         {
@@ -109,7 +148,9 @@ namespace HvGame.SceneData.Tests
             var patches = LandPictures.Patches(File.Grass.Colours, 120);
             var own = LandMesh.Linear(File.Grass.Colours[0]);
             var mean = Enumerable.Range(0, patches.Length / 4).Average(i => Linear(patches[4 * i + 1]));
-            Assert.That(own.Y * (1 - LandPictures.PatchShare) + mean * LandPictures.PatchShare, Is.EqualTo(own.Y).Within(0.02));
+            var meadow = Land.Meadow(own).Y; // as version 3 shows it
+            Assert.That(meadow, Is.LessThan(own.Y));
+            Assert.That(meadow * (1 - LandPictures.PatchShare) + mean * LandPictures.PatchShare, Is.EqualTo(meadow).Within(0.02));
         }
     }
 }

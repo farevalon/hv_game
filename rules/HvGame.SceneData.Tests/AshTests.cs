@@ -27,9 +27,28 @@ namespace HvGame.SceneData.Tests
         /// <summary>The colour on the screen of level ground of this colour, near enough to have no haze.</summary>
         private static double[] Shown(Point3 albedo)
         {
-            var (sky, sun) = (Overhead.Value, Air.SunStrength * Air.ToSun.Y);
-            double Of(double own, double ambient, double beam) => Seen255(ToneMap.Shown(own * (ambient + sun * Linear(beam))));
-            return new[] { Of(albedo.X, sky.X, Air.Sun.X), Of(albedo.Y, sky.Y, Air.Sun.Y), Of(albedo.Z, sky.Z, Air.Sun.Z) };
+            var shown = ToneMap.Shown(new Point3(albedo.X * Falling.X, albedo.Y * Falling.Y, albedo.Z * Falling.Z));
+            return new[] { Seen255(shown.X), Seen255(shown.Y), Seen255(shown.Z) };
+        }
+
+        // The light on level ground, from the sky and the sun.
+        private static Point3 Falling
+        {
+            get
+            {
+                var (sky, sun) = (Overhead.Value, Air.SunStrength * Air.ToSun.Y);
+                return new Point3(sky.X + sun * Linear(Air.Sun.X), sky.Y + sun * Linear(Air.Sun.Y), sky.Z + sun * Linear(Air.Sun.Z));
+            }
+        }
+
+        // The gravel that version 3's picture shows beside the ash as 99 86 62.
+        private static Point3 Gravel
+        {
+            get
+            {
+                var light = ToneMap.Light(new Point3(Linear(99 / 255.0), Linear(86 / 255.0), Linear(62 / 255.0)));
+                return new Point3(light.X / Falling.X, light.Y / Falling.Y, light.Z / Falling.Z);
+            }
         }
 
         [Test]
@@ -57,7 +76,7 @@ namespace HvGame.SceneData.Tests
         [Test]
         public void TheAshIsLighterThanTheGravelAsInGodot()
         {
-            var gravel = new Point3(0.133, 0.109, 0.070);
+            var gravel = Gravel;
             Assert.That(Shown(gravel), Is.EqualTo(new double[] { 99, 86, 62 }).Within(3), "the gravel of the comparison");
             const double film = 0.75;
             double Under(double own, double ash) => own + (ash - own) * film;
@@ -75,7 +94,7 @@ namespace HvGame.SceneData.Tests
         [Test]
         public void TheAshLiesInPatchesAsInGodot()
         {
-            var (gravel, ash, seen) = (new Point3(0.133, 0.109, 0.070), GroundLook.AshColour, new List<double>());
+            var (gravel, ash, seen) = (Gravel, GroundLook.AshColour, new List<double>());
             for (var i = 0; i < 6400; i++)
             {
                 var (x, z) = (i % 80 * 0.1 - 4, i / 80 * 0.1 - 4);

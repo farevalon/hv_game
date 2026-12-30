@@ -90,13 +90,12 @@ namespace HvGame.Game
             material.SetFloat(Metallic, 0);
             if (glow == null)
             {
-                material.mainTexture = paint; // its colours have the tone curve already
+                material.mainTexture = paint;
                 material.mainTextureScale = Vector2.one;
                 material.color = Color.white;
                 return material;
             }
-            var own = SceneLooks.Colour(colour).linear;
-            material.color = new Color((float)ToneMap.Dark(own.r), (float)ToneMap.Dark(own.g), (float)ToneMap.Dark(own.b)).gamma;
+            material.color = SceneLooks.Colour(colour);
             var lit = (material, SceneLooks.Colour(glow).linear * energy); // an HDR property: Unity does not convert it
             if (finish == VanFinish.Glass)
             {

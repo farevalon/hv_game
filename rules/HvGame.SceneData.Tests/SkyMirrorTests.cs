@@ -76,18 +76,6 @@ namespace HvGame.SceneData.Tests
         }
 
         [Test]
-        public void DarkPaintIsAsDarkAsInGodot([Values(0.03, 0.05, 0.09, 0.14)] double grey)
-        {
-            Assert.That(ToneMap.Dark(0.3), Is.EqualTo(0.3), "only dark ones change");
-            var light = Enumerable.Range(0, 2000).Select(i => i / 2000.0);
-            const double lit = 1.05; // sun and sky on a wall
-            var godot = light.First(v => HvGame.World.SceneLight.Displayed(v, v, v).G >= grey * lit);
-            var shown = ToneMap.Shown(ToneMap.Dark(grey) * lit * 0.9); // less ambient light here (Atmosphere.ShadeShare)
-            var ours = shown <= 0.0031308 ? 12.92 * shown : 1.055 * Math.Pow(shown, 1 / 2.4) - 0.055;
-            Assert.That(255 * ours, Is.EqualTo(255 * godot).Within(12));
-        }
-
-        [Test]
         public void AnOutageDarkensOnceAndIsNoFlash()
         {
             Assert.That((OutageLight.At(-1), OutageLight.At(0), OutageLight.At(OutageLight.Seconds), OutageLight.At(60)),
