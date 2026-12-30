@@ -117,6 +117,7 @@ The start screen offers "Weather: random" and the seven kinds; a choice holds un
 - Bare: live parts, insulators, screens, handles, ladders and tools; everything under a roof (a map of the highest roof over each 0.1 m of the site); the transformers with radiators and bushings, whose warmth melts it.
 - A station is wiped within 3 seconds, by the same rule as the ash: when its snowfall stops after the question, or when it becomes the current one without a question.
 - Outside the fence snow and ash lie on the upper and lit leaves of bushes and trees (by the place in the plant's picture) and on the building's roof with a calm rim (5 to 8 cm of snow, in long waves, shaded at its lower edge); the grass at the edge of the road is covered like the meadow.
+- On the lines what a part is decides, not where it is (Godot T-464, Unity T-472, `SnowPlan.Holds(LineKind)`): the towers' steel may be white, every wire and insulator string stays bare. Ash lies on all of them, as on every insulator. Rain does not darken wires and insulators, so the line keeps the colours of the station's parts.
 - It has no height, so distances, footprints and rules stay as they are. In the thermographic picture the snowy top of a housing has the air's temperature; as the station is wiped clean it shows its own again.
 
 **Shimmering air (T-459).** `HeatShimmer` (pure) and `ShimmerView`: in extreme heat the picture sways by at most 0.0016 of its height (under 2 of 1080 lines) where the view passes through
@@ -181,12 +182,14 @@ person or the plant.
 | Extreme heat | a quiet dry wind, a few insects far away |
 | Normal, haze | none |
 
-- **Steps** in every weather, very quiet, when the drawn foot comes down: gravel, paving, wet ground, snow (only where it lies), ash, and rungs on a ladder. In a headset by the length of a step.
+- **Steps** in every weather, about as loud as steady rain (T-473), when the drawn foot comes down: gravel, paving, wet ground, snow (only where it lies), ash, and rungs on a ladder. In a headset by the length of a step.
 - **What warns wins, as the ear hears it.** All levels are A-weighted, because the hum is deep and the ear is most sensitive where rain is. In the vicinity zone weather and a step together are at least
   6 dB(A) below the hum or the buzz. The weather fades towards that as one walks in: near 24 kV parts the change begins about 4 m away, at the transformer about 6 m, and is complete before the zone begins.
   Close to live 24 kV parts heavy rain is therefore almost gone.
-- **Warnings.** Rain, snow, heat and ash, with a step and the worker's voice, are at least 6 dB(A) below the quietest warning (the 660 Hz beep). All weather also gives way for 0.7 s after a warning, a violation or an
-  electrocution, and as long as the siren runs. The storm's wind and rain are louder than the beep and drop below it by 6 dB(A) only within a few hundredths of a second. Thunder never gives way.
+- **Warnings.** The quietest warning is the 660 Hz beep. In its loudest moment it is about 5 dB(A) above rain or ash with a step, 7 dB(A) or more above snow or heat with a step, and with the
+  [worker's voice](worker-mood.md) as well still about 2 dB(A). It lasts 0.1 s and fades from its first sample, so nothing can give way in time for it. Weather and steps give way for 0.7 s after a warning, a violation or an
+  electrocution, and as long as the siren runs: that helps the longer sounds and the time after the beep. The storm's wind and rain are louder than the beep; they give way within a tenth of a second, in time for the
+  second tone of a violation. Thunder never gives way.
 - **Nothing sounds like something else:** nothing deep (thunder), no 50 or 100 Hz rhythm (a buzz), no steady tone of an alarm. A test measures it, and that the loops have no seam.
 - M mutes everything. The start screen, a pause and the report are without weather; behind a question or the inventory it goes on, except in the storm, which stands still there.
 - For Unity and Unreal: `WeatherSounds` (loops), `WeatherAmbience` (volumes), `StepSounds` and `StepClock` (`Footsteps.cs`) in `godot/src/Audio/Synth` are pure C# 9; `WeatherSoundTests` holds the numbers. Only `StepGround`

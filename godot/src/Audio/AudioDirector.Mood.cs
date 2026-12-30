@@ -12,7 +12,7 @@ namespace HvGame.Audio
     public partial class AudioDirector
     {
         private AudioStreamPlayer? _mouth;
-        private WorkerMood? _voiceOf;
+        private (WorkerMood Mood, bool Masked)? _voiceOf;
         private AudioStreamWav[] _voice = Array.Empty<AudioStreamWav>();
 
         /// <summary>The worker hums or mumbles now: for tests.</summary>
@@ -22,10 +22,10 @@ namespace HvGame.Audio
         public void Prepare(MoodVoice voice)
         {
             _mouth?.Stop();
-            if (voice is { HasVoice: true, Mood: { } mood } && mood != _voiceOf)
+            if (voice is { HasVoice: true, Mood: { } mood } && _voiceOf != (mood, voice.Masked))
             {
-                _voiceOf = mood;
-                _voice = Enumerable.Range(0, voice.Count).Select(i => Stream(MoodVoice.Render(mood, i))).ToArray();
+                _voiceOf = (mood, voice.Masked);
+                _voice = Enumerable.Range(0, voice.Count).Select(i => Stream(MoodVoice.Render(mood, i, voice.Masked))).ToArray();
             }
         }
 

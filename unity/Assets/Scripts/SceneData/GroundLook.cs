@@ -26,6 +26,9 @@ namespace HvGame.SceneData
         /// <summary>The buildings and all other solid things outside.</summary>
         Walls,
 
+        /// <summary>Wires and insulators of the lines outside: wet or with ash as <see cref="Walls"/>, but never snowy.</summary>
+        Line,
+
         /// <summary>Trees, bushes and tall grass.</summary>
         Plants,
     }
@@ -147,17 +150,21 @@ namespace HvGame.SceneData
                 GroundKind.Slab => (0.9, 0, 0.45, 0.8),
                 GroundKind.Grass => (0.6, 0.15, 1.05, 0.7),
                 GroundKind.Walls => (0.4, 0, 0.9, 0.9),
+                GroundKind.Line => (0.4, 0, 0, 0.9),
                 GroundKind.Plants => (0.5, 0, 0.6, 0.6),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
             };
             return (air.Wetness * wet, air.Puddles * puddles, Math.Min(air.Snow * snow, 1), air.Ash * ash);
         }
 
+        /// <summary>The ground that a part of an overhead line is drawn as, by what it is. Version 3 has steel as <c>Land</c>, which is <see cref="GroundKind.Walls"/> here.</summary>
+        public static GroundKind Of(LineKind kind) => SnowPlan.Holds(kind) ? GroundKind.Walls : GroundKind.Line;
+
         /// <summary>The factor on the colour of a kind of ground, linear: darker when wet, bleached in the heat.</summary>
         public static Point3 Tint(Atmosphere air, GroundKind kind)
         {
             var share = On(air, kind).Wet;
-            var wet = kind is GroundKind.Walls or GroundKind.Plants ? 1 + (WetShareAbove - 1) * share : Math.Pow(WetShare, share);
+            var wet = kind is GroundKind.Walls or GroundKind.Line or GroundKind.Plants ? 1 + (WetShareAbove - 1) * share : Math.Pow(WetShare, share);
             var dry = kind switch
             {
                 GroundKind.Grass => air.DryGrass,

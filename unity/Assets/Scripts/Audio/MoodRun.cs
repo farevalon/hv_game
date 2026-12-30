@@ -32,12 +32,13 @@ namespace HvGame.Game
         /// <summary>Gestures and posture.</summary>
         public MoodBody Body { get; }
 
-        /// <summary>The voice's part of a frame, with the feet at (<paramref name="x"/>, <paramref name="z"/>).</summary>
+        /// <summary>The voice's part of a frame, with the feet at (<paramref name="x"/>, <paramref name="z"/>). In ash he speaks only with the dust mask on.</summary>
         public void Speak(double x, double z, bool dialog, double dt)
         {
             var hush = Calm.Now(x, z, false, dialog ? 0 : dt);
             _hush = hush;
-            Voice.Tick(dt, With(hush, dialog));
+            hush = With(hush, dialog);
+            Voice.Tick(dt, hush == Hush.None && Voice.Masked && !WorkerLook.MaskOn(_game.Equipped.Contains, true) ? Hush.Unmasked : hush);
             if (Voice.Began)
             {
                 Body.Speaks();

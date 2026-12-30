@@ -343,24 +343,31 @@ namespace HvGame.World
         }
 
         /// <summary>
-        /// The colour of a corner of <see cref="Draw"/> as the renderer must get it. Godot's Compatibility renderer takes every surface colour as sRGB and makes it linear
+        /// The colour of a corner of <see cref="Draw"/> or of the 24 kV line as the renderer must get it. Godot's Compatibility renderer takes every surface colour as sRGB and makes it linear
         /// itself, so the linear colours of a <see cref="SceneryMesh"/> come out much too dark (measured: T-459, <c>SceneLightTests</c>). Corrected for the building's
-        /// roof, rain pipe and frames, which looked black; the rest was tuned by its pictures. The scene data keeps the linear colours.
+        /// roof, rain pipe and frames, which looked black, and for the whole 24 kV line, whose parts have the colours of the stations' (T-464); the rest was tuned by its pictures. The scene data keeps the linear colours.
         /// </summary>
         public static Vector3 ForTheRenderer(Vector3 colour)
         {
-            foreach (var (rgb, shade) in new[] { (RoofEdge, 1.0), (Roof, 1.0), (RoofEdge, UnderRoof) })
+            foreach (var (meant, gain) in Corrected)
             {
-                if (Vector3.Distance(colour, SceneryMesh.Colour(rgb, shade)) < 1e-5f)
+                if (Vector3.Distance(colour, meant) < 1e-5f)
                 {
                     static float Encode(float c) => (float)(c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055);
-                    return new Vector3(Encode(colour.X), Encode(colour.Y), Encode(colour.Z));
+                    return new Vector3(Encode(colour.X * gain), Encode(colour.Y * gain), Encode(colour.Z * gain));
                 }
             }
             return colour;
         }
 
         private const double UnderRoof = 0.7;
+
+        // The stations' copper glows a little and mirrors the sky, as their porcelain does. This one dull material cannot, so these two are lighter instead.
+        private static readonly (Vector3 Colour, float Gain)[] Corrected =
+        {
+            (SceneryMesh.Colour(RoofEdge), 1), (SceneryMesh.Colour(Roof), 1), (SceneryMesh.Colour(RoofEdge, UnderRoof), 1), (SceneryMesh.Colour(PowerLines.SteelColour), 1),
+            (SceneryMesh.Colour(PowerLines.WireColour), 1), (SceneryMesh.Colour(SitePlan.LiveColour), 1.75f), (SceneryMesh.Colour(SitePlan.InsulatorColour), 1.6f),
+        };
 
         /// <summary>How much lighter the plaster is than the slabs' concrete (0.2).</summary>
         public const float WallGain = 3.6f;

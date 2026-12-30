@@ -8,6 +8,19 @@ using static HvGame.World.SiteDimensions;
 
 namespace HvGame.World
 {
+    /// <summary>What a drawn part of a line is; it decides whether snow lies on it (<see cref="SnowPlan.Holds(LineKind)"/>).</summary>
+    public enum LineKind
+    {
+        /// <summary>The lattice towers.</summary>
+        Steel,
+
+        /// <summary>Every wire: the live phases and jumpers, and the earth wire.</summary>
+        Conductor,
+
+        /// <summary>The strings of insulator sheds.</summary>
+        Insulator,
+    }
+
     /// <summary>
     /// The overhead lines (T-380): the 24 kV line that feeds the section, from the horizon over four lattice towers and the
     /// south fence to the portal, where jumpers join it to the conductors of transformer T1, and a 110 kV line far away in the
@@ -66,6 +79,9 @@ namespace HvGame.World
 
         /// <summary>A string of insulator sheds.</summary>
         public readonly record struct InsulatorString(Vector3 From, Vector3 To, double DiameterM);
+
+        /// <summary>One drawn part: its name, what it is, a point on it and how to draw it.</summary>
+        public sealed record Part(string Name, LineKind Kind, Vector3 At, Action<SceneryMesh> Draw);
 
         private readonly List<Tower> _towers = new();
         private readonly List<Wire> _wires = new();
@@ -169,41 +185,52 @@ namespace HvGame.World
         public static float Thickness(Vector3 p, double real) =>
             (float)Math.Max(real, ThicknessPerM * Math.Sqrt(p.X * p.X + p.Z * p.Z));
 
+        /// <summary>Everything that is drawn: towers, insulators, wires.</summary>
+        public IEnumerable<Part> Parts =>
+            _towers.Select(t => new Part("Tower", LineKind.Steel, t.At(0, t.HeightM), m => DrawTower(m, t, SceneryMesh.Colour(SteelColour))))
+                .Concat(_strings.Select(s => new Part("Insulator string", LineKind.Insulator, s.From, m => DrawString(m, s))))
+                .Concat(_wires.Select(w => new Part(w.Name, LineKind.Conductor, w.From, m => DrawWire(m, w))));
+
         /// <summary>Adds the line to <paramref name="mesh"/>.</summary>
-        public void Draw(SceneryMesh mesh)
+        public void Draw(SceneryMesh mesh) => Draw(_ => mesh);
+
+        /// <summary>Adds each part of the line to the mesh that <paramref name="into"/> gives for its kind.</summary>
+        public void Draw(Func<LineKind, SceneryMesh> into)
         {
-            DrawStill(mesh);
-            foreach (var wire in _wires)
+            foreach (var part in Parts)
             {
-                mesh.Rod(wire.Points, p => Thickness(p, wire.Live ? 0.03 : 0.02), SceneryMesh.Colour(wire.Live ? _phase : WireColour));
+                part.Draw(into(part.Kind));
             }
         }
+
+        private void DrawWire(SceneryMesh mesh, Wire wire) =>
+            mesh.Rod(wire.Points, p => Thickness(p, wire.Live ? 0.03 : 0.02), SceneryMesh.Colour(wire.Live ? _phase : WireColour));
 
         /// <summary>Adds only the conductors, which the load current warms.</summary>
         public void DrawPhases(SceneryMesh mesh)
         {
             foreach (var wire in _wires.Where(w => w.Live))
             {
-                mesh.Rod(wire.Points, p => Thickness(p, 0.03), SceneryMesh.Colour(_phase));
+                DrawWire(mesh, wire);
             }
         }
 
         /// <summary>Adds the towers and insulators.</summary>
         public void DrawStill(SceneryMesh mesh)
         {
-            var steel = SceneryMesh.Colour(SteelColour);
-            foreach (var tower in _towers)
+            foreach (var part in Parts.Where(p => p.Kind != LineKind.Conductor))
             {
-                DrawTower(mesh, tower, steel);
+                part.Draw(mesh);
             }
-            foreach (var s in _strings)
-            {
-                var close = s.From.Length() < 40;
-                var rings = close ? 9 : 2; // wide and narrow in turn: four sheds
-                var points = Enumerable.Range(0, rings).Select(i => Vector3.Lerp(s.From, s.To, i / (rings - 1f))).ToList();
-                var at = 0;
-                mesh.Rod(points, _ => (float)(s.DiameterM * (!close ? 1 : at++ % 8 == 0 ? 0.1 : at % 2 == 1 ? 0.4 : 1)), SceneryMesh.Colour(SitePlan.InsulatorColour), close ? 6 : 3);
-            }
+        }
+
+        private static void DrawString(SceneryMesh mesh, InsulatorString s)
+        {
+            var close = s.From.Length() < 40;
+            var rings = close ? 9 : 2; // wide and narrow in turn: four sheds
+            var points = Enumerable.Range(0, rings).Select(i => Vector3.Lerp(s.From, s.To, i / (rings - 1f))).ToList();
+            var at = 0;
+            mesh.Rod(points, _ => (float)(s.DiameterM * (!close ? 1 : at++ % 8 == 0 ? 0.1 : at % 2 == 1 ? 0.4 : 1)), SceneryMesh.Colour(SitePlan.InsulatorColour), close ? 6 : 3);
         }
 
         private static void DrawTower(SceneryMesh mesh, Tower tower, Vector3 steel)

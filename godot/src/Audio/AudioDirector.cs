@@ -192,7 +192,7 @@ namespace HvGame.Audio
             }
         }
 
-        /// <summary>The worker's steps (T-459, <see cref="StepClock"/>, <see cref="StepSounds"/>): very quiet, and quieter still beside a sound that warns.</summary>
+        /// <summary>The worker's steps (T-459, <see cref="StepClock"/>, <see cref="StepSounds"/>): about as loud as steady rain, and quieter beside a sound that warns.</summary>
         public void Steps(double x, double z, double height, (double Left, double Right)? ankles, double wet, bool counts, double dt)
         {
             if (_ground == null || !_clock.Tick(dt, x, z, height, ankles, counts, out var rung))

@@ -20,6 +20,16 @@ namespace HvGame.GodotTests
             return Enumerable.Range(0, Math.Max(1, (clip.Length - window) / 512 + 1)).Max(i => Part(clip, 512 * i, window));
         }
 
+        /// <summary>The 20 ms from second <paramref name="at"/> on: for a sound that fades so fast that <see cref="Loudest"/> would mix loud and quiet.</summary>
+        public static double Moment(float[] clip, double at = 0) =>
+            Part(clip.Skip((int)(at * SoundSynth.SampleRate)).Take(Moment20).ToArray(), 0, 2048) * Math.Sqrt(2048.0 / Moment20);
+
+        /// <summary>The loudest 20 ms.</summary>
+        public static double LoudestMoment(float[] clip) =>
+            Enumerable.Range(0, Math.Max(1, clip.Length / (Moment20 / 4) - 3)).Max(i => Moment(clip, i * 0.005));
+
+        private const int Moment20 = SoundSynth.SampleRate / 50;
+
         /// <summary>The factor of the A-weighting at <paramref name="f"/> Hz; 1 at 1 kHz.</summary>
         public static double Weight(double f)
         {

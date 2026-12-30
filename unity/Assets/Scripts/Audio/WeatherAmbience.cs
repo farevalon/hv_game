@@ -15,8 +15,8 @@ namespace HvGame.Game
     public sealed class WeatherAmbience
     {
         /// <summary>
-        /// Steady rain: with a step and the worker's voice on top still 6 dB below the quietest warning, the beep at 660 Hz (0.028 in its loudest
-        /// moment). Tested with the rendered sounds.
+        /// Steady rain: with a step on top about 5 dB below the quietest warning, the beep at 660 Hz (0.028 in its loudest moment). That beep is over
+        /// before the weather can make way; making way helps the longer sounds. Tested with the rendered sounds.
         /// </summary>
         public const double RainLevel = 0.0104;
 
@@ -27,7 +27,7 @@ namespace HvGame.Game
         public const double DripPeak = 0.03, InsectPeak = 0.006;
 
         /// <summary>The storm's wind and rain together and the ash fall, at their strongest, and the loudest step.</summary>
-        public const double StormLevel = 0.045, AshLevel = 0.0099, StepLevel = 0.0055;
+        public const double StormLevel = 0.045, AshLevel = 0.0099, StepLevel = 0.0105;
 
         /// <summary>The hum and the 24 kV buzz at gain 1 (<see cref="SoundSynth.Hum"/>, <see cref="SoundSynth.Buzz"/>). The hum is deep: the ear hears a fifth of it.</summary>
         public const double HumLevel = 0.018, BuzzLevel = 0.0058;
@@ -45,10 +45,10 @@ namespace HvGame.Game
         public const double FadeS = 3;
 
         /// <summary>
-        /// While the worker hums or mumbles the weather is at most this share of his voice, 3 dB(A) below: it dips in the first time before he begins, and comes
+        /// While the worker hums or mumbles the weather is at most this share of his voice, 9 dB(A) below: it dips in the first time before he begins, and comes
         /// back in the second, seconds.
         /// </summary>
-        public const double VoiceShare = 0.7, DipS = 0.3, BackS = 0.6;
+        public const double VoiceShare = 0.35, DipS = 0.3, BackS = 0.6;
 
         private static readonly HashSet<string> Cues = new HashSet<string> { "warning", "violation", "zap", "outage", "whoosh" };
 
@@ -109,7 +109,7 @@ namespace HvGame.Game
         /// <summary>
         /// One frame. <paramref name="stopped"/>: the rain has stopped for the work at this station; <paramref name="roof"/>: 0 in the open, 1 under
         /// the canopy; <paramref name="hushed"/>: start screen, pause or report; <paramref name="sources"/>: hum and buzz with their gains now;
-        /// <paramref name="voice"/>: the worker's voice comes or is there; <paramref name="storm"/>: how much of the storm is heard now, 0-1.
+        /// <paramref name="voice"/>: the worker's voice comes or is there; <paramref name="storm"/>: how much of a thunderstorm is heard now, 0-1; other weather ignores it.
         /// </summary>
         public void Tick(double dt, bool stopped, double roof, bool hushed, bool siren, IReadOnlyList<(string Kind, double Gain)> sources,
             bool voice = false, double storm = 1)
@@ -127,7 +127,7 @@ namespace HvGame.Game
             _voice = Math.Max(0, Math.Min(1, _voice + (voice ? dt / DipS : -dt / BackS)));
             if (voice || _voice <= 0) // on the way back it keeps what it had
             {
-                var now = _weather == "heavy_rain" ? _falls * Math.Sqrt((1 - _roof) * RainLevel * RainLevel + _roof * RoofLevel * RoofLevel) : Level * storm;
+                var now = _weather == "heavy_rain" ? _falls * Math.Sqrt((1 - _roof) * RainLevel * RainLevel + _roof * RoofLevel * RoofLevel) : Level * (_weather == "thunderstorm" ? storm : 1);
                 _deep = Math.Min(1, VoiceShare * MoodSounds.Ear / Math.Max(1e-9, now));
             }
             _under = Math.Pow(_deep, _voice * _voice * (3 - 2 * _voice));

@@ -282,6 +282,48 @@ public class SceneLightTests
         Assert.That(Surroundings.ForTheRenderer(other), Is.EqualTo(other), "nothing else changes");
     }
 
+    /// <summary>
+    /// T-464: the same double conversion made the 24 kV line's insulators almost black and its live wires dark red (CI's picture of the snow, 52698642957), beside the
+    /// brown and orange of the stations' parts that they are joined to. On a side that faces south they now look alike in every weather.
+    /// </summary>
+    [Test]
+    public void TheLineHasTheColoursOfTheStations()
+    {
+        double[] Shows(double[] albedo, (double Roughness, double Metallic, double Specular) gloss, uint glow, WeatherLook look)
+        {
+            var (shade, _) = Light(0xffffff, albedo, 1 - gloss.Metallic, gloss.Roughness, South, FromSouth,
+                new Lighting(look.SunStrength, SceneLight.SkyShare, look.Fill, gloss.Specular), look);
+            return Godot(shade.Zip(Colour(glow), (a, b) => a + b).ToArray(), null);
+        }
+        double[] OnTheLine(uint rgb, bool corrected, LineKind kind, WeatherLook look)
+        {
+            var c = SceneryMesh.Colour(rgb);
+            c = corrected ? Surroundings.ForTheRenderer(c) : c;
+            var cover = GroundCover.On(look, GroundCover.Of(kind));
+            return Shows(Times(new[] { Decode(c.X), Decode(c.Y), Decode(c.Z) }, cover.Tint, 1 - 0.44 * cover.Wet), (0.9, 0, SceneLight.Specular), 0, look);
+        }
+        double[] AtAStation(Look part, WeatherLook look) => Shows(Colour(part.Colour), part.Gloss, part.Emission, look);
+        foreach (var id in WeatherLook.Ids)
+        {
+            var look = WeatherLook.Of(id);
+            foreach (var (part, kind) in new[] { (Look.Insulator, LineKind.Insulator), (Look.Live, LineKind.Conductor) })
+            {
+                var (meant, now, old) = (AtAStation(part, look), OnTheLine(part.Colour, true, kind, look), OnTheLine(part.Colour, false, kind, look));
+                TestContext.Out.WriteLine($"{id}, {kind}: station {string.Join(" ", meant)}, line {string.Join(" ", now)}, before {string.Join(" ", old)}");
+                Assert.That(now, Is.EqualTo(meant).Within(36.0), $"{id}, {kind}"); // most: the blue of the sky in the porcelain
+                Assert.That(Grey(now), Is.EqualTo(Grey(meant)).Within(23.0), $"{id}, {kind}");
+                Assert.That(Grey(meant) - Grey(old), Is.GreaterThan(35), $"{id}, {kind}: the old state is told apart");
+            }
+            foreach (var (rgb, kind) in new[] { (PowerLines.WireColour, LineKind.Conductor), (PowerLines.SteelColour, LineKind.Steel) })
+            {
+                var (now, old) = (OnTheLine(rgb, true, kind, look), OnTheLine(rgb, false, kind, look));
+                TestContext.Out.WriteLine($"{id}, {kind} {rgb:x}: line {string.Join(" ", now)}, before {string.Join(" ", old)}");
+                Assert.That(Grey(now), Is.InRange(rgb == PowerLines.WireColour ? 25 : 38, Grey(Shown("galvanised steel", look))), $"{id}: gray, not black, and no lighter than the portal");
+                Assert.That(now.Max() - now.Min(), Is.LessThan(24), $"{id}: gray");
+            }
+        }
+    }
+
     private static double Grey(double[] c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
     /// <summary>Every weather is lit so that equipment can be told apart: not lost in the dark, not burnt out, in sun and shade.</summary>

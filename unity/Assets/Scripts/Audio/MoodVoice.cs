@@ -9,12 +9,12 @@ namespace HvGame.Game
 {
     /// <summary>
     /// When the worker hums or mumbles (T-471): now and then, irregularly, only while nothing disturbs (<see cref="MoodCalm"/>), and he breaks off at
-    /// once when something does. Quiet has no voice, and in ash nobody has one: through the mask it could be taken for trouble breathing. Pure.
+    /// once when something does. Quiet has no voice. In ash the voices are the same ones through the dust mask (<see cref="MoodSounds.Muffle"/>, T-473). Pure.
     /// </summary>
     public sealed class MoodVoice
     {
         /// <summary>The first sound comes after this time of play, and between two there is this much, seconds.</summary>
-        public const double FirstS = 8, FirstMoreS = 10, RestS = 40, RestMoreS = 35;
+        public const double FirstS = 4, FirstMoreS = 4, RestS = 15, RestMoreS = 15;
 
         /// <summary>It has been calm for this long before he begins, seconds.</summary>
         public const double CalmS = 2;
@@ -25,7 +25,7 @@ namespace HvGame.Game
         /// <summary>The weather begins to dip this long before he begins: a little more than <see cref="WeatherAmbience.DipS"/>, seconds.</summary>
         public const double LeadS = WeatherAmbience.DipS + 0.05;
 
-        /// <summary>The weather without a voice.</summary>
+        /// <summary>The weather in which he speaks through the dust mask.</summary>
         public const string Ash = "volcanic_ash";
 
         private readonly double[] _lengths;
@@ -39,12 +39,16 @@ namespace HvGame.Game
         {
             Mood = mood;
             _random = random;
-            _lengths = weather == Ash || !MoodChoice.ShowsIn(weather) ? Array.Empty<double>() : Lengths(mood);
+            Masked = weather == Ash;
+            _lengths = !MoodChoice.ShowsIn(weather) ? Array.Empty<double>() : Lengths(mood);
             _wait = FirstS + FirstMoreS * random.NextDouble();
         }
 
         /// <summary>The mood, or null for none.</summary>
         public WorkerMood? Mood { get; }
+
+        /// <summary>His voice comes through the dust mask in this run.</summary>
+        public bool Masked { get; }
 
         /// <summary>He can be heard in this run at all.</summary>
         public bool HasVoice => _lengths.Length > 0;
@@ -94,8 +98,9 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>The samples of sound <paramref name="index"/> of <paramref name="mood"/>.</summary>
-        public static float[] Render(WorkerMood mood, int index) => mood == WorkerMood.Cheerful ? MoodSounds.Hum(index) : Mumbling.Render(index);
+        /// <summary>The samples of sound <paramref name="index"/> of <paramref name="mood"/>; <paramref name="mask"/>: through the dust mask.</summary>
+        public static float[] Render(WorkerMood mood, int index, bool mask = false) =>
+            mood == WorkerMood.Cheerful ? MoodSounds.Hum(index, mask: mask) : Mumbling.Render(index, mask: mask);
 
         // Every sound once before one comes again, and never the same twice in a row.
         private int Next()

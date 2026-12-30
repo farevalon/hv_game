@@ -14,7 +14,7 @@ namespace HvGame.GodotTests
     {
         private const double Dt = 1.0 / 60;
 
-        private static readonly string[] Loud = { "heavy_rain", "thunderstorm", "extreme_heat", "snow" };
+        private static readonly string[] Extreme = { "heavy_rain", "thunderstorm", "extreme_heat", "snow", "volcanic_ash" };
 
         /// <summary>The bot needs no time to read or walk: a person has this much more between two of its frames.</summary>
         private const double Slower = 25;
@@ -48,7 +48,7 @@ namespace HvGame.GodotTests
                     {
                         var kase = (Case)e.Args[0]!;
                         WorkerMove? expected = kase.Id == "C10" ? null
-                            : !Loud.Append("volcanic_ash").Contains(weather) ? WorkerMove.ThumbsUp
+                            : !Extreme.Contains(weather) ? WorkerMove.ThumbsUp
                             : kase.Id.StartsWith('E') || mood != WorkerMood.Cheerful ? WorkerMove.Nod : WorkerMove.GoodJob;
                         Assert.That(MoodRun.AfterStation(game, run), Is.EqualTo(expected), $"{weather}, seed {seed}: after {kase.Id}, {mood}");
                         silent.Add("after " + kase.Id);
@@ -81,11 +81,11 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void EveryExtremeWeatherLetsHimBeHeardInAFullRun([ValueSource(nameof(Loud))] string weather, [Values(WorkerMood.Cheerful, WorkerMood.Grumpy)] WorkerMood mood,
+        public void EveryExtremeWeatherLetsHimBeHeardInAFullRun([ValueSource(nameof(Extreme))] string weather, [Values(WorkerMood.Cheerful, WorkerMood.Grumpy)] WorkerMood mood,
             [Values(1, 42)] long seed)
         {
             var (sounds, gestures, _) = Play(seed, "v2.0", weather, mood);
-            Assert.That(sounds, Is.InRange(1, 40));
+            Assert.That(sounds, Is.InRange(2, 80));
             Assert.That(gestures, Is.Positive);
         }
 
@@ -116,13 +116,13 @@ namespace HvGame.GodotTests
         }
 
         [Test]
-        public void QuietHasNoVoiceAndInAshNobodyHas()
+        public void QuietHasNoVoiceAndInAshTheOthersSpeakThroughTheMask()
         {
             Assert.That(Play(1, "v2.0", "extreme_heat", WorkerMood.Quiet) is (0, > 0, _));
             foreach (var mood in Enum.GetValues<WorkerMood>())
             {
-                Assert.That(new MoodVoice(mood, "volcanic_ash", new Random(1)).HasVoice, Is.False);
-                Assert.That(Play(1, "v2.0", "volcanic_ash", mood) is (0, > 0, _));
+                var (ash, rain) = (new MoodVoice(mood, "volcanic_ash", new Random(1)), new MoodVoice(mood, "heavy_rain", new Random(1)));
+                Assert.That((ash.HasVoice, ash.Masked, rain.Masked, ash.Count), Is.EqualTo((mood != WorkerMood.Quiet, true, false, rain.Count)));
             }
             Assert.That(new MoodVoice(null, "snow", new Random(1)).HasVoice, Is.False, "a scripted run has no mood");
         }
@@ -268,8 +268,9 @@ namespace HvGame.GodotTests
             Assert.Multiple(() =>
             {
                 Assert.That(began[0], Is.InRange(MoodVoice.FirstS, MoodVoice.FirstS + MoodVoice.FirstMoreS + MoodVoice.LeadS + 0.1));
-                Assert.That(gaps.Min(), Is.GreaterThan(40));
-                Assert.That(gaps.Max() - gaps.Min(), Is.GreaterThan(10), "irregular");
+                Assert.That(gaps.Min(), Is.GreaterThan(MoodVoice.RestS));
+                Assert.That(gaps.Max() - gaps.Min(), Is.GreaterThan(8), "irregular");
+                Assert.That(gaps.Max(), Is.LessThan(35), "often enough: rest, lead and the sound itself");
                 Assert.That(played.Zip(played.Skip(1)).All(p => p.First != p.Second), "never the same twice in a row");
                 Assert.That(played.Distinct().Count(), Is.EqualTo(MoodSounds.Tunes.Count));
             });
@@ -284,6 +285,41 @@ namespace HvGame.GodotTests
                 voice.Tick(0, Hush.Dialog);
             }
             Assert.That((voice.Playing, voice.Level), Is.EqualTo(((int?)null, 0.0)));
+        }
+
+        [Test]
+        public void InAshHeSpeaksOnlyWithTheMaskOn([Values(WorkerMood.Cheerful, WorkerMood.Grumpy)] WorkerMood mood)
+        {
+            foreach (var weather in new[] { "volcanic_ash", "snow" })
+            {
+                var game = Plan(weather).Game;
+                using var run = new MoodRun(game, mood, new Random(3));
+                var (x, z) = Quiet(game);
+                int Heard(double seconds)
+                {
+                    var began = 0;
+                    for (var t = 0.0; t < seconds; t += Dt)
+                    {
+                        run.Speak(x, z, false, Dt);
+                        began += run.Voice.Began ? 1 : 0;
+                    }
+                    return began;
+                }
+                game.Equipped.Add("face_shield"); // the picture shows no mask under it
+                Assert.That(Heard(60) > 0, Is.EqualTo(weather != "volcanic_ash"), $"{weather}: behind the face shield");
+                game.Equipped.Remove("face_shield");
+                Assert.That(Heard(60), Is.Positive, $"{weather}: without it");
+                for (var i = 0; i < 3600 && !run.Voice.Began; i++)
+                {
+                    run.Speak(x, z, false, Dt);
+                }
+                game.Equipped.Add("face_shield");
+                for (var i = 0; i < 4; i++)
+                {
+                    run.Speak(x, z, false, Dt);
+                }
+                Assert.That(run.Voice.Playing == null, Is.EqualTo(weather == "volcanic_ash"), $"{weather}: he takes the mask off while he speaks");
+            }
         }
 
         [Test]

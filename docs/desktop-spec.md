@@ -141,10 +141,10 @@ thunder some seconds later. A cloud brightens by less than a tenth of full brigh
 Hum of the transformer and buzz of 24 kV parts by distance and direction, its fans when it overheats, siren, switching, arc, fall, extinguisher, outage, and short tones for
 warning, violation, success and click. In the thunderstorm thunder that rolls without a crack, wind and rain, softer in the van; in the ash fall one soft breath of air and
 **no rumble**, because thunder means "stop work". Heavy rain: even rain, duller under the canopy, dripping water after it has stopped; snow: a very quiet wind; extreme heat: a quiet dry wind and a few far insects;
-normal and haze: none. Very quiet steps in every weather, in time with the feet (gravel, paving, wet, snow, ash, ladder). What warns is at least 6 dB(A) louder than rain, snow, heat and ash, always A-weighted: warnings everywhere, hum and buzz in the vicinity zone, towards which all weather fades. The storm's wind and rain drop below a warning within a few hundredths of a second, see [Weather](weather.md).
+normal and haze: none. Steps in every weather, about as loud as steady rain, in time with the feet (gravel, paving, wet, snow, ash, ladder). Levels are always A-weighted: the shortest warning, a beep of 0.1 s, is in its loudest moment about 5 dB(A) or more above rain, snow, heat or ash with a step, and about 2 dB(A) with the worker's voice as well; for longer warnings and after the beep weather, steps and voice give way; hum and buzz are 6 dB(A) louder in the vicinity zone, towards which all weather fades. The storm's wind and rain are louder than the beep and give way within a tenth of a second, see [Weather](weather.md).
 M mutes everything; a pause silences the weather.
 
-**The worker's mood** (quiet, cheerful, grumpy) shows only in heavy rain, thunderstorm, extreme heat, snow and ash: gestures, humming or unintelligible mumbling, no bubble and no text. The weather dips softly while he hums or mumbles. He is silent and
+**The worker's mood** (quiet, cheerful, grumpy) shows only in heavy rain, thunderstorm, extreme heat, snow and ash: gestures, humming or unintelligible mumbling, no bubble and no text. The weather dips softly while he hums or mumbles; in ash his voice comes through the dust mask, and only while he wears it. He breaks off within 0.06 s for a warning. He is silent and
 still near danger. It is for the eye and the ear only and never comes from the seed. See [The worker's mood](worker-mood.md).
 
 ## 10. Graphics and speed

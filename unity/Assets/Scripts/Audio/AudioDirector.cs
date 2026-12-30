@@ -61,7 +61,7 @@ namespace HvGame.Game
         private StepGround? _ground;
         private AudioSource? _mouth;
         private AudioClip[] _voice = Array.Empty<AudioClip>();
-        private HvGame.SceneData.WorkerMood? _voiceOf;
+        private (HvGame.SceneData.WorkerMood Mood, bool Masked)? _voiceOf;
 
         /// <summary>Whether sound is off (M).</summary>
         public bool Muted { get; private set; }
@@ -312,7 +312,7 @@ namespace HvGame.Game
         }
 
         /// <summary>
-        /// The worker's steps (T-471, <see cref="StepClock"/>, <see cref="StepSounds"/>): very quiet, and quieter still beside a sound that warns.
+        /// The worker's steps (T-471, <see cref="StepClock"/>, <see cref="StepSounds"/>): quiet, and quieter still beside a sound that warns.
         /// <paramref name="ankles"/>: the drawn feet's heights, or null; <paramref name="wet"/>: how wet the storm has made the ground.
         /// </summary>
         public void Steps(double x, double z, double height, (double Left, double Right)? ankles, double wet, bool counts, float dt)
@@ -336,14 +336,14 @@ namespace HvGame.Game
             {
                 _mouth.Stop();
             }
-            if (!voice.HasVoice || voice.Mood is not { } mood || mood == _voiceOf)
+            if (!voice.HasVoice || voice.Mood is not { } mood || _voiceOf == (mood, voice.Masked))
             {
                 return;
             }
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            _voiceOf = mood;
+            _voiceOf = (mood, voice.Masked);
             FreeVoice();
-            var clips = Enumerable.Range(0, voice.Count).AsParallel().AsOrdered().Select(i => MoodVoice.Render(mood, i)).ToList();
+            var clips = Enumerable.Range(0, voice.Count).AsParallel().AsOrdered().Select(i => MoodVoice.Render(mood, i, voice.Masked)).ToList();
             _voice = clips.Select((c, i) => MakeClip($"{HvGame.SceneData.MoodChoice.IdOf(mood)} {i}", c)).ToArray();
             _mouth ??= NewSource("Worker's voice");
             _mouth.mute = Muted;

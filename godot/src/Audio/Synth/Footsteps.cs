@@ -5,7 +5,7 @@ using System.Collections.Generic;
 
 namespace HvGame.Audio
 {
-    /// <summary>The sounds of the worker's shoes (T-459), very quiet: one dull sound per ground, in four variants. Pure C# 9.</summary>
+    /// <summary>The sounds of the worker's shoes (T-459), quiet: one dull sound per ground, in four variants. Pure C# 9.</summary>
     public static class StepSounds
     {
         /// <summary>What is stepped on.</summary>
@@ -20,12 +20,18 @@ namespace HvGame.Audio
         /// <summary>The loudest 50 ms of every clip (root mean square); <see cref="Gain"/> makes it quiet.</summary>
         public const double Rms = 0.1;
 
-        /// <summary>The volume of a step: to the ear its loudest moment is at 0.003 to 0.0055, far below the warning's 0.028.</summary>
-        public static double Gain(string ground) => ground switch
+        /// <summary>
+        /// The volume of a step: on every ground its loudest moment is <see cref="WeatherAmbience.StepLevel"/> to the ear (T-473), as loud as steady
+        /// rain, so that it is heard in every weather; quieter than the worker's voice and far below the warning's 0.028.
+        /// </summary>
+        public static double Gain(string ground) => WeatherAmbience.StepLevel * ground switch
         {
-            Ash => 0.03,
-            Snow or Paving => 0.04,
-            _ => 0.05,
+            Gravel => 9.05,
+            Wet => 9.3,
+            Paving => 9.75,
+            Snow => 10.6,
+            Ash => 10.7,
+            _ => 11.95,
         };
 
         /// <summary>One step on <paramref name="ground"/>.</summary>

@@ -39,10 +39,11 @@ namespace HvGame.RuntimeTests
             AssertThat(RuntimeWorld.All<OptionButton>(main.Ui.PanelOf(Dialog.Pause)).Any(o => o.Name == "Mood")).IsFalse(); // only on the start screen
         }
 
-        [TestCase]
-        public async Task HeIsHeardAndSilentAtOnceInAPause()
+        [TestCase("extreme_heat", "cheerful")]
+        [TestCase("volcanic_ash", "grumpy")] // through the dust mask (T-473)
+        public async Task HeIsHeardAndSilentAtOnceInAPause(string weather, string mood)
         {
-            var main = AutoFree(await In("extreme_heat", "cheerful"))!;
+            var main = AutoFree(await In(weather, mood))!;
             main.Ui.Flow!.Start();
             var voice = main.Ui.Mood!.Voice;
             var feet = main.Ui.Listener!()!.Value;

@@ -295,7 +295,8 @@ namespace HvGame.Tests
             view.Refresh(0);
             Assert.IsTrue(barrier.All(r => r.gameObject.activeInHierarchy), "its snow comes with it");
             SeenWithItsCarrier();
-            Assert.AreEqual(3 + Land.Tones, With("HvGame/LandCover").Count, "meadow, edge, building, plants");
+            Assert.AreEqual(3 + Land.Tones, With("HvGame/LandCover").Count, "meadow, edge, building with towers, plants; not the line's wires and insulators (T-472)");
+            Assert.AreEqual(1, view.Land.transform.Find("Line").GetComponent<MeshRenderer>().sharedMaterials.Length, "no snow on them");
             foreach (var renderer in With("HvGame/LandCover").Where(r => r.name.StartsWith("Plants")))
             {
                 Assert.AreSame(view.Land.Leaves, renderer.sharedMaterials[1].GetTexture("_Main"));
