@@ -74,6 +74,29 @@ public class MoodSoundTests
         TestContext.Out.WriteLine($"{weather}, roof {roof}: dips at {from:0.00} s, {steepest * fps:0} dB a second");
     }
 
+    /// <summary>
+    /// The beep of a warning lasts 0.1 s and fades from its first sample, so giving way comes too late for it: what counts is its first 20 ms, against
+    /// everything at its loudest at the same time, before anything gives way. The weather has already dipped for the voice. The limit is 2.5 dB(A), because
+    /// the worst case was measured as 2.99: mumble 2 through the mask, with a step on paving. The levels were accepted by ear. Rungs of a ladder are left
+    /// out: he is silent on a ladder.
+    /// </summary>
+    [Test]
+    public void TheShortBeepIsLouderThanVoiceWeatherAndStepTogether([Values] bool mask)
+    {
+        var beep = EarLevel.Moment(SoundBank.Render("warning"));
+        var voice = Mumbles.Select(i => Mumbling.Render(i, mask: mask)).Concat(Tunes.Select(i => MoodSounds.Hum(i, mask: mask))).Max(EarLevel.LoudestMoment);
+        var step = StepSounds.Grounds.Where(g => g != StepSounds.Ladder).Max(g => Enumerable.Range(0, StepSounds.Variants).Max(v => StepSounds.Gain(g) * EarLevel.LoudestMoment(StepSounds.Render(g, v))));
+        var skies = mask ? new[] { AshSounds.Air() } : new[] { WeatherSounds.Rain, WeatherSounds.Roof, WeatherSounds.SnowWind, WeatherSounds.DryWind }
+            .Select(l => WeatherSounds.Render(l)).Append(StormSounds.Wind()).Append(StormSounds.Rain()).ToArray();
+        foreach (var sky in skies)
+        {
+            var weather = WeatherAmbience.VoiceShare * MoodSounds.Ear * EarLevel.LoudestMoment(sky) / EarLevel.Steady(sky);
+            var over = Db(beep, Math.Sqrt(voice * voice + weather * weather + step * step));
+            TestContext.Out.WriteLine($"beep {beep:0.0000}, voice {voice:0.0000}, weather {weather:0.0000}, step {step:0.0000}: {over:0.0} dB(A) over them");
+            Assert.That(over, Is.GreaterThan(2.5));
+        }
+    }
+
     [Test]
     public void AWarningWinsBecauseHeBreaksOffInItsFirstFrame([Values("heavy_rain", "volcanic_ash")] string weather, [Values(30, 60, 144)] int fps)
     {
@@ -91,9 +114,13 @@ public class MoodSoundTests
         }
         Assert.That(voice.Level, Is.EqualTo(1), "he speaks");
         var part = game.LiveParts().First();
-        game.NoPpe(part, game.Pool.Voltages[part.Voltage]); // the rules' warning
-        air.Heard("warning");
-        for (var t = 0.0; t < MoodCalm.AfterWarningS - dt; t += dt) // t: since the warning's first sample
+        var sounds = new List<string>();
+        game.On("sound", e => sounds.Add((string)e.Args[0]!));
+        game.NoPpe(part, game.Pool.Voltages[part.Voltage]);
+        Assert.That(sounds, Is.EqualTo(new[] { "violation" }), "two tones of 0.35 s, the second from 0.18 s on: long enough for giving way to help");
+        air.Heard("violation");
+        var tones = SoundBank.Render("violation");
+        for (var t = 0.0; t < MoodCalm.AfterWarningS - dt; t += dt) // t: since the sound's first sample
         {
             Frame();
             var (said, sky) = (MoodSounds.Ear * voice.Level, 1.12 * air.Level * air.Share);
@@ -103,9 +130,9 @@ public class MoodSoundTests
             {
                 Assert.That((voice.Playing, voice.Coming), Is.EqualTo(((int?)null, false)), $"silent at {t:0.000} s");
             }
-            if (t >= 0.06 && t < WeatherAmbience.CueS - dt)
+            if (t is < 0.08 or (>= 0.18 and < 0.26)) // the first 0.08 s of each tone: after that it has faded by 15 dB itself
             {
-                Assert.That(Db(Beep, Math.Sqrt(said * said + sky * sky + step * step)), Is.GreaterThan(6), $"the warning wins at {t:0.000} s");
+                Assert.That(Db(EarLevel.Moment(tones, t), Math.Sqrt(said * said + sky * sky + step * step)), Is.GreaterThan(6), $"the warning wins at {t:0.000} s");
             }
         }
     }

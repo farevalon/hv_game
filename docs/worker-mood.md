@@ -1,7 +1,7 @@
 # The worker's mood
 
 Design for T-470. The worker has a mood: **quiet, cheerful or grumpy**. It is for the eye and the ear only. No rule, point, clock or draw of a run
-depends on it, and the rules library does not know it. State: 2026-12-30, Godot (T-473: louder, more often, a voice in ash); Unity has the design since T-471 and follows the changes, Unreal in its own repository.
+depends on it, and the rules library does not know it. State: 2026-12-30, Godot (T-473: louder, more often, a voice in ash); Unity has the same, with these changes, Unreal in its own repository.
 
 **Decided by the maintainer, 2026-12-29:** the mood is special for extreme weather; there are sounds and gestures, but no speech bubble and no remarks; the grumpy
 worker mumbles close to cursing, but nobody can make out a word.
@@ -72,8 +72,9 @@ All are made by code (`godot/src/Audio/Synth`): no recording, no speech program 
 - **How often:** the first after 4 to 8 s of play, then 15 to 30 s of rest, never the same twice in a row. The first version waited 8 to 18 s and 40 to 75 s: on a short way to the first station he was never heard.
 - **How loud:** measured as the ear hears it (A-weighted), every voice is equally loud (`MoodSounds.Ear`, 0.018), with and without the mask, nearly 4 dB(A) below the quietest warning tone.
   The weather makes room for him: rain, storm and ash dip in the 0.3 s before he begins until he is 9 dB(A) above them, and come back in 0.6 s after he ends. His steps (`WeatherAmbience.StepLevel`,
-  0.0105) are as loud as steady rain and nearly 5 dB(A) below his voice. **A warning wins because he breaks off:** it begins in the warning's own frame and is over within 0.06 s, he stays silent for 4 s, and
-  weather and steps give way as always. Near live parts he is silent anyway. M mutes him, a pause ends him. The maintainer listened to these levels on the PC's speakers and kept them, 2026-12-30.
+  0.0105) are as loud as steady rain and nearly 5 dB(A) below his voice. **For a warning he breaks off:** it begins in the warning's own frame and is over within 0.06 s, he stays silent for 4 s, and
+  weather and steps give way as always. That helps the longer warning sounds and the time after a short one. The shortest, the 660 Hz beep, is nearly over by then: in its loudest moment it is about 2 dB(A) above voice, rain and
+  step together (its first 20 ms about 3 dB(A) above the loudest 20 ms of all three), and about 5 dB(A) above rain and step alone. The three rarely meet, because he is silent before the warning distance of a live part and near a fire anyway. M mutes him, a pause ends him. The maintainer listened to these levels on the PC's speakers and kept them, 2026-12-30.
 
 ## For Unity and Unreal
 

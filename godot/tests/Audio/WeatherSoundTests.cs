@@ -194,10 +194,10 @@ namespace HvGame.GodotTests
                     var air = After(weather, 6, stopped, roof);
                     var level = Sum(Weather(weather, air, true), LoudestStep.Value * air.StepShare);
                     TestContext.Out.WriteLine($"{weather}, stopped {stopped}, roof {roof}: {level:0.0000}, {Db(Beep, level):0.0} dB(A) below the quietest warning");
-                    Assert.That(Db(Beep, level), Is.GreaterThan(4.5), "a step in its loudest moment and the weather, before they make way");
-                    air.Heard("warning");
+                    Assert.That(Db(Beep, level), Is.GreaterThan(4.5), "the short beep over a step in its loudest moment and the weather: it is over before they make way");
+                    air.Heard("violation");
                     After(null, 0.05, stopped, roof, then: air);
-                    Assert.That(Db(Beep, Sum(Weather(weather, air, true), LoudestStep.Value * air.StepShare)), Is.GreaterThan(10), "and after 0.05 s");
+                    Assert.That(Db(EarLevel.Moment(Violation, 0.05), Sum(Weather(weather, air, true), LoudestStep.Value * air.StepShare)), Is.GreaterThan(6), "the longer sound after 0.05 s, faded itself");
                 }
             }
             var rain = After("heavy_rain", 6);
@@ -212,14 +212,17 @@ namespace HvGame.GodotTests
             Assert.That(Ear(rain, true), Is.EqualTo(before).Within(1e-3 * before), "a click is no warning");
             var siren = Sum(Ear(After("heavy_rain", 6, siren: true), true), LoudestStep.Value);
             Assert.That(Db(EarLevel.Loudest(SoundBank.Render("siren")), siren), Is.GreaterThan(9));
-            // The storm's wind and rain are louder than the beep until they give way, within a few hundredths of a second.
+            // The storm's wind and rain are louder than the short beep; they have given way when the second tone of a violation comes.
             var storm = After(WeatherLook.StormId, 1);
-            storm.Heard("warning");
-            After(null, 0.1, then: storm);
+            Assert.That(Db(Beep, Weather(WeatherLook.StormId, storm, false)), Is.Negative);
+            storm.Heard("violation");
+            After(null, 0.18, then: storm);
             var left = Sum(Weather(WeatherLook.StormId, storm, true), LoudestStep.Value * storm.StepShare);
-            TestContext.Out.WriteLine($"storm beside a warning: {Db(Beep, left):0.0} dB(A) below");
-            Assert.That(Db(Beep, left), Is.GreaterThan(6));
+            TestContext.Out.WriteLine($"storm beside the second tone: {Db(EarLevel.Moment(Violation, 0.18), left):0.0} dB(A) below");
+            Assert.That(Db(EarLevel.Moment(Violation, 0.18), left), Is.GreaterThan(6));
         }
+
+        private static readonly float[] Violation = SoundBank.Render("violation");
 
         [Test]
         public void TheHumAndTheBuzzWinInTheVicinityZone()

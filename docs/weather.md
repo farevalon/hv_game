@@ -186,8 +186,10 @@ person or the plant.
 - **What warns wins, as the ear hears it.** All levels are A-weighted, because the hum is deep and the ear is most sensitive where rain is. In the vicinity zone weather and a step together are at least
   6 dB(A) below the hum or the buzz. The weather fades towards that as one walks in: near 24 kV parts the change begins about 4 m away, at the transformer about 6 m, and is complete before the zone begins.
   Close to live 24 kV parts heavy rain is therefore almost gone.
-- **Warnings.** Rain, snow, heat and ash with a step in its loudest moment are about 5 dB(A) or more below the quietest warning (the 660 Hz beep), and more than 10 dB(A) after 0.05 s: weather and steps give way
-  for 0.7 s after a warning, a violation or an electrocution, and as long as the siren runs. The [worker's voice](worker-mood.md) is nearly 4 dB(A) below it and breaks off within 0.06 s. The storm's wind and rain are louder than the beep and drop below it by 6 dB(A) only within a few hundredths of a second. Thunder never gives way.
+- **Warnings.** The quietest warning is the 660 Hz beep. In its loudest moment it is about 5 dB(A) above rain or ash with a step, 7 dB(A) or more above snow or heat with a step, and with the
+  [worker's voice](worker-mood.md) as well still about 2 dB(A). It lasts 0.1 s and fades from its first sample, so nothing can give way in time for it. Weather and steps give way for 0.7 s after a warning, a violation or an
+  electrocution, and as long as the siren runs: that helps the longer sounds and the time after the beep. The storm's wind and rain are louder than the beep; they give way within a tenth of a second, in time for the
+  second tone of a violation. Thunder never gives way.
 - **Nothing sounds like something else:** nothing deep (thunder), no 50 or 100 Hz rhythm (a buzz), no steady tone of an alarm. A test measures it, and that the loops have no seam.
 - M mutes everything. The start screen, a pause and the report are without weather; behind a question or the inventory it goes on, except in the storm, which stands still there.
 - For Unity and Unreal: `WeatherSounds` (loops), `WeatherAmbience` (volumes), `StepSounds` and `StepClock` (`Footsteps.cs`) in `godot/src/Audio/Synth` are pure C# 9; `WeatherSoundTests` holds the numbers. Only `StepGround`

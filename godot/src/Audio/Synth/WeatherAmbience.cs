@@ -15,8 +15,8 @@ namespace HvGame.Audio
     public sealed class WeatherAmbience
     {
         /// <summary>
-        /// Steady rain: far below the quietest warning, the beep at 660 Hz (0.028 in its loudest moment), which wins over rain and steps together by 6 dB
-        /// because both make way for it. Tested with the rendered sounds.
+        /// Steady rain: with a step on top about 5 dB below the quietest warning, the beep at 660 Hz (0.028 in its loudest moment). That beep is over
+        /// before the weather can make way; making way helps the longer sounds. Tested with the rendered sounds.
         /// </summary>
         public const double RainLevel = 0.0104;
 

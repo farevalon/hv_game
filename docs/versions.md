@@ -137,7 +137,7 @@ Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it does
 
 **Version 3.3.0** (2026-12-30, tag `v3.3.0`) adds to 3.2.0:
 
-- Sounds of heavy rain, snow and extreme heat, and the worker's steps on every ground. Warnings, hum and buzz are always louder.
+- Sounds of heavy rain, snow and extreme heat, and the worker's steps on every ground. A warning is louder than rain, snow, heat and ash; the storm gives way for it. Hum and buzz are louder than all weather in the vicinity zone.
 - Snow on the equipment, the plants and the roof outside; insulators and live parts stay bare (T-464).
 - Shimmering air in extreme heat.
 - The [worker's mood](worker-mood.md) in extreme weather: quiet, cheerful or grumpy, by chance or chosen on the start screen.
