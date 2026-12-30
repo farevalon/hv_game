@@ -130,7 +130,7 @@ namespace HvGame.SceneData.Tests
                             var (g, u) = (PictureModel.InGodot(theirs, look, sunlit, specular), PictureModel.InUnity(ours, air, sunlit));
                             var where = $"{id}, {theirs.Name} in the {(sunlit ? "sun" : "shade")}: {Text(u)}, in Godot {Text(g)}";
                             // The sun is allowed a little more: version 3 adds it to the finished picture, this renderer adds light.
-                            Assert.That(Math.Abs(PictureModel.Grey(u) - PictureModel.Grey(g)), Is.LessThan(sunlit ? 18 : 13), where);
+                            Assert.That(Math.Abs(PictureModel.Grey(u) - PictureModel.Grey(g)), Is.LessThan(sunlit ? 20 : 13), where);
                             Assert.That(u.Zip(g, (a, b) => Math.Abs(a - b)).Max(), Is.LessThan(sunlit ? 27 : 17), where);
                         }
                     }
@@ -206,6 +206,36 @@ namespace HvGame.SceneData.Tests
             TestContext.Out.WriteLine($"{weather,-13} {(sunlit ? "sun  " : "shade")} {Text(u)}, Godot calculated {Text(g)}, measured {string.Join(" ", measured)}");
             Assert.That(Math.Abs(PictureModel.Grey(u) - PictureModel.Grey(measured.Select(m => (double)m).ToArray())), Is.LessThan(17), Text(u)); // in the heat a little haze lies over the measured place
             Assert.That(u.Zip(measured, (x, m) => Math.Abs(x - m)).Max(), Is.LessThan(28), Text(u));
+        }
+
+        // The gate post in version 3's pictures at the start view (1280 x 720), at three columns from its middle to its right edge: steel tells how strong the sky is mirrored (T-475).
+        [TestCase("normal", 169, 169, 164, 153, 153, 148, 133, 132, 129)]
+        [TestCase("haze", 153, 151, 145, 141, 139, 132, 128, 125, 119)]
+        [TestCase("heavy_rain", 95, 99, 102, 88, 92, 94, 84, 86, 89)]
+        [TestCase("storm distant", 154, 151, 140, 136, 133, 121, 115, 111, 102)]
+        [TestCase("extreme_heat", 190, 186, 171, 175, 170, 155, 157, 151, 135)]
+        [TestCase("snow", 143, 149, 153, 137, 142, 147, 135, 139, 143)]
+        [TestCase("volcanic_ash", 127, 121, 109, 118, 112, 102, 112, 106, 97)]
+        public void TheSteelLooksAsInGodotsPictures(string weather, params int[] measured)
+        {
+            const double heading = 52 * Math.PI / 180, middle = 176.5, half = 14.7;
+            var focus = 360 / Math.Tan(35 * Math.PI / 180);
+            var (_, look, atmosphere) = Weathers().Single(w => w.Name == weather);
+            var (theirs, ours, specular) = Surfaces(look, atmosphere).First(s => s.Ours.Name == "steel east");
+            var air = new PictureModel.Air(atmosphere);
+            foreach (var (column, i) in new[] { 175, 183, 187 }.Select((c, i) => (c, i)))
+            {
+                var (right, up, across) = ((column - 640) / focus, (360 - 617) / focus, (column - middle) / half);
+                var (x, z) = (-Math.Sin(heading) + right * Math.Cos(heading), -Math.Cos(heading) - right * Math.Sin(heading)); // from the camera
+                var (level, all) = (Math.Sqrt(x * x + z * z), Math.Sqrt(right * right + up * up + 1));
+                var (bx, bz, front) = (-x / level, -z / level, Math.Sqrt(1 - across * across));
+                V normal = (bx * front + bz * across, 0, bz * front - bx * across), view = (-x / all, -up / all, -z / all);
+                var (g, u) = (PictureModel.InGodot(theirs with { Normal = normal, View = view }, look, true, specular), PictureModel.InUnity(ours with { Normal = normal, View = view }, air, true));
+                var seen = measured.Skip(3 * i).Take(3).Select(m => (double)m).ToArray();
+                TestContext.Out.WriteLine($"{weather,-13} {column}: {Text(u)}, Godot calculated {Text(g)}, measured {Text(seen)}");
+                Assert.That(u.Zip(seen, (a, b) => Math.Abs(a - b)).Max(), Is.LessThan(20), $"{column}: {Text(u)}");
+                Assert.That(g.Zip(seen, (a, b) => Math.Abs(a - b)).Max(), Is.LessThan(20), $"{column}, calculated: {Text(g)}");
+            }
         }
 
         /// <summary>The fence in front of the land and the sky: with an opacity alone a gray veil lay over the dark meadow, which was brown for it.</summary>

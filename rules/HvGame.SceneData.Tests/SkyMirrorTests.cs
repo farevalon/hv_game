@@ -54,9 +54,10 @@ namespace HvGame.SceneData.Tests
             var sharp = Mean(Levels.Value[0]);
             for (var level = 1; level < Levels.Value.Count; level++)
             {
-                Assert.That(Mean(Levels.Value[level]), Is.EqualTo(sharp).Within(0.15 * sharp), "as bright");
-                Assert.That(Spread(Levels.Value[level]), Is.LessThan(Spread(Levels.Value[level - 1])), "and softer");
+                Assert.That(Mean(Levels.Value[level]), Is.EqualTo(sharp * SkyMirror.Strength(level)).Within(0.15 * sharp * SkyMirror.Strength(level)), "as bright, rough ones stronger (T-475)");
+                Assert.That(Spread(Levels.Value[level]), Is.LessThan(Spread(Levels.Value[level - 1]) * SkyMirror.Strength(level) / SkyMirror.Strength(level - 1)), "and softer");
             }
+            Assert.That(Enumerable.Range(0, 5).Select(SkyMirror.Strength), Is.EqualTo(new[] { 1, 1, 1 + (SkyMirror.RoughStrength - 1) / 2, SkyMirror.RoughStrength, SkyMirror.RoughStrength }), "a puddle shows the sky");
         }
 
         [TestCase(0.0, 0.6)]

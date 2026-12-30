@@ -171,6 +171,10 @@ namespace HvGame.Game
                     break;
                 }
             }
+            for (var t = 0f; t < shot.Stood && _problem == null; t += frame)
+            {
+                yield return null;
+            }
             Time.captureDeltaTime = 0;
         }
 

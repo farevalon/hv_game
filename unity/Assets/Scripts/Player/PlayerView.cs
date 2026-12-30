@@ -65,6 +65,7 @@ namespace HvGame.Game
         private string? _poseClip;
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private AnimationClip[] _allClips = Array.Empty<AnimationClip>();
+        private readonly List<AnimationClip> _fullClips = new List<AnimationClip>(); // our copies (KeyEveryBone)
         // The skeleton's pose before any clip: the Death clip moves bones the idle/walk/run clips never key (the root),
         // and legacy animation leaves unkeyed bones where the last clip put them, so the respawn restores this pose.
         private (Transform Bone, Vector3 Position, Quaternion Rotation, Vector3 Scale)[] _restPose =
@@ -164,6 +165,89 @@ namespace HvGame.Game
             _shock = OneShotState(_animation, WorkerBlend.ShockClip, WrapMode.Loop);
             _death = OneShotState(_animation, WorkerBlend.DeathClip, WrapMode.ClampForever);
             _poseClip = null; // the slice's electrocution starts its clip again
+        }
+
+        /// <summary>
+        /// Holds every bone in every clip (T-495, the desktop game). The file's idle clip does not name the feet, the hips and the hands' roots: version 3 blends
+        /// them back to the model's rest, but Unity leaves them where the last step had them, so after a stop the shoes were drawn out to the legs, up
+        /// to twice as long. Copies of the clips get the rest pose as constant curves for the bones that only the others move.
+        /// </summary>
+        internal void KeyEveryBone()
+        {
+            if (_animation == null)
+            {
+                return;
+            }
+            var names = new[] { WorkerBlend.IdleClip, WorkerBlend.WalkClip, WorkerBlend.RunClip, WorkerBlend.ShockClip, WorkerBlend.DeathClip };
+            var clips = _allClips.Where(c => c.legacy && names.Any(n => WorkerBlend.IsClip(c.name, n))).ToArray();
+            var moves = clips.Select(Moves).ToArray();
+            for (var c = 0; c < clips.Length; c++)
+            {
+                var full = Instantiate(clips[c]);
+                full.name = clips[c].name;
+                for (var b = 0; b < _restPose.Length; b++)
+                {
+                    var (bone, at, turn, _) = _restPose[b];
+                    if (!moves[c][b].Turns && moves.Any(m => m[b].Turns))
+                    {
+                        Hold(full, bone, "localRotation", (".x", turn.x), (".y", turn.y), (".z", turn.z), (".w", turn.w));
+                    }
+                    if (!moves[c][b].Goes && moves.Any(m => m[b].Goes))
+                    {
+                        Hold(full, bone, "localPosition", (".x", at.x), (".y", at.y), (".z", at.z));
+                    }
+                }
+                _fullClips.Add(full);
+                _allClips[Array.IndexOf(_allClips, clips[c])] = full;
+                if (_animation.clip == clips[c])
+                {
+                    _animation.clip = full;
+                }
+                if (_animation.GetClip(full.name) != null)
+                {
+                    _animation.RemoveClip(full.name);
+                }
+                _animation.AddClip(full, full.name);
+            }
+            ToRest();
+            WakeClips();
+            SetWeight(0, 1f);
+
+            // Which bones the clip turns and moves: those that do not stay where they are put.
+            (bool Turns, bool Goes)[] Moves(AnimationClip clip)
+            {
+                var put = _restPose.Select(r =>
+                {
+                    (r.Bone.localPosition, r.Bone.localRotation) = (r.Position + Vector3.one, r.Rotation * Quaternion.Euler(40, 50, 60));
+                    return (r.Bone.localPosition, r.Bone.localRotation);
+                }).ToArray();
+                clip.SampleAnimation(_animation!.gameObject, 0);
+                return _restPose.Select((r, i) => (!r.Bone.localRotation.Equals(put[i].localRotation), !r.Bone.localPosition.Equals(put[i].localPosition))).ToArray();
+            }
+
+            void Hold(AnimationClip clip, Transform bone, string what, params (string Part, float Value)[] parts)
+            {
+                var path = bone.name;
+                for (var up = bone.parent; up != _animation!.transform; up = up.parent)
+                {
+                    path = $"{up.name}/{path}";
+                }
+                foreach (var (part, value) in parts)
+                {
+                    clip.SetCurve(path, typeof(Transform), what + part, AnimationCurve.Constant(0, clip.length, value));
+                }
+            }
+        }
+
+        private void ToRest()
+        {
+            foreach (var (bone, position, rotation, scale) in _restPose)
+            {
+                if (bone != null)
+                {
+                    (bone.localPosition, bone.localRotation, bone.localScale) = (position, rotation, scale);
+                }
+            }
         }
 
         private static AnimationState Loops(AnimationState state)
@@ -470,15 +554,7 @@ namespace HvGame.Game
                     state.weight = 0f;
                 }
             }
-            foreach (var (bone, position, rotation, scale) in _restPose)
-            {
-                if (bone != null)
-                {
-                    bone.localPosition = position;
-                    bone.localRotation = rotation;
-                    bone.localScale = scale;
-                }
-            }
+            ToRest();
             _animation?.Sample(); // the idle/walk/run blend takes the restored skeleton from here
         }
 
@@ -551,6 +627,11 @@ namespace HvGame.Game
                 _actions.ToggleView.performed -= OnToggleView;
                 _actions = null;
             }
+            foreach (var clip in _fullClips)
+            {
+                SiteBuilder.DestroyNow(clip);
+            }
+            _fullClips.Clear();
             if (_graph.IsValid())
             {
                 _graph.Destroy();

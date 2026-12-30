@@ -448,6 +448,77 @@ namespace HvGame.Tests
             }
         }
 
+        /// <summary>T-477: no text in view of the panels takes a font of the computer.</summary>
+        [UnityTest]
+        public IEnumerator EveryTextInPlayHasTheGamesLetters()
+        {
+            yield return LoadBoot("?seed=42&weather=heavy_rain");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var ui = Ui(GameRunner.Current);
+            yield return null;
+            yield return null;
+            Check(ui.Root, "in play");
+            foreach (var key in new[] { UiKey.Inventory, UiKey.Pause })
+            {
+                ui.Key(key);
+                yield return null;
+                yield return null;
+                Assert.AreNotEqual(Dialog.None, ui.Flow.Dialog, $"{key}");
+                Check(ui.Root, $"{key}");
+                ui.Key(key);
+                yield return null;
+            }
+
+            void Check(VisualElement root, string where)
+            {
+                var texts = root.Query<TextElement>().ToList().Where(t => !string.IsNullOrEmpty(t.text) && Seen(t)).ToList();
+                Assert.Greater(texts.Count, 5, where);
+                foreach (var text in texts)
+                {
+                    var font = text.resolvedStyle.unityFontDefinition.font;
+                    Assert.IsTrue(font != null && font.name.StartsWith("HvTrainerSans-"), $"{where}: \"{text.text}\" has {(font != null ? font.name : "no font")}");
+                }
+            }
+
+            static bool Seen(VisualElement element)
+            {
+                for (var e = element; e != null; e = e.parent)
+                {
+                    if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+
+        /// <summary>The kiosk's screen is a panel of its own; without a graphics card it is not built, so its diagram is hung into the game's panel here.</summary>
+        [UnityTest]
+        public IEnumerator TheKiosksScreenHasTheGamesLetters()
+        {
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var diagram = new ScadaDiagram(); // it draws nothing without a size of its own
+            diagram.style.position = Position.Absolute;
+            (diagram.style.width, diagram.style.height) = (1024, 640);
+            Ui(runner).Root.Add(diagram);
+            yield return null;
+            diagram.Show(HvGame.Rules.Scada.Model(runner.Game), true, false);
+            yield return null;
+            yield return null;
+            Assert.Greater(diagram.Drawn, 0, "the diagram has no size");
+            var texts = diagram.Query<TextElement>().ToList().Where(t => !string.IsNullOrEmpty(t.text)).ToList();
+            Assert.Greater(texts.Count, 5);
+            foreach (var text in texts)
+            {
+                var font = text.resolvedStyle.unityFontDefinition.font;
+                Assert.IsTrue(font != null && font.name.StartsWith("HvTrainerSans-OnDark"), $"\"{text.text}\"");
+            }
+            diagram.RemoveFromHierarchy();
+        }
+
         [UnityTest]
         public IEnumerator InFreeChoiceTheYellowLineNeedsGuideMe()
         {

@@ -62,6 +62,15 @@ namespace HvGame.SceneData.Tests
             Assert.That(moods.All(s => s.Name.StartsWith("mood-") && (s.Mood!.Gesture is not { } g || MoodBody.Of(s.Mood.Mood, weather).Contains(g))));
         }
 
+        /// <summary>T-495: from behind, in the step and just after it.</summary>
+        [Test]
+        public void HeIsSeenFromBehindWhenHeStops()
+        {
+            var shots = ShotPlan.Of(Plan(0, "normal")).Where(s => s.Name is "walk-behind" or "stop-behind-1" or "stop-behind-2").ToList();
+            Assert.That(shots.Select(s => s.Stood), Is.EqualTo(new[] { 0, 0.2, 1 }));
+            Assert.That(shots.Select(s => (s.Walked, s.Free)).Distinct().Count(), Is.EqualTo(1), "the same step and the same place");
+        }
+
         /// <summary>T-471: the shimmering air, and the same view without it.</summary>
         [Test]
         public void TheShimmerIsSeenWithAndWithout()
@@ -90,7 +99,7 @@ namespace HvGame.SceneData.Tests
         }
 
         /// <summary>T-483: he is also seen walking, in normal weather and in ash, on ground without a danger.</summary>
-        [TestCase("normal", 5)]
+        [TestCase("normal", 7)]
         [TestCase("volcanic_ash", 4)]
         [TestCase("snow", 0)]
         public void TheWorkerIsSeenWalking(string weather, int count)

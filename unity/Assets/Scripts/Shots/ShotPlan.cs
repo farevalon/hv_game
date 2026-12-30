@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null, double? walked = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null, double? walked = null, double stood = 0)
         {
             Name = name;
             X = x;
@@ -37,7 +37,7 @@ namespace HvGame.Game
             Worker = worker;
             Shimmer = shimmer;
             Mood = mood;
-            Walked = walked;
+            (Walked, Stood) = (walked, stood);
             (Heat, Alarm, Fov, Storm, Fall) = (heat, alarm, fov, storm, fall);
         }
 
@@ -82,6 +82,9 @@ namespace HvGame.Game
 
         /// <summary>He walks: the picture is taken after so many metres straight on, and the camera goes along (T-483). Null: he stands.</summary>
         public double? Walked { get; }
+
+        /// <summary>Seconds that he stands again after the walk (T-495: the shoes must keep their size).</summary>
+        public double Stood { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -365,7 +368,7 @@ namespace HvGame.Game
         /// <summary>Walks before the first of the walking pictures, metres: he walks evenly, and the legs have been seen to move.</summary>
         public const double WalkFromM = 1.6;
 
-        // T-483: four moments of one left and one right step from the side, and in normal weather one from behind. All other pictures show him standing.
+        // T-483: four moments of one left and one right step from the side, and in normal weather one from behind and two just after he stopped (T-495). All other pictures show him standing.
         private static IEnumerable<Shot> Walks(RunPlan plan)
         {
             var ash = plan.Game.Weather?.Id == Atmosphere.AshId;
@@ -375,8 +378,8 @@ namespace HvGame.Game
             }
             var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
             var middle = new Point3(x, 0.9, z);
-            Shot At(string name, Point3 from, double walked) => new Shot(name, x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, middle), fov: 45,
-                mood: ash ? new ShotMood(WorkerMood.Grumpy) : null, walked: walked);
+            Shot At(string name, Point3 from, double walked, double stood = 0) => new Shot(name, x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, middle), fov: 45,
+                mood: ash ? new ShotMood(WorkerMood.Grumpy) : null, walked: walked, stood: stood);
             var cycle = 1.333 * WorkerBlend.WalkClipMps; // the clip has both steps
             for (var i = 0; i < 4; i++)
             {
@@ -384,7 +387,10 @@ namespace HvGame.Game
             }
             if (!ash)
             {
-                yield return At("walk-behind", new Point3(x + 0.5, 1.6, z + 2.6), WalkFromM);
+                var behind = new Point3(x + 0.5, 1.6, z + 2.6);
+                yield return At("walk-behind", behind, WalkFromM);
+                yield return At("stop-behind-1", behind, WalkFromM, 0.2);
+                yield return At("stop-behind-2", behind, WalkFromM, 1);
             }
         }
 

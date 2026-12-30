@@ -22,6 +22,12 @@ namespace HvGame.SceneData.Tests
         /// </summary>
         internal sealed record Material(string Name, double[] Albedo, double Metal, double Rough, V Normal, V View, bool Matt = false);
 
+        /// <summary>
+        /// How much stronger version 3's pictures show the mirrored sky than scene.glsl's formula says; the cause is not known. Its own <c>SceneLightTests</c> has 3 for paint and gravel.
+        /// Steel, which mirrors by far the most, is measured at about 2 (<c>TheSteelLooksAsInGodotsPictures</c>).
+        /// </summary>
+        internal const double PaintMirrors = 3, MetalMirrors = 2;
+
         private static readonly double[,] Into = { { 0.59719, 0.35458, 0.04823 }, { 0.076, 0.90834, 0.01566 }, { 0.0284, 0.13383, 0.83777 } };
         private static readonly double[,] Back = { { 1.60475, -0.53108, -0.07367 }, { -0.10208, 1.10813, -0.00605 }, { -0.00327, -0.07276, 1.07602 } };
 
@@ -29,6 +35,7 @@ namespace HvGame.SceneData.Tests
         internal static double[] InGodot(Material m, WeatherLook look, bool sunlit, double specular = Light.Specular)
         {
             specular = m.Matt ? 0 : specular;
+            var mirror = m.Metal > 0 ? MetalMirrors : PaintMirrors;
             var (n, v) = (m.Normal, m.View);
             var f0 = m.Albedo.Select(a => (1 - m.Metal) * 0.16 * specular * specular + m.Metal * a).ToArray();
             var ambient = Rgb(SkyImage.Ambient(n, look)).Zip(Rgb(look.Fill), (sky, fill) => fill + (sky - fill) * Light.SkyShare).ToArray();
@@ -39,7 +46,7 @@ namespace HvGame.SceneData.Tests
             var a004 = Math.Min(x * x, Math.Pow(2, -9.28 * nv)) * x + y;
             var (ex, ey) = (-1.04 * a004 + z, 1.04 * a004 + w);
             var f90 = Math.Clamp(50 * f0[1], m.Metal, 1);
-            var shade = m.Albedo.Select((a, i) => ambient[i] * a * (1 - m.Metal) + mirrored[i] * (ex * f0[i] + ey * f90)).ToArray();
+            var shade = m.Albedo.Select((a, i) => ambient[i] * a * (1 - m.Metal) + mirror * mirrored[i] * (ex * f0[i] + ey * f90)).ToArray();
             if (!sunlit)
             {
                 return GodotShows(shade, null);

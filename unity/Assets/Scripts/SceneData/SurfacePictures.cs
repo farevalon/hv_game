@@ -190,11 +190,19 @@ namespace HvGame.SceneData
 
         private static Point3 Rgb(int rgb) => new Point3((rgb >> 16) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0);
 
+        // The ground is lighter in this renderer's pictures than calculated (its relief turns to the sky); measured beside version 3's (T-475).
+        private static double OwnShare(SceneSurface surface) => surface switch
+        {
+            SceneSurface.Gravel => 0.95,
+            SceneSurface.Path or SceneSurface.Concrete => 0.9,
+            _ => 1,
+        };
+
         /// <summary>The tint (linear) that gives a surface in Unity's Lit shader the look that <paramref name="tint"/> gives it in version 3 (<see cref="ToneMap.OnLit"/>).</summary>
         public static Point3 OnLit(SceneSurface surface, Point3 tint)
         {
-            var (middle, worn) = (Middle(surface), Worn(surface));
-            double Of(double colour, double own) => ToneMap.OnLit(colour * own * worn) / (own * worn);
+            var (middle, worn, share) = (Middle(surface), Worn(surface), OwnShare(surface));
+            double Of(double colour, double own) => ToneMap.OnLit(share * colour * own * worn) / (own * worn);
             return new Point3(Of(tint.X, middle.X), Of(tint.Y, middle.Y), Of(tint.Z, middle.Z));
         }
 

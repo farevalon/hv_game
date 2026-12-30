@@ -89,12 +89,13 @@ namespace HvGame.SceneData
         /// The colour of the meadow as version 3 shows it, on average, for a linear colour of the file (T-475): dark, because its renderer takes the corners of the mesh, which
         /// hold the colour over <see cref="GrassMean"/>, as sRGB.
         /// </summary>
-        public static Vector3 Meadow(Vector3 colour) => LandMesh.Written(colour / (float)GrassMean) * (float)(GrassMean * InTheSun);
+        public static Vector3 Meadow(Vector3 colour) => LandMesh.Written(colour / (float)GrassMean) * (float)GrassMean * InTheSun;
 
         /// <summary>
-        /// A little darker than in version 3, whose sun adds less to dark colours than light does: between the sun and the shade (T-475).
+        /// Red and blue a little darker than in version 3, whose sun adds less to dark colours than light does: between the sun and the shade (T-475). Not so the green, which was 4 to 14
+        /// of 255 too low in the pictures: the meadow was brown.
         /// </summary>
-        private const double InTheSun = 0.85;
+        private static readonly Vector3 InTheSun = new Vector3(0.85f, 1.02f, 0.85f);
 
         /// <summary>
         /// The walls against what the scene file says: version 3 divides the slabs' colour by the mean of their patches (<see cref="SurfacePictures.Mean"/>), which the walls do not have,

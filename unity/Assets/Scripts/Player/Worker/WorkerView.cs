@@ -122,6 +122,7 @@ namespace HvGame.Game
             (worker._view, worker._game, worker._running) = (view, game, running);
             worker._mood = mood ?? worker._mood;
             view.FirmFeet = true;
+            view.KeyEveryBone();
             worker.Build(); // before the model is moved: hands and head are measured where the file has them
             if (view.ModelFromGlb)
             {

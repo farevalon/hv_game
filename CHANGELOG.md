@@ -22,6 +22,17 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop: shoes, reflections and a faster start (T-482, T-495, T-496, T-497) ([#112](https://github.com/farevalon/hv_game/pull/112))
+
+- Fixed: when the worker stopped, his shoes stayed where the last step had put them and were drawn out to the legs, up to twice as long. They return to his stand now, as in Godot.
+- Posts, masts, housings and the walkway mirror more of the sky, the meadow behind the fence is greener and the haze rises as in Godot. This is calculated from pictures of both games; new pictures must confirm it.
+- The words in the thermographic camera's picture are at least as large as those of the panels, so that they can be read in a small window. The tools in the hand are a little darker, as in Godot.
+- A change of the graphics quality prepares its materials at once, behind the start or the pause screen. Until now the first picture of the next run could take almost two seconds.
+- The long sounds of the weather are made while the start screen is shown, so a run starts sooner.
+- New tests look at the size of the shoes, at the way he walks after an electrocution in first person, and at the letters of every text in play. A missing font is an error in the log. `--shots` takes two pictures of him just after he stopped.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### VR for the Quest 3 only ([#111](https://github.com/farevalon/hv_game/pull/111))
 
 - The VR versions are made for the Meta Quest 3 only (maintainer decision). The documents and tasks say so; the app itself follows with T-484.
@@ -38,10 +49,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476, T-478) ([#110](https://github.com/farevalon/hv_game/pull/110), [#111](https://github.com/farevalon/hv_game/pull/111))
 
-- Transformer, trousers, meadow, plants, wet ground and the shade are as dark and as strong in colour as in the Godot game. The cause was one curve that turns light into colours on the screen: Unity's own showed
+- Transformer, trousers, plants, wet ground and the shade are close to the Godot game in darkness and colour. The cause was one curve that turns light into colours on the screen: Unity's own showed
   everything dark about twice as light. The game now uses Godot's. Signs, warnings, sky and haze keep their brightness.
 - The building outside the fence has rough beige plaster, darker at the foot and below the roof. It was one smooth gray.
-- Gravel, slabs and the walkway are as dark as in Godot, the dark rims at posts as strong, and the meadow behind the fence is green again: the wires had laid a gray veil over it.
+- Gravel, slabs, the walkway and the dark rims at posts are close to Godot's, and the meadow behind the fence is less gray: the wires had laid a veil over it. It is still browner than in Godot (T-496).
 - The painted mouth no longer shows on the back of the worker's neck (T-478). Godot 3.3.0 is frozen and keeps it.
 - Changed: `--shots` in extreme heat stopped at the pictures of the cheerful walk. It now looks for the highest point of a step instead of a fixed height. The likely main reason, legs that stood still, is corrected with T-483.
 - A new test calculates the colours of both games for the main surfaces in every weather and compares them.
