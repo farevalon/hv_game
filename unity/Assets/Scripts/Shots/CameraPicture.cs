@@ -75,6 +75,10 @@ namespace HvGame.Game
         /// <summary>Gives the picture's memory back.</summary>
         public static void Free(RenderTexture target)
         {
+            if (RenderTexture.active == target)
+            {
+                RenderTexture.active = null; // the engine complains about it otherwise
+            }
             target.Release();
             UnityEngine.Object.Destroy(target);
         }

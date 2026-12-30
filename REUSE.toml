@@ -123,6 +123,14 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Godot Engine contributors", ".NET Foundation and Contributors", "James Newton-King"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND CC0-1.0"
 
+# The frozen Windows build of version 4.0.0: the project's code built with Unity (its runtime is Unity Technologies' software under the Unity terms), with Mono, glTFast, Newtonsoft.Json,
+# letters made from Open Sans (licence texts and Unity's notice are in builds/v4.0.0/licences) and the CC0 assets credited in docs/assets.md.
+[[annotations]]
+path = ["builds/v4.0.0/game/**", "builds/v4.0.0/licences/**"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Unity Technologies (Unity runtime, glTFast)", "The Mono Project", "James Newton-King", "The Open Sans Project Authors"]
+SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND Apache-2.0 AND OFL-1.1 AND CC0-1.0"
+
 # The test builds of the VR app for the Quest 3 (builds/v3.1.0-test1): as above, with the Godot OpenXR vendors plugin (MIT) and the Khronos OpenXR loader (Apache-2.0).
 [[annotations]]
 path = ["builds/v3.1.0-test1/HvGameVR.zip", "builds/v3.1.0-test1/licences/**"]

@@ -4,7 +4,7 @@ The native desktop version is built from the same project as version 2, `unity/`
 Version 2 itself is frozen (tag `v2.0.0`, `builds/v2.0.0/`) and does not change.
 
 **State (2026-12-30):** version 4.0.0 has everything that Godot 3.3.0 has: all stations, cases, emergencies and weathers, the volcano, the heat picture, the sounds and the
-worker's mood. The scripted play passed 33 routes with all cases, emergencies and weathers. The maintainer's last play test is open; after it the version is frozen as `v4.0.0`.
+worker's mood. The scripted play passed 33 routes with all cases, emergencies and weathers. The maintainer has played it on Linux and accepted it; it is frozen as 4.0.0, corrections come as 4.0.1.
 A guide for players is in the [user guide](user-guide.md#version-4-unity-desktop).
 
 ## Start the game
@@ -137,10 +137,17 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Letters (T-477):** the panels bring their own font, `Resources/Fonts/HvTrainerSans-*.ttf`: Godot's Open Sans SemiBold with the game's symbols, made by `scripts/unity_font.py` ([changes and licence](assets.md)). Before,
   Unity took whatever the computer had, so that ticks and warning signs were missing. Bold is a file, never `-unity-font-style: bold`. White words on a dark fill have the thinner files `OnDark`, because Unity mixes
   light. `PanelFonts` gives the kiosk's screen and the banner the same letters, and `SceneView.SignFont` the signs in the world (T-482). A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
-- **Automatic 3D resolution (T-435):** the project measures the graphics card (`enableFrameTimingStats`); a step up then needs 8 s of even play instead of 20 s, one of four steps at a time, and
-  the size reached is the next start's first. The log line `[Display] graphics card:` says whether the driver gives a time.
-  Some drivers do not. Then `DesktopDisplay` draws the first view of a run five times at 100 % beside the window, without waiting for the screen, and
-  `PictureScale.Begin` starts with the sharpest step that needs at most half a refresh. Late frames take it down as always.
+- **Automatic 3D resolution (T-435, T-501, T-502):** every run begins at 100 %, and nothing is stored for the next one. `AutomaticPicture` (pure) says which frames count: play only, after the first 2 s of a run, not
+  while materials are being prepared. If the driver tells the graphics card's time, the rules of version 3 take the picture down (`PictureScale`). If it does not, late frames alone prove nothing, as other work
+  on the PC delays them too: then `DesktopDisplay` draws one picture at 100 % beside the window, without waiting for the screen. If it needs at most three quarters of a refresh, the card is not the cause and the picture stays
+  sharp. Only if it is too slow in three measurements in a row, about a second apart, the picture gets coarser, at once to the step that fits.
+  To get sharp again the same picture is drawn after 2 s without a late frame, then after 3, 5, 10, 20, 40, 80, 160 and every 300 s (`PictureProbe`), and if it fits, the 3D picture goes up at once. On a slow card
+  that is a jerk each time, so it is rare; it is also drawn once in each dialog or pause, where nobody sees it, and 2 s after V. If the driver tells the time and that already rules out 100 %, it is not drawn.
+  A step up after a picture that nearly filled the refresh, and too much within 30 s, is not repeated for 60 s, then 120, 240 and 300 s: such a card is near its limit.
+  Known limit: the measured picture has no panels. On a card that manages the scene but not scene and panels together the picture stays sharp and late (T-503); a fixed, coarser choice in the options helps.
+  Calculated for a fast card with 3 s of other work every 15 s: sharp again within 5 s after each, and always sharp if the work does not delay that picture. A slow card has its picture after about 7 s and keeps it.
+  **Different from version 3:** that begins at 720 lines or where the last run ended and goes up one of four steps at a time, each after 8 s of even play (20 s if the driver tells no time). The log says
+  `[Display] a frame at 100 % takes ...`, `[Display] 3D picture: ... lines` at each change, and `[Display] graphics card:` whether the driver tells the time (`enableFrameTimingStats`).
 - **Volcano (T-452):** `Volcano` (pure, version 3's, compared by test) paints one picture per weather; `VolcanoView` shows it on a round screen 165 m away, behind the towers, without
   light, collider or aim. It is quiet in the six kinds of weather and erupts in the seventh.
 - **Eruption and ash fall (T-457):** the picture of the heat (`Volcano.LavaAt`) makes crater and lava streams glow in `Shaders/Volcano.shader`; `Shaders/Eruption.shader` draws the column of ash and the small fountain
@@ -221,73 +228,98 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 ### Comparison with Godot 3.3.0, picture by picture
 
 State: 2026-12-30 (T-463). Godot's pictures are CI's of the frozen version (run 52723507635). CI draws no pictures of Unity, so Unity's are from the graphics card, of the builds of December 29 and 30: older
-than today's code. Rows with "new picture" wait for pictures of a build of today. Same seed (42), same places. Numbers are the brightness or colour on the screen, 0 to 255, the median of a small area.
+than today's code. "Seen": a picture of a later build of 2026-12-30 beside Godot's confirms it. "New picture": corrected and tested as numbers, but not looked at again before the freeze (T-515). Same seed (42), same places. Numbers are the brightness or colour on the screen, 0 to 255, the median of a small area.
 
 | View | Difference in Unity | Decision |
 |---|---|---|
 | Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
-| Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); new picture |
+| Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); seen |
 | Far trees in haze | darker, as the haze rose as a straight line instead of an S-curve | corrected (T-496); new picture |
 | Sunny side of far trees in haze | a little less green: Godot adds the sun's light after the haze, Unity before it | open: it would need a haze of its own for the plants |
-| Posts, masts, housings in the shade | darker and browner: a steel face in the shade 80 88 100 instead of 96 105 115 | corrected (T-496): rough surfaces mirror more sky; new picture |
-| Walkway and slabs in the sun | yellower and up to a tenth lighter (157 156 154 instead of 136 141 143) | partly corrected (T-496); new picture |
+| Posts, masts, housings in the shade | darker and browner: a steel face in the shade 80 88 100 instead of 96 105 115 | corrected (T-496): rough surfaces mirror more sky; seen |
+| Walkway and slabs in the sun | yellower and up to a tenth lighter (157 156 154 instead of 136 141 143) | partly corrected (T-496); seen |
 | Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | corrected (T-475); new picture |
-| Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; new picture |
-| Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; new picture |
-| Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476), a third lighter since the first pictures (T-475); new picture |
-| Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | a deliberate difference (T-478), as Godot 3.3.0 is frozen; new picture |
-| Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | corrected (T-477): the same font, weight and line height; new picture |
+| Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; seen |
+| Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; seen |
+| Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476), a third lighter since the first pictures (T-475); seen |
+| Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | a deliberate difference (T-478), as Godot 3.3.0 is frozen; seen |
+| Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | corrected (T-477): the same font, weight and line height; seen |
 | Panels, every state | the symbol is missing: tick at "DONE", "ON", "SAFE" and finished steps, warning sign at "WARNING", "VICINITY ZONE" and "Emergency" | corrected (T-477); clock, no entry and information are now in the colour of their words, Godot shows small coloured pictures; new picture |
-| Start screen | the worker's mood falls into a line of its own | corrected (T-477): beside the weather, as in Godot; release and order of the stations share one line, so that everything is in view; new picture |
+| Start screen | the worker's mood falls into a line of its own | corrected (T-477): beside the weather, as in Godot; release and order of the stations share one line, so that everything is in view; seen |
 | Dialogs | the world behind them is lighter | corrected (T-477): 0.8 in Unity looks like Godot's 0.6; new picture |
 | Prompt | in the middle; Godot begins it at the middle and goes to the right, clear of the worker | corrected (T-477); new picture |
 | SCADA screen | two lines below the picture are missing (time of the emergency, legend) | accepted: both are in the picture, which is larger here and needs no scrolling |
 | Inventory | shows what each item is for under its name; Godot does not | accepted |
-| Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; its words are at least 14 high at 1280 x 720, as in every panel, Godot's 9.5 to 13.6; new picture |
-| Worker just after he stopped | the shoes are drawn out, up to twice as long | corrected (T-495): the feet return to the stand; new picture (`stop-behind-1`, `-2`) |
+| Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; its words are at least 14 high at 1280 x 720, as in every panel, Godot's 9.5 to 13.6; seen |
+| Worker just after he stopped | the shoes are drawn out, up to twice as long | corrected (T-495): the feet return to the stand; seen (`stop-behind-1`, `-2`) |
 | Frame around the aimed part, disc at the next station, cone over the target | dark turquoise, and in the shade darker, instead of light blue | corrected (T-482): Godot's colour without light; new picture |
 | Worker walks after V, V or the van | glides in one pose | corrected (T-483); new picture |
 | Ground under the shoes and a lying body | no dark contact spot | corrected (T-483): Godot's spots; new picture |
 | Worker's place | 9 cm too far forward | corrected (T-483) |
-| Meadow behind the fence in normal weather | browner, Godot is dark olive | corrected (T-496): its green was 4 to 14 of 255 too low, the wires were right; new picture |
+| Meadow behind the fence in normal weather | browner, Godot is dark olive | corrected (T-496): its green was 4 to 14 of 255 too low, the wires were right; seen |
 | Worker walks | the feet slide a little: the clip played at 1.8 instead of 1.31 m/s | corrected (T-481) |
-| Signs in the world | another font, the computer's | corrected (T-482): the panels' letters; new picture |
+| Signs in the world | another font, the computer's | corrected (T-482): the panels' letters; seen |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |
 | Emergency with the camera in hand | the camera's picture in the panel is black. The scripted play had not drawn it; the views `heat-*` are right | the scripted play is corrected (T-463); new picture, and once in a window |
 | Heat picture, stations and transformer, rain and ash | none in colours; Unity's own views stand closer | accepted |
-| Haze | the volcano is not to be seen; the picture is older than the volcano (T-452) | new picture |
+| Haze | the volcano is not to be seen; the picture is older than the volcano (T-452) | seen |
 | Heavy rain | puddles mirror more sky and are lighter than the ground; Godot's are darker | corrected (T-475): wet ground was a third too light, and its puddles are Godot's now; new picture |
 | After the thunderstorm | puddles look like shadows, without the sky in them; the picture is older than the last change of the reflections | new picture |
-| Snow, ash | patches are larger and softer, the snow is an even light gray | the colours are Godot's now (T-475); new picture |
+| Snow, ash | patches are larger and softer, the snow is an even light gray | the colours are Godot's now (T-475); snow seen: its cover has fewer gaps than Godot's; ash: new picture |
 | Snow in front of the control kiosk | the ground under its roof is bare; Godot draws snow there | accepted: nothing lies under a roof ([Weather](weather.md)) |
 | Snow, ash, equipment | none that matters: insulators and warm transformers carry no snow, ash lies on them | accepted |
 | Eruption | the glow in the column is a little redder | accepted |
 | Van | its stripe is yellow, Godot's looks orange; both have the same colour in the code | Godot's curve is used now (T-475); new picture |
 | Worker: face, mask and goggles, four gestures (hands, thumb, forehead, drink), burning on the ground | none that matters besides the trousers | accepted |
 
-The other stations of the whole pool (T-499), the build of 2026-12-30 beside CI's pictures of Godot of the same day:
+The other stations of the whole pool (T-499), build 52804799002 of 2026-12-30 beside CI's pictures of Godot of the same day:
 
-| View | Result |
-|---|---|
-| C03, C08, C09 and C10 from the approach, same seed and place | no difference in shapes, colours, signs and shadows; Unity's pictures have no panels and no frame around the aimed part |
-| Heat picture of C02, C03, C04, C08, C10, C12, E01 and E03 | the same colours for the same parts; the places differ, so sizes and edges are not compared |
-| C02, C04, C12, E01, E02 and E03 from the approach | only looked at in Unity, nothing wrong seen; no picture of Godot from the same place yet |
+| View | Difference in Unity | Decision |
+|---|---|---|
+| C03, C04, C08, C09, C10 and C12 from the approach; cables and switch of C02 and C10, C12 also from behind | none in shapes, colours of the equipment, signs and shadows | accepted |
+| Gravel in the sun | seen from the stations darker and browner (117 110 96 instead of 132 129 116), from the start lighter (139 131 114 instead of 121 119 107) | accepted: the error changes with the direction of view, one factor would only move it |
+| Under the sheds of insulators, C12 | darker, 62 31 22 instead of 110 62 38 | accepted; probably the ambient shade of high quality, which Godot does not have. It also darkens necks and fingers from close up |
+| Casualty (C10), all five views | poses the same; a dark frame lay on the ground around the body | corrected (T-499): the shade at the foot of equipment is no longer drawn around the box that stops the player; seen in the build of commit 5bae615 |
+| Alarm lamp at the kiosk (E01) | dark | a fault of the picture mode, whose event lacked the time; corrected, the lamp is red in the build of 5bae615 |
+| Dark section after an outage, from Godot's place | none | accepted |
+| Thermographic camera's panel at the transformer | none that matters | accepted |
+| Thermographic camera's panel at C12 | the scale said 20 to 100 °C, the surroundings had the colours of the other scale | a fault of the picture mode, which did not wait for the change of the scale; corrected, in the build of 5bae615 scale and colours are Godot's; the letters in the panel are a little larger |
+| Heat picture of C02, C03, C04, C08, C10, C12, E01 and E03 | the same colours for the same parts; the places differ | accepted |
+| Working places of all cases and emergencies; C02, E01, E02 and E03 from the approach; smoke and hot transformer | nothing wrong seen; Godot has no picture from there | accepted |
 
-Not compared yet, they need a build with `--pool-views`: the approaches of C04 and C12, every working place, the open disconnector (C02), the back of C12, the casualty's poses (C10), lamp
-and effect of the emergencies, the dark section, the heat picture of C09 and E02, and the heat picture in its panel. Also open: the gestures in rain and ash, the mood list on the start screen, and the
-panels in today's build.
+Known limits of the comparison: Godot has no heat picture of C09 and E02 (nothing wrong seen in Unity's). The worker's gestures in rain and ash and the mood list on the start screen were not compared as pictures; the
+movements are compared as numbers (`MoodTests`).
+
+### Known limits of 4.0.0
+
+- **Windows:** started and played by GitHub after every build (T-504): double-click, keys, whole plays. The pictures there are drawn by the processor. No person has tried it on Windows yet.
+- **Automatic 3D resolution** on a card that is too slow or near its limit: the panels do not count (T-503); one late frame begins the wait for full sharpness again (T-505); a driver that tells its time only now and then
+  (T-506); near the limit 17 changes in 10 minutes if the view changes every 35 s and the driver tells its time (T-507). A fixed resolution in the options avoids all four.
+- The hum may be missing after a change of the sound device (T-508). A misspelled option is ignored without a word (T-509). On a screen of 1366 x 768 see T-512 for F11.
+- Rows with "new picture" in the table of the comparison were not looked at again beside Godot's pictures after the last corrections (T-515).
 
 ### Speed on a graphics card
 
-`--benchmark` at 1920 x 1080 in high quality, seed 42, release v2.0, without a window, build of 2026-12-30 (T-462). Without a window nothing waits for a screen, so these figures show the reserve, not what a player sees.
+`--benchmark` at 1920 x 1080, seed 42, release v2.0, without a window, builds of 2026-12-30 (T-462). Without a window nothing waits for a screen, so these figures show the reserve, not what a player sees.
 
-| Weather | Pictures a second, slowest and fastest view | With the camera in hand | Longest picture in the measured views | Longest in the first 2 s |
-|---|---|---|---|---|
-| Extreme heat | 1126 to 1187 | 1175 | 10 ms | **278 ms** |
-| Volcanic ash | 1233 to 1300 | 1167 | 10 ms | **171 ms** |
+| Weather, quality | Pictures a second, slowest and fastest view | With the camera in hand | Longest picture in the measured views |
+|---|---|---|---|
+| Normal, high | 1241 to 1294 | 1208 | 8 ms |
+| Haze, high | 1104 to 1212 | 1123 | 12 ms |
+| Heavy rain, high | 1190 to 1278 | 1104 | 10 ms |
+| Thunderstorm near, high | 980 to 1216 | 921 | 10 ms |
+| Extreme heat, high | 1164 to 1238 | 1148 | 7 ms |
+| Extreme heat, high after a change from medium | 1199 to 1246 | 1183 | 9 ms |
+| Snow, high | 1190 to 1261 | 1163 | 9 ms |
+| Volcanic ash, high | 1066 to 1264 | 965 | 10 ms |
+| Thunderstorm near, medium | 1036 to 1160 | 1083 | 10 ms |
 
-The long first picture is above the limit of 100 ms. Probable cause, not proven: the benchmark pressed Start at once, so the materials were prepared in the first picture of the run and not behind the start
-screen. It waits for them now; a new build has to show whether the long picture is gone. Not measured yet: the other five weathers, medium quality, a change of the quality before the run, and a window.
+Not measured at medium: the other six kinds of weather. Low was not measured.
+
+**The first picture of a run** takes 169 ms in normal weather and snow. After it the longest picture of the first 2 s was 4 to 6 ms in normal weather, snow and
+thunderstorm. In haze and extreme heat it was 173 and 106 ms, after a first one of 521 and 332 ms. The cause is not proven; other work on the PC may play a part (T-514). In a window the maintainer
+played for 66 s: 60 pictures a second, the longest 33 ms. From Start to the first view it takes 7 to 9 s here, in the thunderstorm 17 s, in which the benchmark also waits for the storm.
+No network connection of the program was seen in these runs (looked at about three times a second).
 The sounds of a run take 23 to 28 ms and the worker's voice 94 ms on a quiet PC.
 
 ### The thermographic camera's picture

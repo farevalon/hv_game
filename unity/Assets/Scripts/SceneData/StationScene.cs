@@ -98,6 +98,16 @@ namespace HvGame.SceneData
         /// <summary>What the player cannot enter now, by part: boxes in the world.</summary>
         public Dictionary<string, Extent> Obstacles() => _obstacles.ToDictionary(o => o.Key, o => o.Value.In(Pose));
 
+        /// <summary>
+        /// The <see cref="Obstacles"/> that are equipment: around these lies the shade of <see cref="ContactRim"/>. A casualty's box is seen by nobody, and
+        /// the body has spots of its own (<see cref="ShadeSpots"/>); a rim drew a dark frame on the ground around it (T-499).
+        /// </summary>
+        public IEnumerable<Extent> Equipment()
+        {
+            var people = Station.Live.Where(l => l.Victim).Select(l => l.Target).ToList();
+            return Obstacles().Where(o => !people.Contains(o.Key)).Select(o => o.Value);
+        }
+
         /// <summary>The balls the aim finds at targets without a part of their own, where they are now.</summary>
         public List<AimBall> AimBalls() => _targets.Where(t => t.Value.AimRadiusM != null)
             .Select(t => new AimBall(t.Key, t.Value.Label, Pose.Point(t.Value.Point), t.Value.AimRadiusM!.Value)).ToList();

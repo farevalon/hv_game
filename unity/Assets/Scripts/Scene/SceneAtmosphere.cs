@@ -461,8 +461,7 @@ namespace HvGame.Game
         /// </summary>
         internal void Shade(SceneRun run)
         {
-            var rims = ContactRim.Mesh(run.Site.Obstacles().Values.Concat(run.Stations.SelectMany(s => s.Obstacles().Values))
-                .Concat(run.Game.Shelter is { } van ? new[] { Van.Of(van).Ground } : new Extent[0]));
+            var rims = ContactRim.Mesh(run.Shaded());
             _rims.Clear();
             _rims.SetVertices(rims.Points.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
             _rims.SetNormals(rims.Normals.Select(p => new Vector3(p.X, p.Y, p.Z)).ToList());
