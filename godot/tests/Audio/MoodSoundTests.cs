@@ -52,7 +52,7 @@ public class MoodSoundTests
         var (heard, last, steepest, from, back) = (0, 1.0, 0.0, -1.0, -1.0);
         for (var t = 0.0; t < 60; t += dt)
         {
-            air.Tick(dt, false, roof, false, false, Array.Empty<(string, double)>(), voice.Coming); // as UiRoot: before the voice's own frame
+            air.Tick(dt, false, roof, false, false, Array.Empty<(string, double)>(), voice.Coming, weather == "thunderstorm" ? 1 : 0); // as UiRoot: before the voice's own frame; the storm's loops are silent in all other weather
             voice.Tick(dt, Hush.None);
             steepest = Math.Max(steepest, Math.Abs(Db(last, air.Share)));
             (from, back) = (from < 0 && air.Share < 1 ? t : from, voice.Playing != null ? -1 : heard > 0 && back < 0 ? t : back); // back: the end of the last sound
