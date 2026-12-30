@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: ready to be judged on the headset (T-511)
+
+- The app writes its speed into the log: every 30 seconds of play and at the end of a run one line with pictures a second, late ones, the worst one and what happened then, what was drawn, and the
+  memory thrown away. No personal data. [The sheet for the first try](https://farevalon.github.io/hv_game/godot-v3-vr/) explains the lines. The test build 1 does not have them yet.
+- The headset's own code no longer throws memory away in every frame. Counting the flashes alone took half a megabyte a second, and clearing it can cost a picture.
+- A new test lets the clothes catch fire together with quick jumps, turns, the red flash and the fade to black, and an electrocution right after it: never more than three flashes a second, as before.
+- The desktop game is unchanged.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: test build 1 of the Quest 3 app to download (T-510) ([#115](https://github.com/farevalon/hv_game/pull/115))
 
 - The VR app lies in the repository, in `builds/v3.1.0-test1/`: [download](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no login), with a short guide and the licences. It is for tests: nobody

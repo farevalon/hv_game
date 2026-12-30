@@ -1,6 +1,6 @@
 # Version 3.1 (Godot): the VR app for Meta Quest
 
-Status: in development (T-304 to T-307, T-484 to T-487). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
+Status: in development (T-304 to T-307, T-484 to T-487, T-511). The desktop game stays frozen as version 3.0.0, with corrections in 3.0.1 and the weather in 3.2.0 and 3.3.0. The app has not run on a
 headset yet: what CI and the tests cannot show is in the [sheet for the first try](#first-try-with-the-headset-t-461).
 
 One standalone app for the **Quest 3** (maintainer decision 2026-12-30), at 72 pictures a second or more. Other headsets are
@@ -271,6 +271,20 @@ Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnec
 - `[XR] OpenXR on Quest 3`, `[XR] 72 pictures a second` and `[XR] quality medium, at most 2016 x 2112 pixels for each eye`. If the size says 1680 x 1760, the larger picture did not come.
 - the lines of `VrApi`, one a second ([Meta: meaning][logcat]): `FPS=72/72` is good; `Stale` above 0 for many seconds is not; `App` is the time of the graphics chip for one picture
   and must stay below 13.9 ms; `Fov` is the foveation; `SF` compares the picture's size with the recommended one.
+- the lines `[Speed]` of the game itself (T-511): one for every 30 seconds of play, one when you change the graphics quality, `run so far` when the app goes to the background and `run` at the end of a run. Dialogs and the first
+  two seconds do not count. The test build 1 (`builds/v3.1.0-test1`) does not write them yet; take a newer build of the *Godot Quest* workflow for them. An example with invented numbers:
+
+  `[Speed] 30 s of play, quality medium: 71.9 pictures a second, 12 late (0.6 %), worst 41.7 ms 8 s ago (tool changed, event stationStarted); 640 draw calls (most 820), 410000 triangles (most 520000), 2016 x 2112 pixels for each eye; garbage 6.1 MB, collected 2 times (0 full)`
+
+| In a line `[Speed]` | Meaning |
+|---|---|
+| pictures a second, late | 72 is right. A picture is late if it took more than one and a half times as long as it should, so the last one was shown again |
+| worst ... ago | the longest wait for a picture, how long before this line it was (the log has the time of day), and what had just happened. `event` is an event of the game's rules, for example `caseDone`: a station was finished |
+| draw calls, triangles | of everything that is drawn for a picture, the boards too; Meta's range is [above](#the-picture) |
+| pixels for each eye | the picture's largest size. The system may draw into a part of it only: `SF` and `Fov` of `VrApi` |
+| garbage, collected | memory that the program threw away in this time, and how often it was cleared; each clearing can cost a late picture |
+
+The graphics chip's time is only in the lines of `VrApi` (`App`): Godot measures it with a clock that OpenGL ES on the Quest does not have. The lines name no person, no answers and no points.
 
 [boundary]: https://www.meta.com/help/quest/463504908043519/
 [adb]: https://developers.meta.com/horizon/documentation/native/android/ts-adb/
