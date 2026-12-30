@@ -15,7 +15,7 @@ namespace HvGame.SceneData.Tests
         private static SceneSurroundings File => SceneFixtures.Scene.Surroundings;
 
         private static IEnumerable<(string Name, LandMesh Mesh)> Meshes =>
-            TheLand.Value.Plants.Select((m, i) => ($"plants {i}", m)).Concat(new[] { ("grass", TheLand.Value.Grass), ("edges", TheLand.Value.Edges), ("solid", TheLand.Value.Solid) });
+            TheLand.Value.Plants.Select((m, i) => ($"plants {i}", m)).Concat(new[] { ("grass", TheLand.Value.Grass), ("edges", TheLand.Value.Edges), ("solid", TheLand.Value.Solid), ("line", TheLand.Value.Line) });
 
         [Test]
         public void ThePlantsHaveVersion3sPicture() => Assert.That(PlantPictures.Paint().AsSpan().SequenceEqual(Three.PlantPictures.Paint()), Is.True);

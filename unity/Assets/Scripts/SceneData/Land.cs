@@ -45,8 +45,8 @@ namespace HvGame.SceneData
             MakeBushes();
             Coloured(_land.Building.TrimAndFarHouses, 1);
             Coloured(_land.Building.Walls, Concrete * (float)_land.Building.WallsGain);
-            Draw(_land.Lines.Feeder24kv);
-            Draw(_land.Lines.Background110kv);
+            Draw(_land.Lines.Feeder24kv, kind => GroundLook.Of(kind) == GroundKind.Line ? Line : Solid);
+            Draw(_land.Lines.Background110kv, _ => Line); // far away in the haze: no snow is drawn on it, as in version 3
         }
 
         /// <summary>The grass; its places in the picture are the pool's x and z, metres.</summary>
@@ -58,13 +58,19 @@ namespace HvGame.SceneData
         /// <summary>The plants by tone (<see cref="Tone"/>), from <see cref="PlantPictures"/>.</summary>
         public List<LandMesh> Plants { get; } = new List<LandMesh>();
 
-        /// <summary>The building, the houses and the lines in the colours of <see cref="Colours"/>.</summary>
+        /// <summary>The building, the houses and the towers of the feeder in the colours of <see cref="Colours"/>: what may be snowy.</summary>
         public LandMesh Solid { get; } = new LandMesh();
 
-        /// <summary>The corners of <see cref="Solid"/> that are conductors with load current: from the first up to the last, without it.</summary>
+        /// <summary>The wires and insulators, on which no snow lies (<see cref="GroundKind.Line"/>), and the line far away, in the same colours.</summary>
+        public LandMesh Line { get; } = new LandMesh();
+
+        /// <summary>Every drawn part of the lines: its name, what it is and its corners in <see cref="Solid"/> or <see cref="Line"/>, from the first up to the last, without it.</summary>
+        public List<(string Name, LineKind Kind, LandMesh Mesh, int From, int To)> LineParts { get; } = new List<(string, LineKind, LandMesh, int, int)>();
+
+        /// <summary>The corners of <see cref="Line"/> that are conductors with load current: from the first up to the last, without it.</summary>
         public List<(int From, int To)> Conductors { get; } = new List<(int, int)>();
 
-        /// <summary>The colours of <see cref="Solid"/>.</summary>
+        /// <summary>The colours of <see cref="Solid"/> and <see cref="Line"/>.</summary>
         public ColourSheet Colours { get; } = new ColourSheet();
 
         /// <summary>The building, the houses and the lines as the thermographic camera sees them: only the conductors carry a load.</summary>
@@ -72,8 +78,9 @@ namespace HvGame.SceneData
         {
             var mesh = new HeatMesh(weather, toSun);
             bool Live(int corner) => Conductors.Exists(c => corner >= c.From && corner < c.To);
-            mesh.Add(Solid, new SceneHeat(HeatKind.Unloaded), i => !Live(i));
-            mesh.Add(Solid, new SceneHeat(HeatKind.Conductor), Live);
+            mesh.Add(Solid, new SceneHeat(HeatKind.Unloaded), _ => true);
+            mesh.Add(Line, new SceneHeat(HeatKind.Unloaded), i => !Live(i));
+            mesh.Add(Line, new SceneHeat(HeatKind.Conductor), Live);
             return mesh;
         }
 
@@ -182,26 +189,37 @@ namespace HvGame.SceneData
             }
         }
 
-        private void Draw(PowerLine line)
+        // Draws each part of a line into the mesh that `into` gives for its kind.
+        private void Draw(PowerLine line, Func<LineKind, LandMesh> into)
         {
             const int steps = 12;
+            void Part(string name, LineKind kind, Action<LandMesh> draw)
+            {
+                var mesh = into(kind);
+                var first = mesh.Points.Count;
+                draw(mesh);
+                LineParts.Add((name, kind, mesh, first, mesh.Points.Count));
+            }
             var steel = Colours.Of(Paint(line.Steel));
             foreach (var tower in line.Towers)
             {
-                foreach (var bar in line.Tower.Members)
+                Part("Tower", LineKind.Steel, mesh =>
                 {
-                    var ends = new[] { LandMesh.Of(tower.Pose.Point(bar.From)), LandMesh.Of(tower.Pose.Point(bar.To)) };
-                    Solid.Rod(ends, i => Thickness(ends[i], bar.Thickness), steel);
-                }
+                    foreach (var bar in line.Tower.Members)
+                    {
+                        var ends = new[] { LandMesh.Of(tower.Pose.Point(bar.From)), LandMesh.Of(tower.Pose.Point(bar.To)) };
+                        mesh.Rod(ends, i => Thickness(ends[i], bar.Thickness), steel);
+                    }
+                });
             }
             foreach (var wire in line.Wires)
             {
                 var points = Enumerable.Range(0, steps + 1).Select(i => Hanging(wire, (float)i / steps)).ToList();
-                var first = Solid.Points.Count;
-                Solid.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(Paint(wire.Live ? line.Live : line.Earth)));
+                Part(wire.Name, LineKind.Conductor, mesh =>
+                    mesh.Rod(points, i => Thickness(points[i], wire.Live ? 0.03 : 0.02), Colours.Of(Paint(wire.Live ? line.Live : line.Earth))));
                 if (wire.Live)
                 {
-                    Conductors.Add((first, Solid.Points.Count));
+                    Conductors.Add((LineParts[^1].From, LineParts[^1].To));
                 }
             }
             foreach (var s in line.Strings)
@@ -209,8 +227,8 @@ namespace HvGame.SceneData
                 var (from, to) = (LandMesh.Of(s.From), LandMesh.Of(s.To));
                 var close = from.Length() < 40;
                 var rings = close ? 9 : 2; // wide and narrow in turn: four sheds
-                Solid.Rod(Enumerable.Range(0, rings).Select(i => Vector3.Lerp(from, to, i / (rings - 1f))).ToList(),
-                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(Paint(line.Insulator)), close ? 6 : 3);
+                Part("Insulator string", LineKind.Insulator, mesh => mesh.Rod(Enumerable.Range(0, rings).Select(i => Vector3.Lerp(from, to, i / (rings - 1f))).ToList(),
+                    i => (float)(s.DiameterM * (!close ? 1 : i % 8 == 0 ? 0.1 : i % 2 == 0 ? 0.4 : 1)), Colours.Of(Paint(line.Insulator)), close ? 6 : 3));
             }
         }
 
@@ -245,6 +263,19 @@ namespace HvGame.SceneData
                 return (h ^ (h >> 13)) / 4294967296.0;
             }
         }
+    }
+
+    /// <summary>What a drawn part of a line is; it decides whether snow lies on it (<see cref="SnowPlan.Holds(LineKind)"/>). Version 3's enum of the same name.</summary>
+    public enum LineKind
+    {
+        /// <summary>The lattice towers.</summary>
+        Steel,
+
+        /// <summary>Every wire: the live phases and jumpers, and the earth wire.</summary>
+        Conductor,
+
+        /// <summary>The strings of insulator sheds.</summary>
+        Insulator,
     }
 
     /// <summary>The pictures of the grass (T-417), as version 3's <c>Surroundings</c> paints them. Pure, and slow enough for a thread of its own.</summary>

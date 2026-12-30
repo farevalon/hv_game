@@ -195,7 +195,7 @@ namespace HvGame.SceneData.Tests
         {
             var land = new Land(Scene);
             var mesh = land.Heat(HeatWeather.Of(null), Scene.Light.ToSun);
-            Assert.That(mesh.Triangles.Count, Is.EqualTo(land.Solid.Triangles.Count));
+            Assert.That(mesh.Triangles.Count, Is.EqualTo(land.Solid.Triangles.Count + land.Line.Triangles.Count));
             Assert.That(land.Conductors, Has.Count.EqualTo(new[] { Scene.Surroundings.Lines.Feeder24kv, Scene.Surroundings.Lines.Background110kv }.Sum(l => l.Wires.Count(w => w.Live))));
             var kelvin = mesh.Heat.Select(h => Math.Round(h.X, 3)).Distinct();
             Assert.That(kelvin, Is.EquivalentTo(new[] { 0, Math.Round(Rise(HeatKind.Conductor), 3) }));

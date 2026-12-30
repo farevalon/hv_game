@@ -30,22 +30,29 @@ namespace HvGame.SceneData.Tests
                 Assert.That(Mumbling.Spelling(i), Is.EqualTo(Audio.Mumbling.Spelling(i)));
                 Assert.That(Mumbling.Seconds(i), Is.EqualTo(Audio.Mumbling.Seconds(i)));
                 Assert.That(Mumbling.Render(i).SequenceEqual(Audio.Mumbling.Render(i)), $"mumble {i}");
+                Assert.That(Mumbling.Render(i, mask: true).SequenceEqual(Audio.Mumbling.Render(i, mask: true)), $"mumble {i} through the mask");
             }
             for (var i = 0; i < MoodSounds.Tunes.Count; i++)
             {
                 Assert.That(MoodSounds.HumSeconds(i), Is.EqualTo(Audio.MoodSounds.HumSeconds(i)));
                 Assert.That(MoodSounds.Hum(i).SequenceEqual(Audio.MoodSounds.Hum(i)), $"tune {i}");
+                Assert.That(MoodSounds.Hum(i, mask: true).SequenceEqual(Audio.MoodSounds.Hum(i, mask: true)), $"tune {i} through the mask");
             }
         }
 
+        /// <summary>T-473: loud enough to be heard over the weather that makes room, through the dust mask too, and still below every warning, with which he breaks off.</summary>
         [Test]
-        public void EveryVoiceIsQuieterThanEveryWarningToTheEar()
+        public void EveryVoiceIsHeardAndQuieterThanEveryWarningToTheEar([Values] bool mask)
         {
+            Assert.That((MoodSounds.Ear, MoodVoice.BreakS), Is.EqualTo((Audio.MoodSounds.Ear, Audio.MoodVoice.BreakS)));
+            Assert.That((MoodVoice.FirstS, MoodVoice.FirstMoreS, MoodVoice.RestS, MoodVoice.RestMoreS),
+                Is.EqualTo((Audio.MoodVoice.FirstS, Audio.MoodVoice.FirstMoreS, Audio.MoodVoice.RestS, Audio.MoodVoice.RestMoreS)));
             var warnings = SoundBank.Names.Where(n => n is "warning" or "violation" or "siren" or "zap").Min(n => EarLevel.Loudest(SoundBank.Render(n)));
-            foreach (var clip in Enumerable.Range(0, Mumbling.Count).Select(i => Mumbling.Render(i)).Concat(Enumerable.Range(0, MoodSounds.Tunes.Count).Select(i => MoodSounds.Hum(i))))
+            foreach (var clip in Enumerable.Range(0, Mumbling.Count).Select(i => MoodVoice.Render(WorkerMood.Grumpy, i, mask)).Concat(Enumerable.Range(0, MoodSounds.Tunes.Count).Select(i => MoodVoice.Render(WorkerMood.Cheerful, i, mask))))
             {
                 Assert.That(EarLevel.Loudest(clip), Is.EqualTo(MoodSounds.Ear).Within(3).Percent);
-                Assert.That(20 * Math.Log10(warnings / EarLevel.Loudest(clip)), Is.GreaterThan(9.5));
+                Assert.That(20 * Math.Log10(warnings / EarLevel.Loudest(clip)), Is.GreaterThan(3.5));
+                Assert.That(20 * Math.Log10(EarLevel.Loudest(clip) / (WeatherAmbience.VoiceShare * MoodSounds.Ear)), Is.GreaterThan(8.5), "over the weather that makes room");
             }
         }
 
@@ -81,7 +88,7 @@ namespace HvGame.SceneData.Tests
             {
                 if (i % 600 == 0)
                 {
-                    (hush, walks, free) = (dice.Next(4) == 0 ? (Hush)dice.Next(9) : Hush.None, dice.Next(4) == 0, dice.Next(5) > 0);
+                    (hush, walks, free) = (dice.Next(4) == 0 ? (Hush)dice.Next(10) : Hush.None, dice.Next(4) == 0, dice.Next(5) > 0);
                 }
                 if (i % 2500 == 2499)
                 {
@@ -106,7 +113,57 @@ namespace HvGame.SceneData.Tests
             }
             var shows = mood != null && MoodChoice.ShowsIn(weather);
             Assert.That(made > 0, Is.EqualTo(shows));
-            Assert.That(heard > 0, Is.EqualTo(shows && mood != WorkerMood.Quiet && weather != Atmosphere.AshId));
+            Assert.That(heard > 0, Is.EqualTo(shows && mood != WorkerMood.Quiet));
+        }
+
+        /// <summary>T-473: in ash he speaks only while he wears the dust mask; the arc face shield takes it off, and he breaks off at once. As in version 3.</summary>
+        [Test]
+        public void InAshHeSpeaksOnlyThroughTheMask([Values("volcanic_ash", "snow")] string weather)
+        {
+            Assert.That(Enum.GetNames<Hush>(), Is.EqualTo(Enum.GetNames<Player.Hush>()));
+            var pool = SceneFixtures.GamePool;
+            var game = RunPlan.For(pool, pool.Cases.Take(5).ToList(), null, 1, SceneFixtures.Scene, Selection.RunWeather(pool, 1, weather)).Game;
+            var far = (X: 0.0, Z: 0.0);
+            using var calm = new MoodCalm(game);
+            for (var i = 0; i < 1600; i++)
+            {
+                var at = (X: -9.4 + i % 40 * 0.48, Z: -9.4 + i / 40 * 0.48);
+                if (calm.Now(at.X, at.Z, false, 1) == Hush.None)
+                {
+                    far = at;
+                    break;
+                }
+            }
+            Assert.That(calm.Now(far.X, far.Z, false, 1), Is.EqualTo(Hush.None), "a place where nothing disturbs");
+            using var ours = new MoodRun(game, WorkerMood.Grumpy, new Random(4));
+            using var theirs = new Player.MoodRun(game, Ui.WorkerMood.Grumpy, new Random(4));
+            var (with, without, shieldS) = (0, 0, 0.0);
+            for (var i = 0; i < 60 * 240; i++)
+            {
+                if (ours.Voice.Playing != null && !ours.Voice.Began && shieldS <= -60)
+                {
+                    shieldS = 40; // in the middle of a sound
+                    game.Equipped.Add("face_shield");
+                }
+                else if (shieldS > 0 && (shieldS -= Dt) <= 0)
+                {
+                    game.Equipped.Remove("face_shield");
+                }
+                else if (shieldS <= 0)
+                {
+                    shieldS -= Dt;
+                }
+                ours.Speak(far.X, far.Z, false, Dt);
+                theirs.Speak(far.X, far.Z, false, Dt);
+                Assert.That((ours.Voice.Playing, ours.Voice.Level, ours.Voice.Coming), Is.EqualTo((theirs.Voice.Playing, theirs.Voice.Level, theirs.Voice.Coming)), $"{i}");
+                (with, without) = (with + (shieldS <= 0 && ours.Voice.Began ? 1 : 0), without + (shieldS > 0 && ours.Voice.Began ? 1 : 0));
+                if (shieldS is > 0 and < 39.9 && weather == "volcanic_ash")
+                {
+                    Assert.That(ours.Voice.Playing, Is.Null, "he breaks off within a tenth of a second, and no voice without the mask");
+                }
+            }
+            Assert.That(ours.Voice.Masked, Is.EqualTo(weather == "volcanic_ash"));
+            Assert.That((with > 3, without > 0), Is.EqualTo((true, weather != "volcanic_ash")));
         }
 
         [Test]
