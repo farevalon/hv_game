@@ -36,6 +36,9 @@ namespace HvGame.SceneData
 
         /// <summary>A warning has just sounded.</summary>
         Warning,
+
+        /// <summary>Ash falls and he does not wear the dust mask: only the voice is silent (<c>MoodRun.Speak</c>).</summary>
+        Unmasked,
     }
 
     /// <summary>

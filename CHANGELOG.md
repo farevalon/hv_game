@@ -6,8 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: no snow on the insulators of the overhead lines (T-472) (link follows)
+### Unity desktop: the worker is heard, no snow on the line's insulators (T-472, T-473) ([#109](https://github.com/farevalon/hv_game/pull/109))
 
+- T-473: the worker hums or mumbles twice as loud (6 dB), for the first time 4 to 8 seconds after play begins and then every 15 to 30 seconds, as in the Godot game. In ash he is heard through the dust mask, and only
+  while he wears it. His steps are heard in every weather. Every warning is still louder, and he breaks off as soon as one sounds.
 - T-472: snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam, the towers' steel and the roof outside can be white. The far
   110 kV line has no snow, as in the Godot game. Ash still lies on all of them. The wires and insulators are a mesh of their own, one more draw call.
 

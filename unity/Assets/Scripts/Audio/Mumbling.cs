@@ -14,8 +14,11 @@ namespace HvGame.Game
     /// </summary>
     public static class Mumbling
     {
-        // The root mean square of the loudest 50 ms that gives MoodSounds.Ear, for each mumble: a deep voice needs more. Measured, and held by a test.
-        private static readonly double[] Loudness = { 0.0359, 0.0360, 0.0359, 0.0345, 0.0372, 0.0364, 0.0304, 0.0364 };
+        // The root mean square of the loudest 50 ms for each mumble, as a multiple of what the ear hears: a deep voice needs more. Measured, and held by a test.
+        private static readonly double[] Loudness = { 3.99, 4.00, 3.99, 3.83, 4.13, 4.05, 3.37, 4.05 };
+
+        // The same through the dust mask.
+        private static readonly double[] Masked = { 3.80, 4.32, 3.87, 3.78, 4.01, 4.25, 3.47, 4.15 };
 
         /// <summary>How many there are.</summary>
         public const int Count = 8;
@@ -199,8 +202,11 @@ namespace HvGame.Game
         /// <summary>How long mumble <paramref name="index"/> is.</summary>
         public static double Seconds(int index) => Moments(index)[^1].At + 0.05;
 
-        /// <summary>Mumble <paramref name="index"/> (0 to <see cref="Count"/> - 1), as loud as <see cref="MoodSounds.Ear"/>.</summary>
-        public static float[] Render(int index, int sampleRate = SoundSynth.SampleRate)
+        /// <summary>
+        /// Mumble <paramref name="index"/> (0 to <see cref="Count"/> - 1), as loud as <see cref="MoodSounds.Ear"/>; <paramref name="mask"/>: through the
+        /// dust mask, see <see cref="MoodSounds.Muffle"/>.
+        /// </summary>
+        public static float[] Render(int index, int sampleRate = SoundSynth.SampleRate, bool mask = false)
         {
             var moments = Moments(index);
             var random = new Random(940000 + index);
@@ -232,13 +238,14 @@ namespace HvGame.Game
                 var pulse = phase < 0.45 ? 0.5 - 0.5 * Math.Cos(Math.PI * phase / 0.45) : phase < 0.65 ? Math.Cos(Math.PI * (phase - 0.45) / 0.4) : 0;
                 var loud = Glide(a.Loud, b.Loud) * (1 + 1.5 * tremble);
                 var air = (random.NextDouble() * 2 - 1) * Glide(a.Breath, b.Breath) * (0.35 + 0.65 * pulse);
-                var source = (soft.Process((pulse - 0.36) * beat) + 0.5 * air) * loud;
+                var source = (soft.Process((pulse - 0.36) * beat) + (mask ? 0 : 0.5) * air) * loud;
                 var (f1, f2, f3) = (Glide(a.F1, b.F1), Glide(a.F2, b.F2), Glide(a.F3, b.F3));
                 var sum = mouth[0].Process(source, f1, 85) + 0.6 * mouth[1].Process(source, f2, 110) + 0.3 * mouth[2].Process(source, f3, 170)
                     + 0.35 * mouth[3].Process(source, 240, 120); // the nose hums along
                 data[i] = body.Process(lips.Process(sum));
             }
-            return MoodSounds.Level(data, sampleRate, Loudness[index]);
+            return mask ? MoodSounds.Level(MoodSounds.Muffle(data, sampleRate), sampleRate, MoodSounds.Ear * Masked[index])
+                : MoodSounds.Level(data, sampleRate, MoodSounds.Ear * Loudness[index]);
         }
     }
 }

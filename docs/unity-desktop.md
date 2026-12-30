@@ -172,7 +172,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   `SceneAtmosphere.Shade` makes the rims again after every effect, so C01's barrier leaves none where it stood (T-441).
 - **The worker's mood** ([design](worker-mood.md), T-471): `WorkerMood`, `MoodCalm`, `MoodBody` and `WorkerThumb` in `SceneData/Worker` and `MoodVoice`, `MoodSounds`, `Mumbling` and `MoodRun` in `Scripts/Audio` are version 3's,
   compared frame by frame and sample by sample in `MoodTests`. `WorkerGestures` puts shoulders, head, arms and the thumbs-up on the bones at the end of `WorkerPose`; `WorkerView` adds the springy walk and the bottle.
-  `GameRunner.Mood` holds it, `AudioDirector.Prepare` makes its sounds before the play, and `WeatherAmbience` lets the weather dip while he hums or mumbles. The draw is `DesktopSettings.MoodFor`, never the seed's.
+  `GameRunner.Mood` holds it, `AudioDirector.Prepare` makes its sounds before the play, and `WeatherAmbience` lets the weather dip while he hums or mumbles.
+  How loud he is stands in `MoodSounds.Ear`, how often in `MoodVoice`, the steps in `WeatherAmbience.StepLevel` (T-473). In ash the same voices come through the dust mask (`MoodSounds.Muffle`), only while it is worn. The draw is `DesktopSettings.MoodFor`, never the seed's.
 - **Single stops** (T-462): a sky or volcano picture that holds the game up for 15 ms or more writes a `[Scene] ... ms` line, so that a stop in `--benchmark` has a name.
   The time that the sounds of the weather, the steps and the voice take at the start is there too.
 - **Exact colours:** signs, displays, flames and the sky use the shaders in `Assets/Shaders`. They undo the tone mapping, so a safety colour is

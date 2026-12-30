@@ -15,8 +15,8 @@ namespace HvGame.Game
     public sealed class WeatherAmbience
     {
         /// <summary>
-        /// Steady rain: with a step and the worker's voice on top still 6 dB below the quietest warning, the beep at 660 Hz (0.028 in its loudest
-        /// moment). Tested with the rendered sounds.
+        /// Steady rain: far below the quietest warning, the beep at 660 Hz (0.028 in its loudest moment), which wins over rain and steps together by 6 dB
+        /// because both make way for it. Tested with the rendered sounds.
         /// </summary>
         public const double RainLevel = 0.0104;
 
@@ -27,7 +27,7 @@ namespace HvGame.Game
         public const double DripPeak = 0.03, InsectPeak = 0.006;
 
         /// <summary>The storm's wind and rain together and the ash fall, at their strongest, and the loudest step.</summary>
-        public const double StormLevel = 0.045, AshLevel = 0.0099, StepLevel = 0.0055;
+        public const double StormLevel = 0.045, AshLevel = 0.0099, StepLevel = 0.0105;
 
         /// <summary>The hum and the 24 kV buzz at gain 1 (<see cref="SoundSynth.Hum"/>, <see cref="SoundSynth.Buzz"/>). The hum is deep: the ear hears a fifth of it.</summary>
         public const double HumLevel = 0.018, BuzzLevel = 0.0058;
@@ -45,10 +45,10 @@ namespace HvGame.Game
         public const double FadeS = 3;
 
         /// <summary>
-        /// While the worker hums or mumbles the weather is at most this share of his voice, 3 dB(A) below: it dips in the first time before he begins, and comes
+        /// While the worker hums or mumbles the weather is at most this share of his voice, 9 dB(A) below: it dips in the first time before he begins, and comes
         /// back in the second, seconds.
         /// </summary>
-        public const double VoiceShare = 0.7, DipS = 0.3, BackS = 0.6;
+        public const double VoiceShare = 0.35, DipS = 0.3, BackS = 0.6;
 
         private static readonly HashSet<string> Cues = new HashSet<string> { "warning", "violation", "zap", "outage", "whoosh" };
 

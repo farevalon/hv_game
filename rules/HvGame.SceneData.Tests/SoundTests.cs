@@ -101,8 +101,11 @@ namespace HvGame.SceneData.Tests
             }
             Assert.That(StepSounds.Grounds, Is.EqualTo(Three.StepSounds.Grounds));
             Assert.That((StepSounds.Variants, StepClock.LiftedM, StepClock.LandedM), Is.EqualTo((Three.StepSounds.Variants, Three.StepClock.LiftedM, Three.StepClock.LandedM)));
+            Assert.That(WeatherAmbience.StepLevel, Is.EqualTo(Three.WeatherAmbience.StepLevel));
             foreach (var ground in StepSounds.Grounds)
             {
+                var loudest = Enumerable.Range(0, StepSounds.Variants).Max(v => HvGame.GodotTests.EarLevel.Loudest(StepSounds.Render(ground, v))) * StepSounds.Gain(ground);
+                Assert.That(loudest, Is.EqualTo(WeatherAmbience.StepLevel).Within(5).Percent, $"{ground}: heard in every weather (T-473)");
                 Assert.That(StepSounds.Gain(ground), Is.EqualTo(Three.StepSounds.Gain(ground)), ground);
                 for (var v = 0; v < StepSounds.Variants; v++)
                 {

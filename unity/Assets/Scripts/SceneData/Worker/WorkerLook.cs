@@ -87,8 +87,11 @@ namespace HvGame.SceneData
             equipped("boots"),
             !string.IsNullOrEmpty(held) && equipped(held) ? held : null)
         {
-            DustMask = ash && !equipped("face_shield"),
+            DustMask = MaskOn(equipped, ash),
         };
+
+        /// <summary>He wears the dust mask: in <paramref name="ash"/>, but not with the arc face shield, see <see cref="Of"/>.</summary>
+        public static bool MaskOn(Func<string, bool> equipped, bool ash) => ash && !equipped("face_shield");
 
         /// <summary>The skin's colour (player.js <c>COLOURS.gloves.bare</c>), for the bare hand of the view model.</summary>
         public const uint Skin = 0xd9a07a;
