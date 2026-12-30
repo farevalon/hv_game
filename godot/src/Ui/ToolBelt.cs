@@ -20,7 +20,8 @@ namespace HvGame.Ui
         private readonly Label _hint = UiTheme.Label("", UiTheme.FontSmall, "text-muted");
         private readonly List<PanelContainer> _boxes = new List<PanelContainer>();
         private List<string> _tools = new List<string>();
-        private string _key = "none";
+        private readonly HvGame.Xr.CarriedWatch _carried = new();
+        private int? _aimed;
 
         /// <summary>The empty belt.</summary>
         public ToolBelt()
@@ -42,13 +43,12 @@ namespace HvGame.Ui
         /// <summary>Shows the tools of <paramref name="game"/>, with the one in slot <paramref name="aimed"/> (1-based, or null) marked.</summary>
         public void Show(Game game, int? aimed)
         {
-            var tools = game.ToolSlots;
-            var key = $"{string.Join("|", tools)};{game.Held};{aimed}";
-            if (key == _key)
+            if (!_carried.Changed(game.Equipped, game.Held) && aimed == _aimed)
             {
                 return;
             }
-            _key = key;
+            _aimed = aimed;
+            var tools = game.ToolSlots;
             var named = aimed is { } n && n <= tools.Count ? tools[n - 1] : null;
             _hint.Text = named != null ? game.Items[named].Label : tools.Count > 0 ? HeadsetText.Tools : HeadsetText.NoTools;
             if (!tools.SequenceEqual(_tools))

@@ -128,6 +128,152 @@ namespace HvGame.RuntimeTests
             AssertThat(Ground()!.GetChild(Ground()!.GetChildCount() - 1) is Node3D { Visible: false }).IsTrue(); // no rim without a body
         }
 
+        [TestCase]
+        public async Task TheLogTellsTheSpeedWhenTheAppGoesAwayAndAtTheEnd()
+        {
+            var (main, _, _) = await Headset("normal");
+            var log = main.GetNode<XrSpeedLog>("SpeedLog");
+            var lines = new System.Collections.Generic.List<string>();
+            log.Write = lines.Add;
+            log._Notification((int)Node.NotificationApplicationPaused);
+            AssertThat(lines.Count).IsEqual(0); // nothing was measured yet
+            var end = Time.GetTicksMsec() + 4000;
+            AssertThat(await RuntimeWorld.Until(() => Time.GetTicksMsec() > end, 4000)).IsTrue();
+            log._Notification((int)Node.NotificationApplicationPaused);
+            AssertThat(lines.Count).IsEqual(1);
+            AssertThat(lines[0].StartsWith("[Speed] run so far, ")).IsTrue();
+            AssertThat(lines[0].Contains("quality medium") && lines[0].Contains("pictures a second") && lines[0].Contains("draw calls")).IsTrue();
+            log.QueueFree();
+            await RuntimeWorld.Frames(2);
+            AssertThat(lines.Count).IsEqual(2);
+            AssertThat(lines[1].StartsWith("[Speed] run, ")).IsTrue();
+        }
+
+        [TestCase]
+        public async Task TheLogLeavesOutDialogsAndTellsEachRunOnce()
+        {
+            var (main, _, _) = await Headset("normal");
+            var log = main.GetNode<XrSpeedLog>("SpeedLog");
+            var lines = new System.Collections.Generic.List<string>();
+            log.Write = lines.Add;
+            async Task Wait(ulong ms)
+            {
+                var end = Time.GetTicksMsec() + ms;
+                AssertThat(await RuntimeWorld.Until(() => Time.GetTicksMsec() > end, 4000)).IsTrue();
+            }
+            void Away() => log._Notification((int)Node.NotificationApplicationPaused);
+            int Played(int line) => int.Parse(System.Text.RegularExpressions.Regex.Match(lines[line], @"(\d+) s of play").Groups[1].Value);
+
+            await Wait(3500);
+            main.Ui.Command(UiKey.Pause);
+            await RuntimeWorld.Frames(2);
+            Away();
+            AssertThat(lines.Count).IsEqual(1);
+            await Wait(4000);
+            Away();
+            AssertThat(lines.Count).IsEqual(1); // nothing new: the dialog does not count
+            main.Ui.Command(UiKey.Pause);
+            await Wait(1500);
+            Away();
+            AssertThat(lines.Count).IsEqual(2);
+            AssertThat(Played(1) - Played(0)).IsBetween(0, 3);
+
+            main.StartRun(42);
+            await RuntimeWorld.Frames(2);
+            AssertThat(lines.Count).IsEqual(3);
+            AssertThat(lines[2].StartsWith("[Speed] run, ")).IsTrue();
+            var (world, game) = (main.World!, main.World!.Run.Game);
+            world.Headset!.Input = () => default;
+            main.Ui.Flow!.Start();
+            await Wait(3500);
+            game.Lives = 1;
+            var part = new LivePart
+            {
+                Label = "busbar", Voltage = "hv24",
+                Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }),
+            };
+            game.Electrocute(part, game.Pool.Voltages["hv24"], world.Actions.X, world.Actions.Z);
+            AssertThat(await RuntimeWorld.Until(() => main.Ui.Flow!.Dialog == Dialog.Report, 1200)).IsTrue();
+            AssertThat(lines.Count).IsEqual(4); // at the end of the run, not again with the report
+            AssertThat(lines[3].StartsWith("[Speed] run, ")).IsTrue();
+            log.QueueFree();
+            await RuntimeWorld.Frames(2);
+            AssertThat(lines.Count).IsEqual(4);
+        }
+
+        /// <summary>Bytes that one call of <paramref name="frame"/> allocates on this thread, the main one, on average.</summary>
+        private static long Allocated(System.Action frame)
+        {
+            const int calls = 300;
+            for (var i = 0; i < 100; i++)
+            {
+                frame(); // what is made once
+            }
+            var before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < calls; i++)
+            {
+                frame();
+            }
+            return (System.GC.GetAllocatedBytesForCurrentThread() - before) / calls;
+        }
+
+        /// <summary>T-511: the smallest object there is, bytes: less than this a frame, on average, is not one object in every frame.</summary>
+        private const long OneObject = 24;
+
+        [TestCase]
+        public async Task HandsRaysAndBoardsMakeNoGarbageInAFrame()
+        {
+            const double frame = 1 / 72.0;
+            var (main, _, rig) = await Headset("normal");
+            var (actions, screen) = (main.World!.Actions, rig.Screen!);
+            // What a step of the rules leaves is shared with the desktop and not judged here (XrSpeedTests has its limit). It
+            // depends on the run's stations and on the place, so it is measured with this run, where the player stands below.
+            var rules = Allocated(() => actions.Step(default, frame, null));
+            var (x, z) = (actions.X, actions.Z);
+            var i = 0;
+            // The left stick aims the teleport, the right one turns every 40 frames, so that the shade is there too.
+            rig.Input = () => new XrInput { LeftStick = (0, 1), RightStick = (i++ % 40 < 5 ? 1 : 0, 0) };
+            rig.Thrower.Position = new Vector3(-0.2f, 1.2f, -0.2f);
+            rig.Pointer.Position = new Vector3(0.2f, 1.2f, -0.2f);
+            var (thrown, shaded) = (0, 0);
+            var (dots, shade) = ((rig.FindChild("Arc", true, false) as Node3D)!, (rig.FindChild("Shade", true, false) as Node3D)!);
+            var rigs = Allocated(() =>
+            {
+                rig._PhysicsProcess(frame);
+                rig._Process(frame);
+                thrown += dots.Visible ? 1 : 0;
+                shaded += shade.Visible ? 1 : 0;
+            });
+            AssertThat(thrown).IsGreater(300);
+            AssertThat(shaded).IsGreater(50);
+            AssertThat(System.Math.Abs(actions.X - x) + System.Math.Abs(actions.Z - z)).IsLess(0.01); // the same place
+            AssertThat(rigs - rules).OverrideFailureMessage($"the rig allocates {rigs} bytes a frame, the rules {rules} of them").IsLess(OneObject);
+
+            // Both hands' boards, and the ray on the left one.
+            rig.Input = () => new XrInput { LeftLost = true }; // no teleport where the arc ended
+            var head = rig.Camera.GlobalTransform;
+            var (left, right) = (head.Translated(new Vector3(-0.3f, -0.4f, -0.4f)), head.Translated(new Vector3(0.3f, -0.4f, -0.4f)));
+            screen.Place(frame, head, left, right, false);
+            await RuntimeWorld.Frames(4); // the layout
+            screen.Place(frame, head, left, right, false);
+            var ray = head.LookingAt(screen.Hand.At(main.Ui.LayerOf(UiLayer.Hud).GetGlobalRect().GetCenter()), Vector3.Up);
+            AssertThat(screen.OnHand(ray) != null).IsTrue();
+            var hands = Allocated(() =>
+            {
+                screen.Place(frame, head, left, right, false);
+                screen.OnHand(ray);
+            });
+            AssertThat(hands).OverrideFailureMessage($"the hands' boards allocate {hands} bytes a frame").IsLess(OneObject);
+
+            // The pointer moves over an open panel's board, in a corner without a button.
+            main.Ui.Command(UiKey.Pause);
+            await RuntimeWorld.Frames(4);
+            var rays = new[] { new Vector2(4, 4), new Vector2(9, 6) }.Select(p => head.LookingAt(screen.Dialogs.At(p), Vector3.Up)).ToArray();
+            AssertThat(rays.All(r => screen.Dialogs.Point(r, false, 0) != null)).IsTrue();
+            var pointer = Allocated(() => screen.Dialogs.Point(rays[i++ % 2], false, 0));
+            AssertThat(pointer).OverrideFailureMessage($"the pointer allocates {pointer} bytes a frame").IsLess(OneObject);
+        }
+
         [TestCase("normal", false)]
         [TestCase("haze", false)]
         [TestCase("heavy_rain", true)]

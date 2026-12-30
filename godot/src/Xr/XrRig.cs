@@ -22,11 +22,17 @@ namespace HvGame.Xr
         private const float LaserM = 0.003f, HandReachM = 7f;
         private const uint Dim = 0xb0bec5;
 
+        // Godot's own action map. As constants: a name written in place would be made anew for every question.
+        private static readonly StringName Primary = "primary", Trigger = "trigger", Grip = "grip", AX = "ax_button", BY = "by_button",
+            Menu = "menu_button", PrimaryClick = "primary_click";
+
         private readonly XrControls _controls = new();
         private readonly XrComfort _comfort = new();
         private readonly HeadTrack _track = new();
         private readonly XrHaptics _haptics = new();
-        private readonly List<(double X, double Y, double Z)> _arc = new();
+        private readonly CarriedWatch _carried = new();
+        private readonly AimWatch _described = new();
+        private readonly List<(double X, double Y, double Z)> _arc = new(TeleportArc.MaxPoints);
         private GameActions _actions = null!;
         private XROrigin3D _origin = null!;
         private XRCamera3D _camera = null!;
@@ -39,7 +45,7 @@ namespace HvGame.Xr
         private MultiMeshInstance3D _dotsNode = null!;
         private StandardMaterial3D _laserLook = null!, _canGo = null!, _cannot = null!;
         private XrShade _shade = null!;
-        private PhysicsRayQueryParameters3D? _aimRay, _arcRay, _reachRay;
+        private XrRay _aimRay = null!, _arcRay = null!, _reachRay = null!;
         private (double X, double Z)? _spot; // where the arc ends, if the player can stand there
         private bool _moved, _placed, _wasRunning, _burning;
 
@@ -132,6 +138,9 @@ namespace HvGame.Xr
             rig._right = Hand("Right", "right_hand", "grip");
             rig._rightAim = Hand("RightAim", "right_hand", "aim");
             rig.AddChild(rig._worker = new WorkerModel { Name = "Worker", Visible = false });
+            rig.AddChild(rig._aimRay = XrRay.Of("AimRay", PhysicsLayers.AimRay, areas: true));
+            rig.AddChild(rig._arcRay = XrRay.Of("ArcRay", PhysicsLayers.CameraRay));
+            rig.AddChild(rig._reachRay = XrRay.Of("ReachRay", PhysicsLayers.Solid));
             rig.AddLook();
             actions.Placed += () => rig._moved = true;
             actions.Game.On("electrocuted", _ => rig._burning = false);
@@ -212,7 +221,7 @@ namespace HvGame.Xr
                 Aimed = null;
                 commands = commands with { Frame = commands.Frame with { Interact = false, Slot = commands.Frame.Interact ? board.Slot : null } };
             }
-            AimedHit = Aiming.Describe(_actions.Game, (Aimed as IAimTarget)?.Hit, AimedScreen);
+            AimedHit = _described.Describe(_actions.Game, (Aimed as IAimTarget)?.Hit, AimedScreen);
             _actions.Step(commands.Frame with { Body = HeadPose.Step(Away.X, Away.Z), Teleport = commands.TeleportGo ? _spot : null },
                 delta, AimedHit, AimedScreen);
             if (_actions.Running && !_wasRunning && Length(Away) > XrComfort.AwayFromM)
@@ -227,15 +236,18 @@ namespace HvGame.Xr
             Throw(commands.TeleportAim && _actions.Running);
             _worker.Position = new Vector3((float)_actions.X, (float)_actions.Elevation, (float)_actions.Z);
             _worker.Rotation = new Vector3(0, (float)_actions.Yaw, 0);
-            var look = WorkerLook.Of(_actions.Game.Equipped.Contains, _actions.Game.Held);
-            _tool.Visible = look.Tool != null;
-            _leftGlove.Dress(look);
-            _rightGlove.Dress(look);
-            if (look.Tool is { } tool && tool != _held)
+            if (_carried.Changed(_actions.Game.Equipped, _actions.Game.Held))
             {
-                _tool.Mesh = ToolNodes.Tool(tool).Mesh;
+                var look = WorkerLook.Of(_actions.Game.Equipped.Contains, _actions.Game.Held);
+                _tool.Visible = look.Tool != null;
+                _leftGlove.Dress(look);
+                _rightGlove.Dress(look);
+                if (look.Tool is { } tool && tool != _held)
+                {
+                    _tool.Mesh = ToolNodes.Tool(tool).Mesh;
+                }
+                _held = look.Tool;
             }
-            _held = look.Tool;
             _latch.Add(commands);
             if (_haptics.Tick(delta, _actions.Paused) is { } pulse && Settings.Vibration)
             {
@@ -342,7 +354,7 @@ namespace HvGame.Xr
         {
             static (double, double) Stick(XRController3D hand)
             {
-                var v = hand.GetVector2("primary");
+                var v = hand.GetVector2(Primary);
                 return (v.X, v.Y);
             }
             return new XrInput
@@ -350,15 +362,15 @@ namespace HvGame.Xr
                 LeftStick = Stick(_left),
                 LeftLost = !Tracked(_leftAim),
                 RightStick = Stick(_right),
-                Trigger = _right.GetFloat("trigger"),
-                Grip = _right.GetFloat("grip"),
-                A = _right.IsButtonPressed("ax_button"),
-                B = _right.IsButtonPressed("by_button"),
-                X = _left.IsButtonPressed("ax_button"),
-                Y = _left.IsButtonPressed("by_button"),
-                Menu = _left.IsButtonPressed("menu_button"),
-                LeftClick = _left.IsButtonPressed("primary_click"),
-                RightClick = _right.IsButtonPressed("primary_click"),
+                Trigger = _right.GetFloat(Trigger),
+                Grip = _right.GetFloat(Grip),
+                A = _right.IsButtonPressed(AX),
+                B = _right.IsButtonPressed(BY),
+                X = _left.IsButtonPressed(AX),
+                Y = _left.IsButtonPressed(BY),
+                Menu = _left.IsButtonPressed(XrRig.Menu),
+                LeftClick = _left.IsButtonPressed(PrimaryClick),
+                RightClick = _right.IsButtonPressed(PrimaryClick),
             };
         }
 
@@ -366,34 +378,18 @@ namespace HvGame.Xr
         private CollisionObject3D? Aim()
         {
             var from = _rightAim.GlobalPosition;
-            if (Length(Away) > XrComfort.AwayFromM || Blocked(_camera.GlobalPosition, from))
+            if (Length(Away) > XrComfort.AwayFromM || _reachRay.Hits(_camera.GlobalPosition, from)) // something solid between the head and the hand
             {
                 return null; // a hand put through a wall reaches nothing behind it, nor does a head in it: a ray that starts inside does not see it
             }
-            if (_aimRay == null)
-            {
-                _aimRay = PhysicsRayQueryParameters3D.Create(from, from, PhysicsLayers.AimRay);
-                _aimRay.CollideWithAreas = true;
-            }
-            (_aimRay.From, _aimRay.To) = (from, from - _rightAim.GlobalBasis.Z.Normalized() * HandReachM);
-            using var result = GetWorld3D().DirectSpaceState.IntersectRay(_aimRay);
-            if (result.Count == 0 || result["collider"].AsGodotObject() is not CollisionObject3D first
+            if (!_aimRay.Hits(from, from - _rightAim.GlobalBasis.Z.Normalized() * HandReachM) || _aimRay.GetCollider() is not CollisionObject3D first
                 || (first as IAimTarget)?.Hit is not { } hit)
             {
                 return null;
             }
-            var at = (Vector3)result["position"];
+            var at = _aimRay.GetCollisionPoint();
             _aimedM = from.DistanceTo(at);
             return Aiming.InReach(_actions.Game, hit, at.X, at.Z, _actions.X, _actions.Z) ? first : null;
-        }
-
-        /// <summary>True if something visible and solid is between the head and the hand.</summary>
-        private bool Blocked(Vector3 head, Vector3 hand)
-        {
-            _reachRay ??= PhysicsRayQueryParameters3D.Create(head, hand, PhysicsLayers.Solid);
-            (_reachRay.From, _reachRay.To) = (head, hand);
-            using var result = GetWorld3D().DirectSpaceState.IntersectRay(_reachRay);
-            return result.Count > 0;
         }
 
         /// <summary>Shows the teleport's arc up to the first solid thing and finds the spot where it lands.</summary>
@@ -408,15 +404,12 @@ namespace HvGame.Xr
             var from = _leftAim.GlobalPosition;
             var way = -_leftAim.GlobalBasis.Z.Normalized();
             var lands = TeleportArc.Fill(_arc, from.X, from.Y, from.Z, way.X, way.Y, way.Z);
-            _arcRay ??= PhysicsRayQueryParameters3D.Create(from, from, PhysicsLayers.CameraRay);
             var shown = _arc.Count;
             for (var i = 1; i < _arc.Count; i++)
             {
-                (_arcRay.From, _arcRay.To) = (At(_arc[i - 1]), At(_arc[i]));
-                using var result = GetWorld3D().DirectSpaceState.IntersectRay(_arcRay);
-                if (result.Count > 0)
+                if (_arcRay.Hits(At(_arc[i - 1]), At(_arc[i])))
                 {
-                    var hit = (Vector3)result["position"];
+                    var hit = _arcRay.GetCollisionPoint();
                     _arc[i] = (hit.X, hit.Y, hit.Z);
                     lands = hit.Y < GroundM;
                     shown = i + 1;

@@ -15,6 +15,7 @@ namespace HvGame.Xr
             Name = "View", TransparentBg = true, Disable3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
         };
 
+        private readonly InputEventMouseMotion _motion = new(); // Godot passes it on in the same call and keeps none
         private BoardPlan _plan;
         private Vector2 _pointer = new(-1, -1);
         private bool _held, _pressed; // the hand's button; the button the panel knows of
@@ -130,10 +131,9 @@ namespace HvGame.Xr
                 {
                     var moved = h.Unit - _pointer;
                     _pointer = h.Unit;
-                    _view.PushInput(new InputEventMouseMotion
-                    {
-                        Position = _pointer, GlobalPosition = _pointer, Relative = moved, ButtonMask = _pressed ? MouseButtonMask.Left : 0,
-                    }, true);
+                    (_motion.Position, _motion.GlobalPosition, _motion.Relative) = (_pointer, _pointer, moved);
+                    _motion.ButtonMask = _pressed ? MouseButtonMask.Left : 0;
+                    _view.PushInput(_motion, true);
                 }
                 if (scroll != 0)
                 {

@@ -25,6 +25,12 @@ namespace HvGame.Xr
         /// <summary>The player set a new middle of the room with the system button.</summary>
         public event Action? Recentred;
 
+        /// <summary>Pictures a second that the headset shows.</summary>
+        public double Rate { get; private set; } = XrHeadset.RefreshRate;
+
+        /// <summary>The picture for each eye as it is drawn now; the system may still draw into a part of it only.</summary>
+        public Vector2 PictureSize => _xr.GetRenderTargetSize();
+
         /// <summary>The session of a started OpenXR, below <paramref name="parent"/>, or null: the desktop.</summary>
         public static XrSession? Start(Node parent)
         {
@@ -102,8 +108,9 @@ namespace HvGame.Xr
             }
         }
 
-        private static void OnRate(double rate)
+        private void OnRate(double rate)
         {
+            Rate = rate > 0 ? rate : XrHeadset.RefreshRate;
             Engine.PhysicsTicksPerSecond = XrHeadset.PhysicsTicks(rate);
             GD.Print($"[XR] {rate:0.#} pictures a second");
         }

@@ -35,6 +35,8 @@ void fragment() {
         private static readonly StringName Dark = "dark", ClearAngle = "clear_angle", Flash = "flash", Glow = "glow";
         private readonly ShaderMaterial _material = new() { Shader = new Shader { Code = Code }, RenderPriority = XrBoards.ShadeLayer };
 
+        private static readonly Color GlowColour = UiTheme.Token(HeatGlow.Token);
+
         private Color _tint = Colors.Transparent;
 
         /// <summary>The ball, hidden while the view is clear.</summary>
@@ -62,7 +64,7 @@ void fragment() {
                 _material.SetShaderParameter(Dark, (float)dark);
                 _material.SetShaderParameter(ClearAngle, Mathf.DegToRad((float)clearDeg));
                 _material.SetShaderParameter(Flash, flash);
-                _material.SetShaderParameter(Glow, UiTheme.Token(HeatGlow.Token, edge));
+                _material.SetShaderParameter(Glow, GlowColour with { A = (float)edge });
             }
         }
     }

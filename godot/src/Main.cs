@@ -186,6 +186,10 @@ namespace HvGame
             {
                 AddChild(new Run.GameDisplay(Settings, Ui, () => World)); // before the world, which asks for the 3D scale
             }
+            if (_headset != null)
+            {
+                AddChild(new Xr.XrSpeedLog(_headset, Ui, () => World));
+            }
             var line = StartRun(seed);
             if (args.Contains("--playthrough") || Arg("playthrough") != null)
             {

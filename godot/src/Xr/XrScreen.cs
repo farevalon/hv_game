@@ -17,6 +17,7 @@ namespace HvGame.Xr
         private readonly LazyFollow _follow = new();
         private UiRoot _ui = null!;
         private Control _hud = null!;
+        private Control[] _onHand = null!; // what the left hand's board shows, the belt first
         private bool _open, _placed;
         private int? _slot;
 
@@ -59,6 +60,7 @@ namespace HvGame.Xr
             screen.Hand.Take<Control>(ui.Tasks);
             screen.Hand.Take(screen._hud);
             screen.Hand.Take(screen.Belt);
+            screen._onHand = new Control[] { screen.Belt, ui.Tasks, screen._hud };
             screen.Finder.Take(ui.Finder).Alone = true;
             foreach (var flat in new[] { UiLayer.Backdrop, UiLayer.ElectrocutionOverlay }) // they darken a window, not a board
             {
@@ -131,7 +133,7 @@ namespace HvGame.Xr
             {
                 return null;
             }
-            foreach (var part in new[] { Belt, _ui.Tasks, _hud })
+            foreach (var part in _onHand)
             {
                 if (part.Visible && part.GetGlobalRect().HasPoint(hit.Unit))
                 {
