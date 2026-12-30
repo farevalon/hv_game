@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476, T-478) ([#110](https://github.com/farevalon/hv_game/pull/110))
+### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476, T-478) ([#110](https://github.com/farevalon/hv_game/pull/110), [#111](https://github.com/farevalon/hv_game/pull/111))
 
 - Transformer, trousers, meadow, plants, wet ground and the shade are as dark and as strong in colour as in the Godot game. The cause was one curve that turns light into colours on the screen: Unity's own showed
   everything dark about twice as light. The game now uses Godot's. Signs, warnings, sky and haze keep their brightness.
@@ -18,7 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
-### Unity desktop: letters and symbols of the panels as in Godot (T-477) ([#110](https://github.com/farevalon/hv_game/pull/110))
+### Unity desktop: letters and symbols of the panels as in Godot (T-477) ([#111](https://github.com/farevalon/hv_game/pull/111))
 
 - The panels have the same letters as the Godot game, in the same size, weight and line height: Open Sans SemiBold (SIL Open Font License 1.1), changed by `scripts/unity_font.py`. Until now Unity took a font of the
   computer, thinner and narrower, and different on every computer.
@@ -27,14 +27,14 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
-### Unity desktop: camera, aim frame, steps and signs as in Godot (T-481, T-482) (link follows)
+### Unity desktop: camera, aim frame, steps and signs as in Godot (T-481, T-482) ([#111](https://github.com/farevalon/hv_game/pull/111))
 
 - The picture of the thermographic camera has Godot's size and place; the status panel above it is a little shorter, so that they do not overlap.
 - The frame around the aimed part, the disc at the next station and the cone over the target have Godot's light blue, also in the shade.
 - The worker's feet no longer slide over the ground, and he breathes slower when he stands. The steps still sound when a foot comes down.
 - The signs in the world have the letters of the panels, the same on every computer.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity desktop: compared with Godot picture by picture (T-463) ([#110](https://github.com/farevalon/hv_game/pull/110))
 
