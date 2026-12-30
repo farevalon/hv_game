@@ -34,7 +34,7 @@ namespace HvGame.Game
 
         private enum Clear { Fence, Smoke, Flame, Volcano, Falling }
 
-        private static readonly int KindId = Shader.PropertyToID("_Kind"), KelvinId = Shader.PropertyToID("_Kelvin"), CutoffId = Shader.PropertyToID("_Cutoff"),
+        private static readonly int KindId = Shader.PropertyToID("_Kind"), KelvinId = Shader.PropertyToID("_Kelvin"), CutoffId = Shader.PropertyToID("_Cutoff"), SweptId = Shader.PropertyToID("_Swept"),
             RiseId = Shader.PropertyToID("_Rise"), DenseId = Shader.PropertyToID("_Dense"), CullId = Shader.PropertyToID("_Cull"), ZTestId = Shader.PropertyToID("_ZTest"),
             BaseMapId = Shader.PropertyToID("_BaseMap"), HeatMapId = Shader.PropertyToID("_HeatMap"), PaletteId = Shader.PropertyToID("_HeatPalette"),
             PatchesId = Shader.PropertyToID("_HeatPatches"), EndsId = Shader.PropertyToID("_HeatEnds"), OwnEndsId = Shader.PropertyToID("_HeatOwnEnds"),
@@ -44,6 +44,7 @@ namespace HvGame.Game
         private readonly Dictionary<HeatKind, Material?> _whole = new Dictionary<HeatKind, Material?>();
         private readonly List<SkinnedMeshRenderer> _skins = new List<SkinnedMeshRenderer>();
         private readonly List<Renderer> _leaves = new List<Renderer>();
+        private readonly Dictionary<int, Material?> _snowy = new Dictionary<int, Material?>(); // by station, only in snow
         private SceneFile _scene = null!;
         private SceneLooks _looks = null!;
         private HeatWeather _weather = null!;
@@ -66,6 +67,9 @@ namespace HvGame.Game
 
         /// <summary>An active thunderstorm: how much it rains and how wet the ground is, each 0-1; null in a run without one.</summary>
         internal Func<(double Rain, double Wet)>? Storm { get; set; }
+
+        /// <summary>How much snow lies on a station's housings, 0-1 (<see cref="WeatherFilm.On"/>); only used in snow.</summary>
+        internal Func<int, float> SnowOn { get; set; } = _ => 1;
 
         /// <summary>Where the plants' picture comes from.</summary>
         internal LandView? Land { get; set; }
@@ -149,11 +153,17 @@ namespace HvGame.Game
 
         // ---- The twins -------------------------------------------------------------------------------------------
 
-        /// <summary>The twin of <paramref name="drawing"/>, which moves and hides with its object <paramref name="there"/>.</summary>
-        internal void Add(SceneDrawing drawing, Transform there)
+        /// <summary>The twin of <paramref name="drawing"/>, which moves and hides with its object <paramref name="there"/>. <paramref name="station"/>: its number in the route, so that its
+        /// housings show their own temperature when their snow is wiped off.</summary>
+        internal void Add(SceneDrawing drawing, Transform there, int? station = null)
         {
             var (solid, fence) = drawing.Heat(_shapes, _scene, _weather);
-            Show(there, solid, _solid);
+            var look = _solid;
+            if (station is { } number && _weather.Covered && !_snowy.TryGetValue(number, out look))
+            {
+                look = _snowy[number] = Of($"Heat of station {number + 1}", Solid.Corners);
+            }
+            Show(there, solid, look);
             Show(there, fence, _fence);
         }
 
@@ -449,6 +459,10 @@ namespace HvGame.Game
             _own = Mathf.MoveTowards(_own, _ownWanted ? 1 : 0, dt * OwnPerSecond);
             _over = Mathf.MoveTowards(_over, Overheats() ? 1 : 0, dt / OverSeconds);
             _clock = (_clock + dt) % 600;
+            foreach (var (station, look) in _snowy)
+            {
+                look?.SetFloat(SweptId, 1 - SnowOn(station));
+            }
             if (_leaves.Count > 0 && Land?.Leaves is { } picture)
             {
                 foreach (var twin in _leaves)

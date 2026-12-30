@@ -177,7 +177,7 @@ namespace HvGame.SceneData
         Metal,
     }
 
-    /// <summary>One weather's row of docs/safety-basis.md, "The camera's picture in the each kind of weather" (version 3's <c>HeatWeather</c>).</summary>
+    /// <summary>One weather's row of docs/safety-basis.md, "The camera's picture in each kind of weather" (version 3's <c>HeatWeather</c>).</summary>
     public sealed class HeatWeather
     {
         private HeatWeather(double airC, double bare, double transformer, double plus, double ground, double wet, double skyK) =>
@@ -213,6 +213,9 @@ namespace HvGame.SceneData
         /// <summary>Cold flakes cross the picture.</summary>
         public bool Flecks { get; private set; }
 
+        /// <summary>Snow covers the tops of housings (<see cref="SnowPlan"/>): they show nothing of the warmth inside.</summary>
+        public bool Covered { get; private set; }
+
         /// <summary>Between these distances the air softens the picture, metres (game values).</summary>
         public (double From, double To) Air { get; private set; } = (50, 400);
 
@@ -225,7 +228,7 @@ namespace HvGame.SceneData
             ["heavy_rain"] = new HeatWeather(12, 0.5, 0.8, 0, -1, -1, -5) { Veil = true, Air = (15, 120) },
             ["thunderstorm"] = new HeatWeather(18, 0.8, 0.9, 0, -2, -2, -10),
             ["extreme_heat"] = new HeatWeather(35, 1, 1, 5, 0, 0, HeatTable.ClearSkyK) { Sun = true },
-            ["snow"] = new HeatWeather(-2, 0.7, 0.9, 0, 0, 0, -5) { Flecks = true, Air = (20, 160) },
+            ["snow"] = new HeatWeather(-2, 0.7, 0.9, 0, 0, 0, -5) { Flecks = true, Covered = true, Air = (20, 160) },
             ["volcanic_ash"] = new HeatWeather(15, 1, 1, 0, 0, 0, -10) { Air = (12, 110) }, // the ash in the air softens the distance as haze does
         };
 
@@ -233,7 +236,10 @@ namespace HvGame.SceneData
         /// The same air before the rain of a coming thunderstorm (T-449): dry surfaces, and the ground as on a normal day. No row of the
         /// table, so a game value; the load and the transformer are the storm's.
         /// </summary>
-        public HeatWeather Dry => new HeatWeather(AirC, Bare, Transformer, Plus, Normal.Ground, 0, SkyK) { Sun = Sun, Veil = Veil, Flecks = Flecks, Air = Air };
+        public HeatWeather Dry => new HeatWeather(AirC, Bare, Transformer, Plus, Normal.Ground, 0, SkyK) { Sun = Sun, Veil = Veil, Flecks = Flecks, Covered = Covered, Air = Air };
+
+        /// <summary>The same weather at a station from which the snow has been wiped: its housings show their own temperature again.</summary>
+        public HeatWeather Swept => new HeatWeather(AirC, Bare, Transformer, Plus, Ground, Wet, SkyK) { Sun = Sun, Veil = Veil, Flecks = Flecks, Air = Air };
 
         /// <summary>
         /// A thunderstorm's rain in the picture, <paramref name="rain"/> 0-1: from drizzle, through which the camera still sees, to the veil and
@@ -331,6 +337,10 @@ namespace HvGame.SceneData
                     return Shade + (most - Shade) * Math.Clamp(sun, 0, 1);
                 }
                 return up > 0.5 || weather.Veil ? weather.Wet : 0;
+            }
+            if (weather.Covered && up > SnowPlan.UpFull && mark.Kind is HeatKind.ClosedSwitchgear or HeatKind.ClosedPanel or HeatKind.PanelVents or HeatKind.Kiosk)
+            {
+                return 0; // the snow on it has the air's temperature
             }
             return row.Source switch
             {

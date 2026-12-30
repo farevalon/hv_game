@@ -54,6 +54,9 @@ namespace HvGame.SceneData
         /// <summary>How far the hands lie over the face, 0..1.</summary>
         public double Fold { get; set; }
 
+        /// <summary>The gestures of the worker's mood and the thumbs-up (T-471), or null.</summary>
+        public WorkerGestures? Gestures { get; set; }
+
         /// <summary>
         /// The size of the tool while the hand hangs down by the share <paramref name="low"/>: at the lowest point the old tool makes way
         /// for the new one.
@@ -89,6 +92,7 @@ namespace HvGame.SceneData
                     Point(local, lower, up + 0.1f * front - 0.6f * side * left); // the hands lie over the face
                 }
             }
+            Gestures?.Apply(local);
         }
 
         // A bone's turn in the skeleton's frame.

@@ -72,6 +72,23 @@ namespace HvGame.Game
         /// <summary>The player's camera mode and worker model (T-265; null before the run is built).</summary>
         public PlayerView? View { get; private set; }
 
+        /// <summary>The dressed worker of the desktop version, or null.</summary>
+        public WorkerView? Worker { get; private set; }
+
+        /// <summary>The worker's mood in a run on the scene data (T-471), or null.</summary>
+        public MoodRun? Mood { get; private set; }
+
+        /// <summary>The worker has <paramref name="mood"/> from now on; null: none.</summary>
+        internal void SetMood(HvGame.SceneData.WorkerMood? mood)
+        {
+            Mood?.Dispose();
+            Mood = Plan?.Scene != null ? new MoodRun(Plan.Game, mood, new System.Random()) : null;
+            if (Mood != null && TryGetComponent<AudioDirector>(out var audio))
+            {
+                audio.Prepare(Mood.Voice);
+            }
+        }
+
         /// <summary>The result of the last <c>Game.Update</c> (nearest part, verdict), or null before the first.</summary>
         public UpdateResult? LastUpdate { get; private set; }
 
@@ -107,6 +124,7 @@ namespace HvGame.Game
             gameObject.AddComponent<PlayerGate>().Runner = this;
             WireEffects();
             AudioDirector.AddTo(this);
+            SetMood(Plan.Scene != null ? DesktopSettings.MoodFor(Run.Options.Seed) : null);
             ToolInput.AddTo(this);
             Debug.Log($"[Game] run: {string.Join(" ", Plan.Game.Cases.Select(c => c.Id))}");
             _panel = GetComponent<PanelRenderer>();
@@ -177,7 +195,7 @@ namespace HvGame.Game
             if (plan.Scene != null)
             {
                 Player.Eye.fieldOfView = SceneFovDeg;
-                WorkerView.Attach(View, plan.Game, Events, () => Running); // clothes, equipment and tools (T-422)
+                Worker = WorkerView.Attach(View, plan.Game, Events, () => Running, () => Mood); // clothes, equipment and tools (T-422)
             }
             if (Scene != null)
             {
@@ -416,6 +434,7 @@ namespace HvGame.Game
 
         private void OnDestroy()
         {
+            Mood?.Dispose();
             Panels.Detach();
             foreach (var subscription in _subscriptions)
             {

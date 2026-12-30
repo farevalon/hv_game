@@ -105,6 +105,10 @@ namespace HvGame.SceneData.Tests
             }
             Assert.That(most, Is.LessThan(0.25), "within one repeat of the small patches (the patches of the site: more than 0.35)");
             Assert.That(sum / 1600, Is.EqualTo(0.7 * GroundLook.AshHides * 0.93).Within(0.03), "as thick as in version 3");
+            // Both patches repeat after 16 m. Far out the next 16 m look different, for ash and snow (T-471).
+            double Changes(Func<double, double, double> cover) => Enumerable.Range(0, 900).Average(i => Math.Abs(cover(20 + i % 30 * 0.5, i / 30 * 0.5) - cover(36 + i % 30 * 0.5, i / 30 * 0.5)));
+            Assert.That(Changes((x, z) => GroundLook.AshOutside(x, z, 0.7)), Is.GreaterThan(0.02));
+            Assert.That(Changes((x, z) => GroundLook.SnowOutside(x, z, 0.6)), Is.GreaterThan(0.1));
         }
 
         [Test]

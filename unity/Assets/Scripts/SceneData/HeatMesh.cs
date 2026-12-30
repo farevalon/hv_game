@@ -19,7 +19,7 @@ namespace HvGame.SceneData
         private readonly Point3 _toSun;
 
         /// <summary>An empty one for a run in this weather, with the direction to the sun (scene.json's).</summary>
-        public HeatMesh(HeatWeather weather, Point3 toSun) => (_weather, _dry, _toSun) = (weather, weather.Dry, toSun);
+        public HeatMesh(HeatWeather weather, Point3 toSun) => (_weather, _dry, _toSun) = (weather, weather.Covered ? weather.Swept : weather.Dry, toSun);
 
         /// <summary>The corners.</summary>
         public List<Vector3> Points { get; } = new List<Vector3>();
@@ -30,7 +30,7 @@ namespace HvGame.SceneData
         /// <summary>Its temperature over the air, K, and how much it mirrors its surroundings, 0-1.</summary>
         public List<Vector2> Heat { get; } = new List<Vector2>();
 
-        /// <summary>What the oil alarm of E01 adds, K, and what a dry surface has more than a wet one, K.</summary>
+        /// <summary>What the oil alarm of E01 adds, K, and what a dry surface has more than a wet one, or a swept one more than a snowy one, K.</summary>
         public List<Vector2> More { get; } = new List<Vector2>();
 
         /// <summary>Three corners per triangle.</summary>

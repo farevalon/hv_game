@@ -44,13 +44,44 @@ namespace HvGame.SceneData.Tests
             var shots = ShotPlan.Of(Plan(0, Atmosphere.AshId));
             var ash = new[] { "volcano", "volcano-near", "ground", "tops", "worker", "falls", "stopped" };
             Assert.That(shots.Skip(shots.Count - ash.Length).Select(s => s.Name), Is.EqualTo(ash.Select(n => $"ash-{n}")));
-            Assert.That(shots.Count(s => s.Ash != null), Is.EqualTo(ash.Length));
-            Assert.That(ShotPlan.Of(Plan(0, "snow")).Select(s => s.Ash), Is.All.Null);
+            Assert.That(shots.Count(s => s.Fall != null), Is.EqualTo(ash.Length));
+            Assert.That(ShotPlan.Of(Plan(0, "haze")).Select(s => s.Fall), Is.All.Null);
+        }
+
+        /// <summary>T-471: every weather's gestures from the front and the side; without such a weather nobody has a mood.</summary>
+        [TestCase("heavy_rain", 3)]
+        [TestCase("snow", 2)]
+        [TestCase("extreme_heat", 2)]
+        [TestCase("volcanic_ash", 1)]
+        [TestCase("haze", 0)]
+        public void TheMoodIsSeenFromTwoSides(string weather, int moments)
+        {
+            var moods = ShotPlan.Of(Plan(0, weather)).Where(s => s.Mood != null).ToList();
+            Assert.That(moods, Has.Count.EqualTo(2 * moments + (weather == Atmosphere.HeatId ? 2 : 0)));
+            Assert.That(moods.Where(s => s.Mood!.Up != null).Select(s => s.Name), weather == Atmosphere.HeatId ? Is.EqualTo(new[] { "mood-cheerful-walk-up", "mood-cheerful-walk-down" }) : Is.Empty);
+            Assert.That(moods.All(s => s.Name.StartsWith("mood-") && (s.Mood!.Gesture is not { } g || MoodBody.Of(s.Mood.Mood, weather).Contains(g))));
+        }
+
+        /// <summary>T-471: the shimmering air, and the same view without it.</summary>
+        [Test]
+        public void TheShimmerIsSeenWithAndWithout()
+        {
+            var shots = ShotPlan.Of(Plan(0, Atmosphere.HeatId));
+            Assert.That(shots.Skip(shots.Count - 2).Select(s => (s.Name, s.Shimmer)), Is.EqualTo(new[] { ("shimmer", true), ("shimmer-off", false) }));
+            Assert.That(shots.Count(s => !s.Shimmer), Is.EqualTo(1));
+        }
+
+        /// <summary>T-471: what carries snow and what stays bare, and a station before and after it was cleaned.</summary>
+        [Test]
+        public void TheSnowIsSeenInVersion3sViews()
+        {
+            var names = ShotPlan.Of(Plan(0, Atmosphere.SnowId)).Where(s => s.Fall != null).Select(s => s.Name).ToList();
+            Assert.That(names, Is.EqualTo(new[] { "snow-ground", "snow-tops", "snow-portal", "snow-gate", "snow-kiosk", "snow-falls", "snow-stopped" }));
         }
 
         /// <summary>The player stands free and safe at every view, so no picture shows a warning, a fall or a body in a wall.</summary>
         [Test]
-        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId)] string? weather)
+        public void ThePlayerStandsFreeAndSafe([Values(0, 3, 7)] int start, [Values(null, Atmosphere.StormId, Atmosphere.AshId, Atmosphere.SnowId, Atmosphere.HeatId, "heavy_rain")] string? weather)
         {
             var plan = Plan(start, weather);
             var mover = new FootprintMover(PlayerMotion.Limit(plan.Layout.AreaM)) { Obstacles = plan.Scene!.Obstacles() };

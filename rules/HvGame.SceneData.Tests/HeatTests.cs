@@ -18,8 +18,8 @@ namespace HvGame.SceneData.Tests
         [TestCaseSource(nameof(Weathers))]
         public void EveryTemperatureIsGodots(string weather)
         {
-            // Godot's housings carry snow, so their tops are as cold as the air (T-459). Unity draws no snow on equipment yet: take Covered over together with it.
-            var (ours, theirs) = (HeatWeather.Of(weather), Three.HeatWeather.Of(weather).Swept);
+            var (ours, theirs) = (HeatWeather.Of(weather), Three.HeatWeather.Of(weather));
+            Assert.That((ours.Covered, ours.Swept.Covered), Is.EqualTo((theirs.Covered, theirs.Swept.Covered)));
             Assert.That((ours.AirC, ours.SkyK, ours.Sun, ours.Veil, ours.Flecks, ours.Air), Is.EqualTo((theirs.AirC, theirs.SkyK, theirs.Sun, theirs.Veil, theirs.Flecks, theirs.Air)));
             foreach (var rain in new[] { 0, 0.3, 0.5, 1 })
             {
@@ -37,6 +37,7 @@ namespace HvGame.SceneData.Tests
                         foreach (var sun in Ways)
                         {
                             Assert.That(HeatTable.Kelvin(mark, height, ours, up, sun), Is.EqualTo(Three.HeatTable.Kelvin(same, height, theirs, coat, up, sun)), $"{kind} {height} {up} {sun}");
+                            Assert.That(HeatTable.Kelvin(mark, height, ours.Swept, up, sun), Is.EqualTo(Three.HeatTable.Kelvin(same, height, theirs.Swept, coat, up, sun)), $"swept {kind}");
                             Assert.That(HeatTable.Kelvin(mark, height, ours.Dry, up, sun), Is.EqualTo(Three.HeatTable.Kelvin(same, height, theirs.Dry, coat, up, sun)), $"dry {kind}");
                         }
                     }

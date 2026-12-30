@@ -7,7 +7,8 @@
         "HvGame.Rules",
         "HvGame.SceneData",
         "HvGame.Game",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

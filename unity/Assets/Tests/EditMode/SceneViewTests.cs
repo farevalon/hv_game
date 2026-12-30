@@ -9,6 +9,7 @@ using HvGame.Rules;
 using HvGame.SceneData;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using QualityLevel = HvGame.Game.QualityLevel;
 
 namespace HvGame.Tests
@@ -25,7 +26,7 @@ namespace HvGame.Tests
         private static readonly Lazy<SceneFile> TheScene = new Lazy<SceneFile>(() => SceneLoader.Load(File.ReadAllText(Path.Combine(Data, "scene.json"))));
 
         internal static readonly string[] Shaders = { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "HvGame/Display", "HvGame/Volcano",
-            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/Eruption" };
+            "HvGame/Heat", "HvGame/HeatSeeThrough", "HvGame/AshFilm", "HvGame/SnowFilm", "HvGame/LandCover", "HvGame/Shimmer", "HvGame/Eruption" };
 
         private GameObject? _root;
 
@@ -167,7 +168,7 @@ namespace HvGame.Tests
         [Test]
         public void TheGamesOwnShadersCompile()
         {
-            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "Heat", "HeatSeeThrough" })
+            foreach (var name in new[] { "Glow", "Sky", "Falling", "Lightning", "Puddle", "Volcano", "Eruption", "AshFilm", "SnowFilm", "LandCover", "Shimmer", "Heat", "HeatSeeThrough" })
             {
                 var shader = Resources.Load<Material>($"Scene/{name}").shader;
                 StringAssert.StartsWith("HvGame/", shader.name);
@@ -250,7 +251,7 @@ namespace HvGame.Tests
             view.Draw("ash", false);
             Assert.IsEmpty(_root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == "HvGame/AshFilm")));
             view.Draw("ash", true);
-            var film = view.Ash!;
+            var film = view.Film!;
             Assert.Greater(film.Count, 50);
             Assert.IsEmpty(view.RouteLine.GetComponentsInChildren<MeshRenderer>().Where(r => r.sharedMaterials.Length > 1), "the yellow line stays clear");
             var game = plan.Game;
@@ -262,6 +263,80 @@ namespace HvGame.Tests
             film.Step((float)AshPlan.WipeS);
             Assert.AreEqual(0, film.On(asked));
             Assert.AreEqual(1, film.On(5), "the rest of the site stays gray");
+        }
+
+        /// <summary>T-471: the snow lies on meshes of its own, moves with what carries it and is wiped off where people work; the plants carry it by their picture.</summary>
+        [Test]
+        public void SnowLiesOnTheEquipmentAndIsWipedOff()
+        {
+            var (plan, view) = Build(0, Atmosphere.SnowId);
+            view.Land.Finish();
+            var film = view.Film!;
+            Assert.IsTrue(film.Snow);
+            Assert.Greater(film.Count, 5);
+            List<MeshRenderer> With(string shader) => _root!.GetComponentsInChildren<MeshRenderer>().Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == shader)).ToList();
+            // The snow hangs on what carries it, also on what is not seen yet: C01's barrier sign, C02's connections with the blades open.
+            List<MeshRenderer> Snow() => _root!.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled && r.sharedMaterial != null && r.sharedMaterial.shader.name == "HvGame/SnowFilm").ToList();
+            var drawn = Enumerable.Range(0, plan.Scene!.Stations.Count).SelectMany(i => view.Drawn(i)).Concat(view.Drawn(null)).ToList();
+            void SeenWithItsCarrier()
+            {
+                foreach (var snow in Snow())
+                {
+                    var carrier = drawn.Single(d => d.Object.transform == snow.transform.parent).Drawing;
+                    Assert.AreEqual(carrier.Shown, snow.gameObject.activeInHierarchy, carrier.Name);
+                }
+            }
+            Assert.AreEqual(film.Count, Snow().Count);
+            SeenWithItsCarrier();
+            var barrier = Snow().Where(r => r.transform.parent.name.StartsWith("Barrier sign")).ToList();
+            Assert.IsNotEmpty(barrier);
+            Assert.IsFalse(barrier.Any(r => r.gameObject.activeInHierarchy), "the sign is not there before the barrier is placed");
+            plan.Scene.ApplyEffect(0, "barrier");
+            view.Refresh(0);
+            Assert.IsTrue(barrier.All(r => r.gameObject.activeInHierarchy), "its snow comes with it");
+            SeenWithItsCarrier();
+            Assert.AreEqual(3 + Land.Tones, With("HvGame/LandCover").Count, "meadow, edge, building, plants");
+            foreach (var renderer in With("HvGame/LandCover").Where(r => r.name.StartsWith("Plants")))
+            {
+                Assert.AreSame(view.Land.Leaves, renderer.sharedMaterials[1].GetTexture("_Main"));
+            }
+            view.Draw("snow", false);
+            Assert.IsEmpty(Snow().Concat(With("HvGame/LandCover")));
+            view.Draw("snow", true);
+            Assert.AreEqual(film.Count, Snow().Count);
+            var asked = AshPlan.FirstAsked(plan.Game)!.Value;
+            Assert.AreEqual(1, view.Heat.SnowOn(asked));
+            plan.Game.WeatherStoppedAt.Add(asked);
+            film.Step((float)AshPlan.WipeS);
+            Assert.AreEqual(0, view.Heat.SnowOn(asked), "the camera sees the housing's own temperature again");
+        }
+
+        /// <summary>T-471: the hot air shimmers only with its quality and without "Reduce flashing", and asks the camera for its copies only then.</summary>
+        [Test]
+        public void HotAirShimmersAndCanBeOff()
+        {
+            Assert.IsNull(Build(0, "haze").View.Shimmer);
+            UnityEngine.Object.DestroyImmediate(_root);
+            var shimmer = Build(0, Atmosphere.HeatId).View.Shimmer!;
+            var eye = new GameObject("Eye").AddComponent<Camera>();
+            eye.transform.SetParent(_root!.transform, false);
+            var data = eye.GetUniversalAdditionalCameraData();
+            var level = GraphicsQuality.Default;
+            try
+            {
+                foreach (var (quality, reduced, shown) in new[] { (QualityLevel.High, false, true), (QualityLevel.High, true, false), (QualityLevel.Medium, false, true), (QualityLevel.Low, false, false) })
+                {
+                    SceneQuality.Use(quality);
+                    shimmer.Show(0.1f, eye, reduced);
+                    Assert.AreEqual(shown, shimmer.Visible, $"{quality} {reduced}");
+                    var asked = shown ? CameraOverrideOption.On : CameraOverrideOption.UsePipelineSettings;
+                    Assert.AreEqual((asked, asked), (data.requiresColorOption, data.requiresDepthOption));
+                }
+            }
+            finally
+            {
+                SceneQuality.Use(level);
+            }
         }
 
         /// <summary>T-450: far away, near with lightning, in the van and half an hour later. The numbers are compared with version 3 in <c>dotnet test rules</c>.</summary>

@@ -77,6 +77,11 @@ namespace HvGame.Game
             if (DesktopApp.IsDesktop && CasesUrlOverride == null)
             {
                 yield return null; // as a web request: Finished comes after every Awake and OnEnable
+                if (WrongMood() is { } wrong)
+                {
+                    Finish(BootResult.LoadFailed(options, wrong));
+                    yield break;
+                }
                 Finish(FromDisk(Path.Combine(Application.streamingAssetsPath, CasesFile), options));
                 yield break;
             }
@@ -93,6 +98,19 @@ namespace HvGame.Game
                     yield break;
                 }
                 Finish(Create(request.downloadHandler.text, options));
+            }
+        }
+
+        private static string? WrongMood()
+        {
+            try
+            {
+                RunChoice.MoodAsked(Environment.GetCommandLineArgs());
+                return null;
+            }
+            catch (ArgumentException error)
+            {
+                return error.Message;
             }
         }
 

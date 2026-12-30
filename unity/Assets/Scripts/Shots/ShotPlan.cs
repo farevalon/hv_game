@@ -25,7 +25,7 @@ namespace HvGame.Game
     /// <summary>One picture of the picture mode, in the pool's axes: the player stands somewhere, and may be seen by a camera of the picture's own.</summary>
     public sealed class Shot
     {
-        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? ash = null)
+        internal Shot(string name, double x, double z, float yaw, double lookDown, bool first = false, (Point3 From, Point3 To)? free = null, ShotWorker? worker = null, bool heat = false, bool alarm = false, float fov = ShotPlan.FreeFovDeg, string? storm = null, string? fall = null, bool shimmer = true, ShotMood? mood = null)
         {
             Name = name;
             X = x;
@@ -35,7 +35,9 @@ namespace HvGame.Game
             First = first;
             Free = free;
             Worker = worker;
-            (Heat, Alarm, Fov, Storm, Ash) = (heat, alarm, fov, storm, ash);
+            Shimmer = shimmer;
+            Mood = mood;
+            (Heat, Alarm, Fov, Storm, Fall) = (heat, alarm, fov, storm, fall);
         }
 
         /// <summary>The file's name without <c>.png</c>.</summary>
@@ -66,10 +68,16 @@ namespace HvGame.Game
         public string? Storm { get; }
 
         /// <summary>
-        /// The moment of an ash fall: <c>falls</c> and <c>stopped</c> at the first station with a question about it, <c>volcano</c> while the fountain of lava
+        /// The moment of an ash fall or snowfall: <c>falls</c> and <c>stopped</c> at the first station with a question about it, <c>volcano</c> while the fountain of lava
         /// plays, else <c>""</c>; or null.
         /// </summary>
-        public string? Ash { get; }
+        public string? Fall { get; }
+
+        /// <summary>False: without the shimmering air of extreme heat, to compare.</summary>
+        public bool Shimmer { get; }
+
+        /// <summary>The moment of the worker's mood, or null: as in every other picture there is none.</summary>
+        public ShotMood? Mood { get; }
 
         /// <summary>First person, else third.</summary>
         public bool First { get; }
@@ -79,6 +87,28 @@ namespace HvGame.Game
 
         /// <summary>The worker's equipment, or null: as at the start of a run.</summary>
         public ShotWorker? Worker { get; }
+    }
+
+    /// <summary>A moment of the worker's mood in a picture (T-471).</summary>
+    public sealed class ShotMood
+    {
+        internal ShotMood(WorkerMood mood, MoodGesture? gesture = null, double at = 0, bool thumb = false, bool? up = null) =>
+            (Mood, Gesture, At, Thumb, Up) = (mood, gesture, at, thumb, up);
+
+        /// <summary>The mood.</summary>
+        public WorkerMood Mood { get; }
+
+        /// <summary>The gesture, or null: only the posture.</summary>
+        public MoodGesture? Gesture { get; }
+
+        /// <summary>How far it is, 0 to 1.</summary>
+        public double At { get; }
+
+        /// <summary>The thumbs-up after a station.</summary>
+        public bool Thumb { get; }
+
+        /// <summary>He walks: true at the highest place of a springy step, false at its end; null: he stands.</summary>
+        public bool? Up { get; }
     }
 
     /// <summary>
@@ -140,6 +170,7 @@ namespace HvGame.Game
             var tank = shots.First(s => s.Name == "transformer").Free!.Value;
             Free("heat-alarm", tank.From, tank.To, true, true);
             shots.AddRange(Workers(plan));
+            shots.AddRange(Moods(plan));
             if (plan.Game.StormPhase is { } phase && phase != "passed")
             {
                 // T-450, last: the storm moves on from picture to picture. Version 3's views of the same names (-storm-*).
@@ -159,6 +190,19 @@ namespace HvGame.Game
             {
                 shots.AddRange(InAsh(plan));
             }
+            if (plan.Game.Weather?.Id == Atmosphere.HeatId)
+            {
+                // T-471: over the length of the site, low; the next one without it. Version 3's views of the same names.
+                var first = AtStation("", run.Stations[0], false);
+                foreach (var on in new[] { true, false })
+                {
+                    shots.Add(new Shot(on ? "shimmer" : "shimmer-off", first.X, first.Z, first.Yaw, first.LookDown, free: (new Point3(spawn.X, 1.7, spawn.Z - 1), new Point3(-6, 0.3, -14)), fov: 30, shimmer: on));
+                }
+            }
+            if (plan.Game.Weather?.Id == Atmosphere.SnowId)
+            {
+                shots.AddRange(InSnow(plan));
+            }
             return shots;
         }
 
@@ -170,7 +214,7 @@ namespace HvGame.Game
             // The worker waits at the first station: at the gate the camera would stand in the helmet.
             var first = AtStation("", plan.Scene!.Stations[0], false);
             Shot From(string name, Point3 from, Point3 to, float fov, string moment = "") =>
-                new Shot($"ash-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, ash: moment);
+                new Shot($"ash-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, fall: moment);
             Point3 There(double right, double up)
             {
                 var (vx, vy, vz) = Volcano.At(right, up);
@@ -180,7 +224,38 @@ namespace HvGame.Game
             yield return From("volcano-near", eye, There(8, 55), 24, "volcano");
             yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
             yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
-            yield return new Shot("ash-worker", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z)), fov: 40, ash: "");
+            yield return new Shot("ash-worker", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (new Point3(x + 0.35, 1.72, z - 0.95), new Point3(x, 1.65, z)), fov: 40, fall: "");
+            foreach (var shot in AtTheQuestion(plan, "ash"))
+            {
+                yield return shot;
+            }
+        }
+
+        // T-471, last: tops, beams, rails and signs are white, the warm transformer and all insulators and live parts bare. Version 3's views of the same names.
+        private static IEnumerable<Shot> InSnow(RunPlan plan)
+        {
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var first = AtStation("", plan.Scene!.Stations[0], false);
+            Shot From(string name, Point3 from, Point3 to, float fov) =>
+                new Shot($"snow-{name}", first.X, first.Z, first.Yaw, first.LookDown, free: (from, to), fov: fov, fall: "");
+            yield return From("ground", new Point3(-3.2, 1.7, 5.5), new Point3(-5.2, 0, 3.6), 60);
+            yield return From("tops", new Point3(-2.6, 3.4, 4.2), new Point3(0, 1.6, 0), 60);
+            yield return From("portal", new Point3(3.6, 6.4, -5.2), new Point3(0, 4.4, -1.4), 50);
+            yield return From("gate", new Point3(x + 1.6, 2.3, z - 3.2), new Point3(x - 0.6, 1.7, z + 1.2), 55);
+            foreach (var kiosk in plan.Scene.Stations.Where(s => s.Case.Station == "control_room"))
+            {
+                yield return From("kiosk", kiosk.Pose.Point(new Point3(1.9, 3.1, 2.6)), kiosk.Pose.Point(new Point3(0, 1.7, 0)), 60); // dry under the canopy
+            }
+            foreach (var shot in AtTheQuestion(plan, "snow"))
+            {
+                yield return shot;
+            }
+        }
+
+        // The first station with a question about the weather, while ash or snow falls and after the station was cleaned.
+        private static IEnumerable<Shot> AtTheQuestion(RunPlan plan, string what)
+        {
+            var first = AtStation("", plan.Scene!.Stations[0], false);
             if (AshPlan.FirstAsked(plan.Game) is { } asked)
             {
                 var (at, approach) = (plan.Scene.Stations[asked].Slot.At, plan.Scene.Stations[asked].Slot.Approach);
@@ -189,7 +264,7 @@ namespace HvGame.Game
                 (dx, dz) = (dx / away, dz / away);
                 foreach (var moment in new[] { "falls", "stopped" })
                 {
-                    yield return From(moment, new Point3(approach.A - 1.2 * dx, 1.9, approach.B - 1.2 * dz), new Point3(approach.A + 3 * dx, 1.1, approach.B + 3 * dz), 65, moment);
+                    yield return new Shot($"{what}-{moment}", first.X, first.Z, first.Yaw, first.LookDown, free: (new Point3(approach.A - 1.2 * dx, 1.9, approach.B - 1.2 * dz), new Point3(approach.A + 3 * dx, 1.1, approach.B + 3 * dz)), fov: 65, fall: moment);
                 }
             }
         }
@@ -218,6 +293,41 @@ namespace HvGame.Game
             }
             yield return new Shot("worker-burning", x, z, yaw, 0, free: (new Point3(x + 1.7, 2.1, z - 1.7), new Point3(x, 0.2, z + 0.4)),
                 worker: new ShotWorker(Array.Empty<string>(), null, 1.2));
+        }
+
+        // T-471: the gestures of the weather from the front and, for the elbows, from his right. Version 3's views of the same names; in the heat also two moments of the cheerful walk.
+        private static IEnumerable<Shot> Moods(RunPlan plan)
+        {
+            var (x, z) = (plan.Spawn.X, plan.Spawn.Z);
+            var moments = plan.Game.Weather?.Id switch
+            {
+                "heavy_rain" => new[]
+                {
+                    ("grumpy-shoulders", new ShotMood(WorkerMood.Grumpy)), ("grumpy-head", new ShotMood(WorkerMood.Grumpy, MoodGesture.ShakeHead, 0.3)),
+                    ("grumpy-wave", new ShotMood(WorkerMood.Grumpy, MoodGesture.Dismiss, 0.5)),
+                },
+                Atmosphere.SnowId => new[] { ("cheerful-hands", new ShotMood(WorkerMood.Cheerful, MoodGesture.RubHands, 0.5)), ("cheerful-thumb", new ShotMood(WorkerMood.Cheerful, thumb: true)) },
+                Atmosphere.HeatId => new[]
+                {
+                    ("quiet-forehead", new ShotMood(WorkerMood.Quiet, MoodGesture.WipeForehead, 0.5)), ("quiet-drink", new ShotMood(WorkerMood.Quiet, MoodGesture.Drink, 0.5)),
+                },
+                Atmosphere.AshId => new[] { ("quiet-sleeve", new ShotMood(WorkerMood.Quiet, MoodGesture.BrushSleeve, 0.5)) },
+                _ => Array.Empty<(string, ShotMood)>(),
+            };
+            foreach (var (name, mood) in moments)
+            {
+                Shot From(string end, Point3 from, Point3 to) => new Shot($"mood-{name}{end}", x, z, PlayerMotion.YawTowards(0, -1), 0, free: (from, to), fov: 45, mood: mood);
+                yield return From("", new Point3(x + 0.35, 1.4, z - 1.55), new Point3(x, 1.25, z));
+                yield return From("-side", new Point3(x + 1.55, 1.4, z - 0.5), new Point3(x, 1.25, z - 0.1));
+            }
+            if (plan.Game.Weather?.Id == Atmosphere.HeatId)
+            {
+                foreach (var up in new[] { true, false }) // beside him all the way
+                {
+                    yield return new Shot($"mood-cheerful-walk-{(up ? "up" : "down")}", x, z, PlayerMotion.YawTowards(0, -1), 0,
+                        free: (new Point3(x + 2.4, 1.1, z), new Point3(x, 0.95, z)), fov: 45, mood: new ShotMood(WorkerMood.Cheerful, up: up));
+                }
+            }
         }
 
         // At the approach, looking at the station (version 3's GameActions.PlaceAt).

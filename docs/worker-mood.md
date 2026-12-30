@@ -1,7 +1,7 @@
 # The worker's mood
 
 Design for T-470. The worker has a mood: **quiet, cheerful or grumpy**. It is for the eye and the ear only. No rule, point, clock or draw of a run
-depends on it, and the rules library does not know it. State: 2026-12-29, Godot; Unity follows with T-471, Unreal in its own repository.
+depends on it, and the rules library does not know it. State: 2026-12-29, Godot; Unity has the same since T-471, Unreal in its own repository.
 
 **Decided by the maintainer, 2026-12-29:** the mood is special for extreme weather; there are sounds and gestures, but no speech bubble and no remarks; the grumpy
 worker mumbles close to cursing, but nobody can make out a word.
@@ -49,7 +49,7 @@ He concentrates then. A sound breaks off within 0.06 s, a gesture within 0.15 s.
 - while a question, another panel or the pause screen is open. That includes the wait in the van, where the question is open all the time
 - in an emergency, from the alarm to its end
 - in a thunderstorm, from the first thunder to the all-clear
-- at C10 as a whole, and near its casualty, also when C10 is finished
+- at C10 as a whole, and near its casualty, also when C10 is finished; the short nod after a correct step stays there, as in every weather: it belongs to the game, not to the mood
 - after an electrocution or burn, until the next station
 - for 4 s after a warning tone
 
