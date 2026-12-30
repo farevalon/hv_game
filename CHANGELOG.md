@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop: shoes, reflections and a faster start (T-482, T-495, T-496, T-497) (link follows)
+### Unity desktop: shoes, reflections and a faster start (T-482, T-495, T-496, T-497) ([#112](https://github.com/farevalon/hv_game/pull/112))
 
 - Fixed: when the worker stopped, his shoes stayed where the last step had put them and were drawn out to the legs, up to twice as long. They return to his stand now, as in Godot.
 - Posts, masts, housings and the walkway mirror more of the sky, the meadow behind the fence is greener and the haze rises as in Godot. This is calculated from pictures of both games; new pictures must confirm it.
@@ -15,7 +15,7 @@ All notable changes to this project are documented here. The format follows
 - The long sounds of the weather are made while the start screen is shown, so a run starts sooner.
 - New tests look at the size of the shoes, at the way he walks after an electrocution in first person, and at the letters of every text in play. A missing font is an error in the log. `--shots` takes two pictures of him just after he stopped.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### VR for the Quest 3 only ([#111](https://github.com/farevalon/hv_game/pull/111))
 
