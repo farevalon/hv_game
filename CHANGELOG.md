@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - Fixed (T-464): snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam and the towers' steel can be white. Ash still lies on
   all of them.
+- Fixed (T-464): the incoming line has the colours of the station's parts that it is joined to: brown insulators, orange live wires, gray earth wire and towers, in every weather. They were almost black and dark red.
 
 **Claude Code usage:** USAGE. **App LLM usage:** none (the game makes no LLM calls).
 

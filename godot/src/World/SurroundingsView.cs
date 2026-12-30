@@ -31,9 +31,12 @@ namespace HvGame.World
             land.Draw(near);
             var line = new SceneryMesh(); // its wires and insulators, on which no snow lies
             PowerLines.Feeder().Draw(kind => GroundCover.Of(kind) == GroundKind.Line ? line : near);
-            for (var i = 0; i < near.Colours.Count; i++)
+            foreach (var colours in new[] { near.Colours, line.Colours })
             {
-                near.Colours[i] = Surroundings.ForTheRenderer(near.Colours[i]);
+                for (var i = 0; i < colours.Count; i++)
+                {
+                    colours[i] = Surroundings.ForTheRenderer(colours[i]);
+                }
             }
             view.AddChild(Draw("Near", near, material));
             view.AddChild(Draw("Line", line, material));
