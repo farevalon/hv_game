@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### VR for the Quest 3 only (link follows)
+
+- The VR versions are made for the Meta Quest 3 only (maintainer decision). The documents and tasks say so; the app itself follows with T-484.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop: dark surfaces and the building outside as in Godot (T-475, T-476) (link follows)
 
 - Transformer, trousers, meadow, plants, wet ground and the shade are as dark and as strong in colour as in the Godot game. The cause was one curve that turns light into colours on the screen: Unity's own showed

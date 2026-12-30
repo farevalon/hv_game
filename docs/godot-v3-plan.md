@@ -96,7 +96,7 @@ GdUnit4 was not set up in PR 1 (#84 uses plain NUnit tests plus a headless `--sm
 
 ### M4. VR, release v3.1.0 (about 5 days)
 
-Started 2026-12-28 for Quest 2, 3, 3S and Pro (standalone only; no Quest Link on a Linux PC). State, controls and
+Started 2026-12-28 for the Quest 2 and newer, since 2026-12-30 for the Quest 3 only (standalone only; no Quest Link on a Linux PC). State, controls and
 installation: [VR app](godot-v3-vr.md). Differences from the table: the APK has its own workflow
 (`godot-quest.yml`), and XR Tools is not used.
 

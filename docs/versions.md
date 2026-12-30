@@ -13,12 +13,12 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 3.0.1 | Godot | desktop | correction of 3.0.0 (2026-12-29), tag `v3.0.1`; playable on Windows from `builds/v3.0.1/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.2.0 | Godot | desktop | weather, active thunderstorm, volcano, free choice of the station, heat picture of the thermographic camera, light panels (2026-12-29), tag `v3.2.0`; playable on Windows from `builds/v3.2.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.3.0 | Godot | desktop | 3.2.0 with the sounds of the weather and the steps, snow on the equipment, shimmering air and the worker's mood (2026-12-30), tag `v3.3.0`; playable on Windows from `builds/v3.3.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
-| 3.1.0 | Godot | VR: Meta Quest 2, 3, 3S and Pro | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; no version for the first Quest (2019) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
-| 4 | Unity 6 (native) | desktop, then Meta Quest | in development (T-284): all stations, cases and weathers are built; the comparison with Godot 3.3.0 and the play test are left; [how to start it and what comes next](unity-desktop.md), [desktop target](desktop-target.md) |
+| 3.1.0 | Godot | VR: Meta Quest 3 | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
+| 4 | Unity 6 (native) | desktop, then Meta Quest 3 | in development (T-284): all stations, cases and weathers are built; the comparison with Godot 3.3.0 and the play test are left; [how to start it and what comes next](unity-desktop.md), [desktop target](desktop-target.md) |
 | 5 | Unreal Engine | desktop, then VR | developed in parallel with version 4 in its own repository (T-285): [guidelines](desktop-guidelines.md), [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
 
-**VR (maintainer decision, 2026-12-28):** one app for Meta Quest 2, 3, 3S and Pro, running on the headset itself; the Quest 2 sets the minimum, newer
-models get more detail. No version for the first Quest (2019), which Meta no longer supports. VR starts with Godot (3.1.0); Unity and Unreal follow after their desktop versions.
+**VR (maintainer decision, 2026-12-30):** one app for the Meta Quest 3, running on the headset itself. No other headset is supported or tested; this replaces the
+decision of 2026-12-28 (Quest 2 and newer). What the app still does for the Quest 2 is removed with T-484. VR starts with Godot (3.1.0); Unity and Unreal follow after their desktop versions.
 
 Web development stopped with version 2.0.0 (maintainer decision 2026-12-24). `/play/` keeps serving version 1 as
 it is on `main`; without the version 1.1 server it shows no assistant, so it plays as version 1.

@@ -7,7 +7,7 @@ now, on desktop first** (maintainer, 2026-12-28). Reference since 2026-12-30: th
 
 | | Decision |
 |---|---|
-| Order | Unity native desktop (T-284) and Unreal desktop (T-285) at the same time, Unity first (maintainer, 2026-12-28); then VR for Meta Quest 2 and newer |
+| Order | Unity native desktop (T-284) and Unreal desktop (T-285) at the same time, Unity first (maintainer, 2026-12-28); then VR for the Meta Quest 3 (2026-12-30) |
 | Platform | Windows desktop, keyboard and mouse, gamepad. No VR, web or Quest work before the desktop version is finished |
 | Replaces | the smaller scope "C01, then E04" recommended in the [Unreal research](unreal-v5-research.md#5-realistic-scope-for-5-days); it stays as the first milestone |
 
