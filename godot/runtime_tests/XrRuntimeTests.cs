@@ -217,7 +217,7 @@ namespace HvGame.RuntimeTests
             return (System.GC.GetAllocatedBytesForCurrentThread() - before) / calls;
         }
 
-        /// <summary>T-511: the smallest object there is, bytes: less than this a frame is none.</summary>
+        /// <summary>T-511: the smallest object there is, bytes: less than this a frame, on average, is not one object in every frame.</summary>
         private const long OneObject = 24;
 
         [TestCase]
@@ -226,7 +226,10 @@ namespace HvGame.RuntimeTests
             const double frame = 1 / 72.0;
             var (main, _, rig) = await Headset("normal");
             var (actions, screen) = (main.World!.Actions, rig.Screen!);
-            var rules = Allocated(() => actions.Step(default, frame, null)); // shared with the desktop
+            // What a step of the rules leaves is shared with the desktop and not judged here (XrSpeedTests has its limit). It
+            // depends on the run's stations and on the place, so it is measured with this run, where the player stands below.
+            var rules = Allocated(() => actions.Step(default, frame, null));
+            var (x, z) = (actions.X, actions.Z);
             var i = 0;
             // The left stick aims the teleport, the right one turns every 40 frames, so that the shade is there too.
             rig.Input = () => new XrInput { LeftStick = (0, 1), RightStick = (i++ % 40 < 5 ? 1 : 0, 0) };
@@ -243,6 +246,7 @@ namespace HvGame.RuntimeTests
             });
             AssertThat(thrown).IsGreater(300);
             AssertThat(shaded).IsGreater(50);
+            AssertThat(System.Math.Abs(actions.X - x) + System.Math.Abs(actions.Z - z)).IsLess(0.01); // the same place
             AssertThat(rigs - rules).OverrideFailureMessage($"the rig allocates {rigs} bytes a frame, the rules {rules} of them").IsLess(OneObject);
 
             // Both hands' boards, and the ray on the left one.

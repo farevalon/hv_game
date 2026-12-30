@@ -11,9 +11,11 @@ All notable changes to this project are documented here. The format follows
 - The app writes its speed into the log: every 30 seconds of play and at the end of a run one line with pictures a second, late ones, the worst one and what happened then, what was drawn, and the
   memory thrown away. No personal data. [The sheet for the first try](https://farevalon.github.io/hv_game/godot-v3-vr/) explains the lines. The test build 1 does not have them yet.
 - The headset's own code no longer throws memory away in every frame. Counting the flashes alone took half a megabyte a second, and clearing it can cost a picture.
-  One test measures the calculations, another one in Godot the hands, rays and boards. The rules and the panels, which the desktop shares, still use a little.
+  One test measures the calculations, another one in Godot the hands, rays and boards.
+- The rules and the player's movement, which the desktop shares, throw away about a quarter of what they did: 240 bytes a frame at the start of a run instead of up to 936. What they decide is the same.
+  The panels still use a little.
 - A new test lets the clothes catch fire together with quick jumps, turns, the red flash and the fade to black, and an electrocution right after it: never more than three flashes a second, as before.
-- The desktop game is unchanged.
+- The desktop game looks and plays as before.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 

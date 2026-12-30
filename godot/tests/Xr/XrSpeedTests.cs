@@ -240,15 +240,21 @@ namespace HvGame.GodotTests
             Assert.That(speed.End(), Does.Contain($"worst 40.0 ms 1 s ago ({why}); 0 draw calls (most 0), 0 triangles (most 0), picture size not known; "));
         }
 
-        /// <summary>What the rest of a frame allocates belongs to the rules, which all versions share: told here, not judged.</summary>
-        [Test]
-        public void WhatAStepOfTheRulesAllocatesIsKnown()
+        /// <summary>
+        /// What the rest of a frame allocates belongs to the rules, which all versions share. At the start it is 240 bytes: the
+        /// walks through the live parts (136), the key of the one fire (72) and the result (32); near a live part its name and
+        /// distance come on top. The limit leaves room for that, not for a name of every live part or a list in every frame.
+        /// </summary>
+        [TestCase("v2.0")]
+        [TestCase(null)] // the headset's draw, here with a step that asks for equipment
+        public void WhatAStepOfTheRulesAllocatesIsKnown(string? release)
         {
-            var run = Run();
+            var run = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 42, release);
             var actions = new GameActions(run);
             var bytes = Allocated(_ => actions.Step(default, Ms / 1000, null), 2000) / 2000;
-            TestContext.Out.WriteLine($"a step of the rules allocates {bytes} bytes, {bytes * 72 / 1e6:0.00} MB a second");
-            Assert.That(bytes, Is.LessThan(20000));
+            TestContext.Out.WriteLine($"a step of the rules allocates {bytes} bytes, {bytes * 72 / 1e6:0.000} MB a second");
+            Assert.That(bytes, Is.LessThan(400));
+            Assert.That(Allocated(i => actions.CanTeleport(i % 9 - 4, i % 7 - 3), 2000) / 2000, Is.Zero, "the teleport's ring asks this in every frame");
         }
     }
 }

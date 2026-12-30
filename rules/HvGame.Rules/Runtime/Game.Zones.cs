@@ -126,7 +126,7 @@ namespace HvGame.Rules
         {
             Tick(dt);
             WarningTimer = Math.Max(0, WarningTimer - dt);
-            NearestPart? nearest = null;
+            (LivePart Part, VoltageLevel Level, double Distance)? closest = null;
             var worst = new ZoneHit(Verdict.Ok, null, null, 0);
             ZoneHit? contact = null; // the nearest touchable part within ContactM, if the player bumped into something
             foreach (var part in LiveParts())
@@ -138,19 +138,19 @@ namespace HvGame.Rules
                 {
                     contact = new ZoneHit(verdict, part, level, distance);
                 }
-                if (nearest == null || distance < nearest.Distance)
+                if (closest == null || distance < closest.Value.Distance)
                 {
-                    nearest = new NearestPart(PartName(part, level), distance, Zones.Classify(distance, level), part.Victim);
+                    closest = (part, level, distance);
                 }
                 if (VerdictRank[verdict] > VerdictRank[worst.Verdict])
                 {
                     worst = new ZoneHit(verdict, part, level, distance);
                 }
             }
-            if (nearest != null && nearest.Distance > NearestRangeM)
-            {
-                nearest = null;
-            }
+            // Its name is made once, for the nearest: this runs in every frame.
+            var nearest = closest is { } c && !(c.Distance > NearestRangeM)
+                ? new NearestPart(PartName(c.Part, c.Level), c.Distance, Zones.Classify(c.Distance, c.Level), c.Part.Victim)
+                : null;
 
             if (Dying)
             {

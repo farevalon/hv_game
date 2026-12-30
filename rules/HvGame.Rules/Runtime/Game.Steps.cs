@@ -104,7 +104,14 @@ namespace HvGame.Rules
             {
                 return;
             }
-            if (Missing(step.Items).Count == 0 && UnsafeEquipped().Count == 0)
+            foreach (var id in step.Items) // as Missing, without its list: this runs in every frame
+            {
+                if (!Equipped.Contains(id))
+                {
+                    return;
+                }
+            }
+            if (UnsafeEquipped().Count == 0)
             {
                 CompleteStep();
             }
