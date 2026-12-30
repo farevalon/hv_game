@@ -98,7 +98,8 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.Add(view);
             AssertThat(RuntimeWorld.All<CollisionObject3D>(view).Any() || RuntimeWorld.All<CollisionShape3D>(view).Any()).IsFalse();
             var meshes = RuntimeWorld.All<GeometryInstance3D>(view);
-            AssertThat(meshes.Count).IsBetween(2, 6);
+            // One draw call each: what is covered or drawn differently needs a mesh of its own. "Line" is apart from "Near", because no snow lies on wires and insulators (T-464).
+            AssertThat(string.Join(" ", meshes.Select(m => m.Name.ToString()).Order())).IsEqual("Bushes Extras Grass Line Near Trees Walls");
             foreach (var mesh in meshes)
             {
                 AssertThat(mesh.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off).OverrideFailureMessage($"{mesh.Name} casts a shadow").IsTrue();

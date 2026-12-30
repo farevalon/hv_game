@@ -134,20 +134,24 @@ namespace HvGame.SceneData.Tests
             }
 
             // As drawn: the mesh with the snow has only the feeder's towers after the building and the houses, and every other part is in the line's own mesh.
-            var (feeder, far) = (Scene.Surroundings.Lines.Feeder24kv, Scene.Surroundings.Lines.Background110kv);
+            var feeder = Scene.Surroundings.Lines.Feeder24kv;
             var snowy = land.LineParts.Where(p => p.Mesh == land.Solid).ToList();
             Assert.That(snowy.Select(p => p.Name), Is.EqualTo(feeder.Towers.Select(_ => "Tower")));
             Assert.That(snowy[^1].To, Is.EqualTo(land.Solid.Points.Count));
             Assert.That(land.LineParts.Where(p => p.Mesh == land.Line).Sum(p => p.To - p.From), Is.EqualTo(land.Line.Points.Count));
-            // Held against the file's own places, so that no insulator passes as steel.
-            var insulators = new Queue<InsulatorString>(feeder.Strings.Concat(far.Strings));
-            foreach (var part in land.LineParts.Where(p => p.Kind == LineKind.Insulator))
+
+            // Version 3's own list, part by part: the same name, kind, place and snow, so no insulator passes as steel. Only their order differs.
+            var theirs = Theirs.PowerLines.Feeder().Parts.OrderBy(p => p.Kind).Concat(Theirs.PowerLines.Background().Parts.OrderBy(p => p.Kind)).ToList();
+            var split = feeder.Towers.Count + feeder.Wires.Count + feeder.Strings.Count;
+            var ours = land.LineParts.Take(split).OrderBy(p => p.Kind).Concat(land.LineParts.Skip(split).OrderBy(p => p.Kind)).ToList();
+            Assert.That(ours.Select(p => (p.Name, $"{p.Kind}")), Is.EqualTo(theirs.Select(p => (p.Name, $"{p.Kind}"))));
+            var snow = Theirs.WeatherLook.Of("snow");
+            foreach (var (part, there) in ours.Zip(theirs))
             {
-                var at = insulators.Dequeue().From;
-                Assert.That(Enumerable.Range(part.From, part.To - part.From).Min(i => System.Numerics.Vector3.Distance(part.Mesh.Points[i], new((float)at.X, (float)at.Y, (float)-at.Z))), Is.LessThan(0.5));
-                Assert.That(part.Mesh, Is.SameAs(land.Line));
+                var at = there.At with { Z = -there.At.Z };
+                Assert.That(Enumerable.Range(part.From, part.To - part.From).Min(i => System.Numerics.Vector3.Distance(part.Mesh.Points[i], at)), Is.LessThan(0.5), $"{part.Name} at {there.At}");
+                Assert.That(GroundLook.On(Air, GroundLook.Of(part.Kind)).Snow > 0, Is.EqualTo(Theirs.GroundCover.On(snow, Theirs.GroundCover.Of(there.Kind)).Snow > 0), part.Name);
             }
-            Assert.That(insulators, Is.Empty);
         }
 
         /// <summary>What Godot covers: live parts, insulators and their caps, screens, handles and ladders stay bare; nothing hangs over a sign.</summary>

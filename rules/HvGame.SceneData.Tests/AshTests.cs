@@ -37,7 +37,7 @@ namespace HvGame.SceneData.Tests
         {
             foreach (var kind in (GroundKind[])Enum.GetValues(typeof(GroundKind)))
             {
-                var theirs = Theirs.GroundCover.On(Theirs.WeatherLook.Of("volcanic_ash"), Enum.Parse<Theirs.GroundKind>(kind == GroundKind.Line ? "Land" : $"{kind}")); // wires: as Land there
+                var theirs = Theirs.GroundCover.On(Theirs.WeatherLook.Of("volcanic_ash"), Enum.Parse<Theirs.GroundKind>($"{kind}"));
                 Assert.That(GroundLook.On(Air, kind), Is.EqualTo((theirs.Wet, theirs.Puddles, theirs.Snow, theirs.Ash)), $"{kind}");
             }
             Assert.That(GroundLook.AshHides, Is.EqualTo(Theirs.GroundCover.AshHides));

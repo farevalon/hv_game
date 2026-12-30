@@ -11,7 +11,17 @@ All notable changes to this project are documented here. The format follows
 - T-472: snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam, the towers' steel and the roof outside can be white. The far
   110 kV line has no snow, as in the Godot game. Ash still lies on all of them. The wires and insulators are a mesh of their own, one more draw call.
 
-**Claude Code usage:** usage line follows. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** not measured separately; one small correction on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
+
+### Godot 3.3.0 ([#109](https://github.com/farevalon/hv_game/pull/109))
+
+- Fixed (T-464): snow no longer lies on the insulators and wires of the incoming 24 kV line. They stay bare like those of the stations; the portal's beam and the towers' steel can be white. Ash still lies on
+  all of them.
+- Fixed (T-464): the incoming line has the colours of the station's parts that it is joined to: brown insulators, orange live wires, gray earth wire and towers, in every weather. They were almost black and dark red.
+- The version number is 3.3.0 in the project, the export preset and the documents.
+- `builds/v3.3.0/`: double-click `Play HV Safety Trainer v3.cmd`. It is the build that CI made and tested from this branch; 3.0.0, 3.0.1 and 3.2.0 stay unchanged in their folders.
+
+**Claude Code usage:** not measured separately; two small corrections and the build on 2026-12-30. **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity desktop: sounds of the weather, snow on the equipment, shimmering air and the worker's mood (T-471, T-441, T-462) ([#108](https://github.com/farevalon/hv_game/pull/108))
 
@@ -1889,7 +1899,6 @@ holds.
   re-added from older branches; new tasks on branches (higher numbers) still show. `live.removed` counts them.
   Against the real repository the dashboard went from 62 tasks "ahead" to the 4 really in flight.
 
-
 ### Plan v2.0 as a 5-day vertical slice ([#48](https://github.com/farevalon/hv_game/pull/48), merged 2026-12-23)
 
 #### Changed
@@ -1983,7 +1992,6 @@ holds.
 - CPU % limits relaxed now that Turbo Boost is off and the temperature rule protects the hardware (user decision):
   YELLOW from 80 %, RED above 90 % for 3 minutes or 95 % at once; up to three agents when CPU < 50 %, RAM < 70 % and
   the cores < 75 °C. Temperature and RAM limits unchanged.
-
 
 ### Laptop health: temperature in the monitor and the dashboard badge ([#43](https://github.com/farevalon/hv_game/pull/43), merged 2026-12-23)
 

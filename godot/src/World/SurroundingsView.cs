@@ -29,12 +29,17 @@ namespace HvGame.World
             view.AddChild(Draw("Grass", grass, _grass ??= GrassMaterial()));
             var near = new SceneryMesh();
             land.Draw(near);
-            PowerLines.Feeder().Draw(near);
-            for (var i = 0; i < near.Colours.Count; i++)
+            var line = new SceneryMesh(); // its wires and insulators, on which no snow lies
+            PowerLines.Feeder().Draw(kind => GroundCover.Of(kind) == GroundKind.Line ? line : near);
+            foreach (var colours in new[] { near.Colours, line.Colours })
             {
-                near.Colours[i] = Surroundings.ForTheRenderer(near.Colours[i]);
+                for (var i = 0; i < colours.Count; i++)
+                {
+                    colours[i] = Surroundings.ForTheRenderer(colours[i]);
+                }
             }
             view.AddChild(Draw("Near", near, material));
+            view.AddChild(Draw("Line", line, material));
             var walls = new SceneryMesh();
             land.DrawWalls(walls);
             view.AddChild(Draw("Walls", walls, _walls ??= WallMaterial()));
@@ -61,6 +66,7 @@ namespace HvGame.World
         {
             yield return (GetNode<MeshInstance3D>("Grass"), GroundKind.Grass);
             yield return (GetNode<MeshInstance3D>("Near"), GroundKind.Land);
+            yield return (GetNode<MeshInstance3D>("Line"), GroundKind.Line);
             yield return (GetNode<MeshInstance3D>("Walls"), GroundKind.Walls);
             yield return (GetNode<MeshInstance3D>("Trees"), GroundKind.Plants);
             yield return (Extras.GetNode<MeshInstance3D>("Bushes"), GroundKind.Plants);
