@@ -1,7 +1,7 @@
 name: Unity desktop
 
 # Version 4 (native Unity, docs/unity-desktop.md) in CI with GameCI: the desktop players for Windows and Linux, and a
-# headless start of the Linux one. Separate from unity.yml, so that version 2's WebGL jobs and Pages (which waits for
+# headless start of the Linux one; unity-smoke-windows starts and plays the Windows one. Separate from unity.yml, so that version 2's WebGL jobs and Pages (which waits for
 # that workflow) do not depend on it. The edit- and play-mode tests of the shared project run in unity.yml.
 
 on:
@@ -195,3 +195,38 @@ jobs:
           --seed 6 --weather thunderstorm --order free
           --seed 3 --release= --weather volcanic_ash --order guided
           RUNS
+
+  # The Windows game on Windows (T-504): started and played without a picture, then with pictures, which Direct3D 11 draws on the processor.
+  # The job needs no Unity licence, only the built game.
+  unity-smoke-windows:
+    name: unity-smoke-windows
+    needs: unity-desktop
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      HVGAME_UNITY_SMOKE_S: "900" # pictures without a graphics card take minutes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-windows
+          path: unity-windows
+      - name: Smoke test of the Windows game
+        run: uv run python scripts/unity.py smoke unity-windows/HvSafetyTrainer.exe --seed 42
+      - name: Play-through of the Windows game (whole pool)
+        run: uv run python scripts/unity.py playthrough unity-windows/HvSafetyTrainer.exe --seed 1 --release=
+      - name: Play-through of the Windows game with pictures
+        run: uv run python scripts/unity.py playthrough unity-windows/HvSafetyTrainer.exe --shots windows-pictures/play --seed 42
+      - name: Pictures of the site and the stations
+        run: uv run python scripts/unity.py shots unity-windows/HvSafetyTrainer.exe windows-pictures/views --seed 42
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-windows-pictures
+          path: windows-pictures
+          retention-days: 7
+          if-no-files-found: warn

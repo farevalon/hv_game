@@ -27,7 +27,7 @@ def flow() -> dict:
 
 @pytest.fixture(scope="module")
 def steps(flow) -> list[dict]:
-    assert list(flow["jobs"]) == ["unity-desktop"]
+    assert list(flow["jobs"]) == ["unity-desktop", "unity-smoke-windows"]
     return flow["jobs"]["unity-desktop"]["steps"]
 
 
@@ -165,3 +165,15 @@ def test_desktop_players_start_in_full_screen_at_the_screens_resolution():
         assert re.search(rf"^  {line}$", settings, re.M), line
     keys = (ROOT / "unity/Assets/Input/HvGame.inputactions").read_text("utf-8")
     assert '"path": "<Keyboard>/f11"' in keys
+
+
+def test_the_windows_player_is_started_and_played_on_windows(flow):
+    # T-504: the frozen folder of version 4 holds the Windows game, so a machine must have started it.
+    job = flow["jobs"]["unity-smoke-windows"]
+    assert job["runs-on"] == "windows-latest" and job["needs"] == "unity-desktop"
+    runs = [step.get("run", "") for step in job["steps"]]
+    player = "unity-windows/HvSafetyTrainer.exe"
+    for command in ("smoke", "playthrough", "shots"):
+        assert any(run.startswith(f"uv run python scripts/unity.py {command} {player}") for run in runs), command
+    assert any("playthrough" in run and "--shots" in run for run in runs)
+    assert "secrets." not in str(job)  # no Unity licence is needed to play
