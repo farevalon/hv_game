@@ -192,7 +192,7 @@ namespace HvGame.Tests
             Assert.AreEqual(id == Atmosphere.StormId, view.Storm != null);
             view.Atmosphere.Clear(); // of a storm that is still far away: the look after it
             Assert.AreEqual(id, view.Atmosphere.Air.Name);
-            Assert.AreEqual((float)air.HazeFullM, RenderSettings.fogEndDistance);
+            Assert.AreEqual((float)air.FogFullM, RenderSettings.fogEndDistance);
             Assert.AreEqual(air.Shadows ? LightShadows.Soft : LightShadows.None, view.Atmosphere.Sun.shadows);
             var ground = view.transform.Find("Weather ground");
             Assert.AreEqual(air.Puddles > 0 || air.Snow > 0 || air.Ash > 0, ground != null);
@@ -366,14 +366,14 @@ namespace HvGame.Tests
                 }
             }
             storm.Tick(reduced);
-            Assert.AreEqual((float)Atmosphere.Storm("distant", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            Assert.AreEqual((float)Atmosphere.Storm("distant", light).FogFullM, RenderSettings.fogEndDistance, 1e-3f);
             StringAssert.EndsWith(Atmosphere.Storm("distant", light).Name, RenderSettings.customReflectionTexture.name);
             view.Falling!.Show(60, true, 1);
             Assert.AreEqual(0, view.Falling.Amount, "dry");
             storm.Van.Step(5);
             Assert.AreEqual((0f, 0f), storm.Van.Lit);
             Go("near", 100);
-            Assert.AreEqual((float)Atmosphere.Storm("near", light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            Assert.AreEqual((float)Atmosphere.Storm("near", light).FogFullM, RenderSettings.fogEndDistance, 1e-3f);
             StringAssert.EndsWith($"storm {StormMirror.Steps}", RenderSettings.customReflectionTexture.name, "puddles mirror the dark clouds");
             Assert.AreEqual(!reduced, lines > 0, "lines of lightning, but none with Reduce flashing");
             view.Falling.Show(60, true, 1);
@@ -385,7 +385,7 @@ namespace HvGame.Tests
             Assert.AreEqual((1f, 1f), storm.Van.Lit);
             Go("passed", 5);
             Assert.AreEqual(Atmosphere.StormId, view.Atmosphere.Air.Name);
-            Assert.AreEqual((float)Atmosphere.Of(Atmosphere.StormId, light).HazeFullM, RenderSettings.fogEndDistance, 1e-3f);
+            Assert.AreEqual((float)Atmosphere.Of(Atmosphere.StormId, light).FogFullM, RenderSettings.fogEndDistance, 1e-3f);
             Assert.AreEqual(-1, storm.Line);
             view.Falling.Show(60, true, 1);
             Assert.AreEqual(0, view.Falling.Amount, "the rain is over");
@@ -418,7 +418,7 @@ namespace HvGame.Tests
             Assert.IsNotNull(RenderSettings.customReflectionTexture);
             Assert.AreEqual("HvGame/Sky", RenderSettings.skybox.shader.name);
             Assert.IsTrue(RenderSettings.fog);
-            Assert.AreEqual((float)TheScene.Value.Light.HazeFullM, RenderSettings.fogEndDistance);
+            Assert.AreEqual((float)Atmosphere.Normal(TheScene.Value.Light).FogFullM, RenderSettings.fogEndDistance);
             var down = air.Sun.transform.forward;
             var sun = TheScene.Value.Light.ToSun;
             Assert.Less(Vector3.Distance(down, new Vector3(-(float)sun.X, -(float)sun.Y, (float)sun.Z)), 1e-3f, "the sun shines from its place");

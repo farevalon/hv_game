@@ -122,6 +122,21 @@ namespace HvGame.SceneData.Tests
                 Is.EqualTo((Light.FogStart, Light.FogEnd, Light.SunStrength, Light.Fill.G, Light.SkyShare, 0.0)));
         }
 
+        /// <summary>T-475: Godot's haze is an S-curve; the straight one of this renderer keeps close to it in every weather.</summary>
+        [Test]
+        public void TheHazeRisesAsInGodot()
+        {
+            foreach (var air in Atmosphere.Ids.Select(id => Atmosphere.Of(id, SceneFixtures.Scene.Light)))
+            {
+                for (var metres = 0.0; metres < 130; metres += 0.5)
+                {
+                    var t = Math.Clamp((metres - air.HazeFromM) / (air.HazeFullM - air.HazeFromM), 0, 1);
+                    var ours = Math.Clamp((metres - air.FogFromM) / (air.FogFullM - air.FogFromM), 0, 1);
+                    Assert.That(ours, Is.EqualTo(t * t * (3 - 2 * t)).Within(0.041), $"{air.Name} at {metres} m");
+                }
+            }
+        }
+
         [Test]
         public void TheRimIsGodotsAroundWhatStands()
         {

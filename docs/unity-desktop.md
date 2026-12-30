@@ -106,7 +106,7 @@ The logic is version 3's: `PictureScale` and `PlayStats` in `Ui/Desktop/Models/`
 | 3D resolution | **automatic**: between 720 lines and full resolution (from 504 lines on low quality). An even speed counts more than a sharp picture. **Fixed**: 100, 80 or 67 % |
 | Panels and texts | always at full resolution |
 | Quality | `SceneQuality` is the table; each level has its own URP asset. `DesktopDisplay` switches the level and sets the resolution |
-| First use of a material | `MaterialWarmUp` draws every kind of material once behind the start screen, with and without a lamp, so that the picture does not stop for it in play |
+| First use of a material | `MaterialWarmUp` draws every kind of material once behind the start screen, with and without a lamp, so that the picture does not stop for it in play. Every graphics quality has programs of its own, so a change of it does this again, behind the start or pause screen (T-497) |
 
 The log has one line after each run and one at the end:
 
@@ -128,7 +128,7 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 | cost of each graphics level | `Scripts/Scene/SceneQuality` (the table), `Settings/URP-Desktop-*.asset` (the renderer's part) |
 | surfaces: textures, relief, gloss, wear | `SceneSurfaces`, painted parts in `SceneData/SurfacePictures` |
 | sky, sun, ambient light, haze | `SceneAtmosphere` shows an `Atmosphere`; `SkyPicture` paints its sky |
-| what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces |
+| what metal and gloss mirror | `SkyMirror`: the sky in six pictures, softer for rough surfaces, which mirror it 1.75 times as strong (T-496) |
 | the dark section after an outage | `OutageLight`, started by `SceneAtmosphere.Outage` |
 | tone mapping | `ToneMap` (Godot's curve), `SceneCurve` (gives it to the renderer), `Settings/DesktopVolume.asset`, `Shaders/ToneMap.hlsl` |
 | walls outside | `Land.Walls`, `SceneSurfaces.Plaster` |
@@ -177,6 +177,10 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **First person switches the worker off (T-483):** Unity stops the clips of an inactive model and leaves them off. `PlayerView.ShowModel` is the only place that hides or shows him, and it starts them again; without
   that he glides in one pose. `WorkerWalkTests` walks him with the keys and measures the thighs, the scripted play and `--shots` fail when the feet do not pass each other, and the log has a line `[Player] legs`
   once a second (speed, weight and time of idle, walk and run).
+- **Every clip holds every bone (T-495):** the model's idle clip does not name the feet, the hips and a few more bones. Godot's AnimationTree blends such bones back to the model's rest; Unity's Animation leaves them where the
+  last step had them, while the legs go on to the idle pose. So after a stop the shoes were drawn out between foot and leg: calculated from the model's own data, up to 2.0 times their size after a walk and 2.3 times after a
+  run, instead of at most 1.17 (bending toes) in Godot. `PlayerView.KeyEveryBone` gives copies of the clips the rest pose for these bones; version 2 keeps the clips as they are. `WorkerWalkTests` measures the drawn shoes.
+  Standing, the left foot is turned out by about 65 degrees, as in Godot, so from behind it is about twice as wide as in a step.
 - **Contact (T-483):** `ShadeSpots` (equal to version 3's, change both) and `PersonShade` lay soft dark spots under the shoes and under a body on the ground, also under the casualty. `PlayerView.Stand` puts the middle
   of the body on the player's place, as version 3 does; the file has it 9 cm ahead.
 - **Steps (T-481):** `WorkerBlend.WalkPace` and `RunPace` play the clips as fast as the feet move over the ground (1.31 and 3.13 m/s at their own pace, version 3's), so the standing foot does not slide. The sounds
@@ -199,8 +203,12 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   then shows: meadow, plants, plaster, doors and the factors for wet ground, snow and ash. `Land.Trim` leaves out what Godot corrects itself.
 - **The slow change of a surface** (T-475): Godot takes these colours for sRGB too, so its gravel keeps only 0.75 of its colour, slabs 0.85, the walkway 0.9 (`SurfacePictures.Worn`). `SurfacePictures.OnLit` and
   `ToneMap.OnLit` take 0.02 from every colour that is no metal: Unity's Lit shader mirrors 0.04 of the light on every surface, Godot far less, which made dark surfaces light.
+  The plastic and rubber of the tools in the hand too (T-475), their metal not.
 - **Calculated before it is drawn** (T-475): `PictureTests` compares both games' colours of the main surfaces in every weather, in sun and shade (`PictureModel`: both renderers' formulas). In the shade they differ by less than 13 of 255 in
-  brightness, in the sun by less than 18: Godot adds the sun to the finished picture, Unity adds light. The gravel is also compared with measured areas of Godot's pictures.
+  brightness, in the sun by less than 20: Godot adds the sun to the finished picture, Unity adds light. The gravel is also compared with measured areas of Godot's pictures.
+- **Mirrored sky** (T-496): Godot's pictures show it stronger than its formula says: three times on paint and gravel (its own `SceneLightTests`), twice on steel, measured on the gate post in seven weathers. The cause is
+  not known. `SkyMirror.RoughStrength` does the same for everything rougher than 0.35; puddles and glass show the sky itself. Gravel, slabs and walkway give up 5 to 10 % of their own colour for it.
+- **Haze** (T-496): Godot's rises as an S-curve, the renderer's as a straight line. `Atmosphere.FogFromM` and `FogFullM` are the ends of the line that comes closest, 0.04 at most.
 - **Back of the head** (T-478): the face is laid on from the front. In Godot it goes right through, so that a mouth shows on the neck. Here `WorkerShape.Turned` puts the back on the second half of
   `WorkerPaint.Head`, plain skin with the neck's shade. The casualty uses the same.
 - **Plaster outside** (T-476): the walls of the building have the concrete picture in metres, in Godot's colour. A small detail picture makes them darker at the foot and below the roof. Nothing lies on them; snow and ash hang over the
@@ -220,7 +228,10 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 |---|---|---|
 | Sky, every weather | none: at most 3 of 255 in the area measured | accepted |
 | Hedge and trees outside, dry weather | paler and grayer, up to 25 of 255 in one colour | corrected (T-475); new picture |
-| Far trees in haze | a little less green: Godot adds the sun's light after the haze, Unity before it | open: it would need a haze of its own for the plants |
+| Far trees in haze | darker, as the haze rose as a straight line instead of an S-curve | corrected (T-496); new picture |
+| Sunny side of far trees in haze | a little less green: Godot adds the sun's light after the haze, Unity before it | open: it would need a haze of its own for the plants |
+| Posts, masts, housings in the shade | darker and browner: a steel face in the shade 80 88 100 instead of 96 105 115 | corrected (T-496): rough surfaces mirror more sky; new picture |
+| Walkway and slabs in the sun | yellower and up to a tenth lighter (157 156 154 instead of 136 141 143) | partly corrected (T-496); new picture |
 | Start, stations, worker, every weather | dark surfaces are too light: the transformer shows about 80 instead of 35, the worker's trousers 90 instead of 57 | corrected (T-475); new picture |
 | Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; new picture |
 | Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; new picture |
@@ -233,12 +244,13 @@ than today's code. Rows with "new picture" wait for pictures of a build of today
 | Prompt | in the middle; Godot begins it at the middle and goes to the right, clear of the worker | corrected (T-477); new picture |
 | SCADA screen | two lines below the picture are missing (time of the emergency, legend) | accepted: both are in the picture, which is larger here and needs no scrolling |
 | Inventory | shows what each item is for under its name; Godot does not | accepted |
-| Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; new picture |
+| Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; its words are at least 14 high at 1280 x 720, as in every panel, Godot's 9.5 to 13.6; new picture |
+| Worker just after he stopped | the shoes are drawn out, up to twice as long | corrected (T-495): the feet return to the stand; new picture (`stop-behind-1`, `-2`) |
 | Frame around the aimed part, disc at the next station, cone over the target | dark turquoise, and in the shade darker, instead of light blue | corrected (T-482): Godot's colour without light; new picture |
 | Worker walks after V, V or the van | glides in one pose | corrected (T-483); new picture |
 | Ground under the shoes and a lying body | no dark contact spot | corrected (T-483): Godot's spots; new picture |
 | Worker's place | 9 cm too far forward | corrected (T-483) |
-| Meadow behind the fence in normal weather | browner, Godot is dark olive | open: the wires in front of it mix with its colour |
+| Meadow behind the fence in normal weather | browner, Godot is dark olive | corrected (T-496): its green was 4 to 14 of 255 too low, the wires were right; new picture |
 | Worker walks | the feet slide a little: the clip played at 1.8 instead of 1.31 m/s | corrected (T-481) |
 | Signs in the world | another font, the computer's | corrected (T-482): the panels' letters; new picture |
 | Inventory, status panel | a spike from the corner through the pictures of helmet, face shield, fleece jacket, insulated tools, camera and extinguisher | corrected (T-463); new picture |

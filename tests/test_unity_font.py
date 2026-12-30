@@ -33,6 +33,12 @@ class Font:
         start = self.tables[table][0] + at
         return struct.unpack(form, self.data[start : start + struct.calcsize(form)])
 
+    def width(self, text: str, px: float) -> float:
+        """Width of a line, without the small steps between some pairs of letters."""
+        long = self._read("hhea", 34, ">H")[0]
+        advances = [self._read("hmtx", 4 * min(self.glyphs[ord(c)], long - 1), ">H")[0] for c in text]
+        return sum(advances) * px / self._read("head", 18, ">H")[0]
+
     def _cmap(self) -> dict[int, int]:
         """Characters to glyphs, from a table of format 4."""
         for i in range(self._read("cmap", 2, ">H")[0]):
@@ -115,3 +121,17 @@ def test_the_licence_goes_with_the_letters():
     licences = [m["SPDX-License-Identifier"] for m in marks if "unity/Assets/Resources/Fonts/*.ttf" in m["path"]]
     assert licences == ["OFL-1.1"]
     assert "Open Sans" in (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
+
+
+def test_the_viewfinder_has_room_for_readable_letters():
+    """T-482: 14 units as every panel; the hint ends before the scale's numbers, the comparison in the picture."""
+    panel = (UNITY / "Scripts" / "Ui" / "Desktop" / "ViewfinderPanel.cs").read_text(encoding="utf-8")
+    assert "SmallestPx = 14;" in panel
+    rules = (ROOT / "rules" / "HvGame.Rules" / "Runtime" / "Thermal.cs").read_text(encoding="utf-8")
+    hints = re.findall(r'"([^"]+)"', rules[rules.index("var hint = saved") :].split(";")[0])
+    assert len(hints) == 3
+    font, unit, image = Font("OnDark"), 0.34 * 720 / 360, 480 - round(480 * 0.16)
+    for hint in hints:
+        assert 10 * unit + font.width(hint, 14) < (image + 30) * unit, hint
+    assert font.width("L2: at least 38 K hotter than L1 and L3", 14) < image * unit
+    assert (image + 30) * unit + font.width("cold", 14) < 480 * unit

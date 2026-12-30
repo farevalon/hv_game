@@ -153,15 +153,29 @@ namespace HvGame.Game
             _subscriptions.Add(InputSystem.onAnyButtonPress.CallOnce(_ => StartAmbient()));
         }
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Threading.Tasks.Task<float[]>> Loops =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, System.Threading.Tasks.Task<float[]>>();
+
+        private static System.Threading.Tasks.Task<float[]> LoopOf(string name) =>
+            Loops.GetOrAdd(name, n => System.Threading.Tasks.Task.Run(() => WeatherSounds.Render(n)));
+
+        /// <summary>Begins to make the long sounds of <paramref name="weather"/> on threads while the start screen is shown (T-497); they stay for the next run.</summary>
+        internal static void Ahead(string? weather)
+        {
+            foreach (var name in new WeatherAmbience(weather).Loops)
+            {
+                LoopOf(name);
+            }
+        }
+
         // Everything is made at the start, so that no sound is computed during play; several at a time, as the loops are long.
         private void AddWeather(SceneRun run)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             (_weather, _ground) = (new WeatherAmbience(run.Game.Weather?.Id), new StepGround(run));
-            var loops = _weather.Loops.AsParallel().Select(name => (name, WeatherSounds.Render(name))).ToList();
-            foreach (var (name, samples) in loops)
+            foreach (var (name, samples) in _weather.Loops.Select(name => (name, LoopOf(name))).ToList())
             {
-                _loops[name] = Loop(name, 0, samples, 1);
+                _loops[name] = Loop(name, 0, samples.GetAwaiter().GetResult(), 1);
             }
             var steps = _ground.Grounds.AsParallel()
                 .Select(ground => (ground, Enumerable.Range(0, StepSounds.Variants).Select(v => StepSounds.Render(ground, v)).ToArray())).ToList();

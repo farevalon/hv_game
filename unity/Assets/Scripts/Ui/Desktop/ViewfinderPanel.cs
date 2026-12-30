@@ -16,6 +16,7 @@ namespace HvGame.Game
     internal sealed class ViewfinderPanel : VisualElement
     {
         private const float Unit = (float)(ViewfinderModel.HeightShare * DesktopWindow.MinHeight / ViewfinderModel.Height); // panel units per pixel of the canvas: 326 x 245
+        private const float SmallestPx = 14; // as every text of the panels (Desktop.uss); Godot's are 9.5 to 13.6 at 1280 x 720
         private const float Frame = 5; // .dt-viewfinder's border, around the picture
 
         private readonly VisualElement _site, _heat, _spot, _band, _scale, _texts;
@@ -86,15 +87,18 @@ namespace HvGame.Game
                 Fill(texture, picture == null ? ViewfinderModel.HeatMap(view, _rgb) : ViewfinderModel.Joints(view, _rgba), _row);
                 _heat.style.backgroundImage = new StyleBackground(texture);
             }
-            Lines = !measures ? ViewfinderModel.SiteLines(view, site!.Veiled) : differences ? ViewfinderModel.Differences(view) : ViewfinderModel.Lines(view);
+            // The tags are kept apart as wide as they are drawn here.
+            static double Wide(string text, double px) => HvGame.Rules.Thermal.EstimateTextWidth(text, Math.Max(px, SmallestPx / Unit));
+            Lines = !measures ? ViewfinderModel.SiteLines(view, site!.Veiled) : differences ? ViewfinderModel.Differences(view, Wide) : ViewfinderModel.Lines(view, Wide);
             Dt.Show(_band, Lines.Any(l => l.Row));
             for (var i = 0; i < Lines.Count; i++)
             {
                 var line = Lines[i];
                 var label = i < _texts.childCount ? (Label)_texts[i] : Text();
                 label.text = line.Text;
-                label.style.fontSize = line.Px * Unit;
-                label.style.left = (float)line.X * Unit;
+                label.style.fontSize = Mathf.Max(SmallestPx, line.Px * Unit);
+                // The scale's words stand in the column of its numbers: larger than in Godot, "cold" would touch the hint.
+                label.style.left = (float)(line.X >= ViewfinderModel.ImageWidth ? ViewfinderModel.ImageWidth + 30 : line.X) * Unit;
                 label.style.top = (float)line.Y * Unit; // the baseline: the label ends a little below it
                 label.style.translate = new Translate(Length.Percent(line.Centred ? -50 : 0), Length.Percent(-80));
                 Dt.Ink(label, line.Token);
