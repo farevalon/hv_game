@@ -36,7 +36,7 @@ namespace HvGame.Game
         private QualityLevel? _asked;
         private (int Width, int Height) _size;
         private long _last;
-        private double _gpuMs;
+        private double _gpuMs, _playedS;
         private int _gpuFrames;
 
         /// <summary>The one of the running program, or null.</summary>
@@ -203,6 +203,7 @@ namespace HvGame.Game
                 EndRun();
                 _measured = game;
                 _ui = null;
+                _playedS = 0;
                 _probe.Reset();
             }
             var gpu = GpuMs();
@@ -227,7 +228,9 @@ namespace HvGame.Game
             {
                 return;
             }
-            var judged = playing && !game.Dying && !MaterialWarmUp.Runs; // what is being loaded says nothing about play
+            _playedS += playing ? ms / 1000 : 0;
+            // What is being loaded says nothing about play: the first seconds of a run and the materials.
+            var judged = playing && !game.Dying && _playedS > PlayStats.SkipS && !MaterialWarmUp.Runs;
             if (_picture.Frame(ms, gpu, judged))
             {
                 _probe.Reset();
