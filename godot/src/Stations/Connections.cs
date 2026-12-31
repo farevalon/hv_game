@@ -62,7 +62,7 @@ namespace HvGame.Stations
             ["disconnector"] = c => c.Disconnector(),
             ["cabinet_24kv"] = c => c.OpenCell(),
             ["ct_vt"] = c => c.InstrumentTransformers(),
-            ["switchgear_ppe"] = c => c.Box("Handle shaft", Look.Steel, 0.27, 0.33, 1.2, 1.35, 0.195, 0.225),
+            ["switchgear_ppe"] = c => c.Box("Handle shaft", Look.Steel, 0.271, 0.329, 1.2, 1.35, 0.195, 0.225),
             ["lv_panel_460"] = c => c.Tails(0.1, new[] { -0.62, -0.57, -0.52 }),
             ["switchgear_bay"] = c => c.FeederBay(),
             ["tester_bay"] = c => c.Box("Board strip", Look.Steel, -1.03, -0.97, 1.0, 1.7, 0.225, 0.262),
@@ -214,7 +214,7 @@ namespace HvGame.Stations
                 Box("Bracket foot", Look.Steel, x - 0.025, x + 0.025, 2.29, 2.56, -0.84, -0.53);
             }
             Box("Cable rail", Look.Steel, -0.58, 0.58, 2.5, 2.56, -0.84, -0.78);
-            foreach (var y in new[] { 1.4, 2.255 })
+            foreach (var y in new[] { 1.4, 2.25 })
             {
                 Box("Pipe clamp", Look.Steel, -1.08, -0.69, y, y + 0.04, -0.87, -0.83);
             }

@@ -172,6 +172,7 @@ namespace HvGame.Xr
         private static readonly (double X, double Y)[] Tries = Grid();
 
         private bool _shown;
+        private int _count;
         private double _free, _wait, _lost;
         private (double X, double Y) _speed;
 
@@ -195,16 +196,18 @@ namespace HvGame.Xr
         {
             if (boxes.Length == 0)
             {
-                (_shown, Goal, Offset, _speed, _free, _wait, _lost) = (false, (0, 0), (0, 0), (0, 0), 0, 0, 0);
+                (_shown, _count, Goal, Offset, _speed, _free, _wait, _lost) = (false, 0, (0, 0), (0, 0), (0, 0), 0, 0, 0);
                 return;
             }
             _wait -= dt;
             var far = Out(boxes, Goal, sight) > Lost;
             _lost = far ? _lost + dt : 0;
-            var lost = far && (!_shown || _lost > LostAfter);
+            var more = boxes.Length > _count; // a warning beside a prompt that is shown already: it must be in sight from the start
+            _count = boxes.Length;
+            var lost = far && (more || _lost > LostAfter);
             if (lost || !Clear(boxes, blocked, Goal, 0))
             {
-                if (_wait <= 0)
+                if (more || _wait <= 0)
                 {
                     var (goal, kept) = (Goal, Kept);
                     Search(boxes, blocked, sight);

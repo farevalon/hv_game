@@ -13,13 +13,16 @@ Usage::
 plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``godot/quest/settings.cfg`` into
 ``project.godot`` and appends ``godot/quest/preset.cfg`` to ``export_presets.cfg``. It changes tracked files, so it is
 for the CI job's checkout; the committed desktop project (version 3.0.0, frozen) has neither OpenXR nor the preset.
+It also has the pictures of :data:`COMPRESSED` compressed for the headset's chip (T-542).
 
 ``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
 the OpenXR loader and the plugin, the game's and the rules' assemblies, the pool equal to ``godot/data/cases.json``,
-and a manifest with the package name, the immersive OpenXR category and exactly the headsets of :data:`DEVICES`.
+a manifest with the package name, the immersive OpenXR category and exactly the headsets of :data:`DEVICES`, and of the
+game's models and pictures exactly those that ``quest/preset.cfg`` does not exclude, the surfaces' pictures compressed.
 
 ``prepare --simulated`` only switches OpenXR on and writes ``godot/simulated.tscn``, the scene of
-``godot/runtime_tests/simulated/SimulatedRun.cs``, for ``.github/workflows/godot-quest-simulated.yml``.
+``godot/runtime_tests/simulated/SimulatedRun.cs``, for ``.github/workflows/godot-quest-simulated.yml``. It takes the
+pictures out of ``godot/assets`` that the package does not have, so the run shows if one of them is needed.
 ``check-simulated`` fails unless the log shows the headset rig on Monado's OpenXR, Start pressed, a teleport and a step
 done by the hands, no error line, and every picture of :data:`VIEWS` with a real view in it. With ``--seed`` the run
 is a tour (``SimulatedRun.Tour.cs``): the views of the seed's stations count instead, and every target must be within
@@ -31,9 +34,11 @@ Exit codes: 0 passed; 1 failed; 2 bad arguments; 8 the package is above the size
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import io
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -77,6 +82,19 @@ ASSEMBLY_FOLDER = "assets/.godot/mono/publish/arm64/"
 POOL = "assets/data/cases.json"
 MAX_MB = 250.0
 """Budget of the debug package, in MB of 1,000,000 bytes, generous until the first build is measured."""
+
+MODELS_AND_PICTURES = {".glb", ".jpg", ".png"}
+MISSING = re.compile(r"^\[Assets\] missing: (.*)$", re.M)
+"""What ``Materials.Exists`` writes about a file it does not find."""
+STILL_PLAIN = "assets/props/"
+"""The toolbox's picture (128 x 128) stays as it is: only 64 KiB in the graphics memory, and hard edges in it."""
+_OWN = "textures/Walkway/Walkway"
+COMPRESSED = {
+    "assets/textures/HazardStripes/HazardStripes_albedo.jpg": f"{_OWN}_albedo.jpg.import",
+    "assets/textures/HazardStripes/HazardStripes_normal.jpg": f"{_OWN}_normal.jpg.import",
+}
+"""Pictures of version 1 that Godot would leave uncompressed, and whose import settings they get: ``godot/assets`` is a
+copy without settings, and the desktop game, which is frozen, keeps them as they are."""
 
 OK, FAILED, TOO_BIG = 0, 1, 8
 
@@ -156,6 +174,27 @@ def add_preset(presets: str, preset: str) -> str:
     return text
 
 
+def left_out(godot: Path = GODOT) -> list[str]:
+    """The patterns of files that the headset's package does not get (``exclude_filter`` of ``quest/preset.cfg``)."""
+    preset = sections((godot / "quest" / "preset.cfg").read_text(encoding="utf-8"))["preset"]
+    value = next(line.split("=", 1)[1] for line in preset if line.startswith("exclude_filter="))
+    return [pattern.strip() for pattern in value.strip('"').split(",") if pattern.strip()]
+
+
+def is_left_out(file: str, patterns: list[str]) -> bool:
+    """As Godot compares them: ``*`` also stands for ``/``, upper and lower case are the same."""
+    return any(fnmatch.fnmatchcase(file.lower(), pattern.lower()) for pattern in patterns)
+
+
+def compress_pictures(godot: Path = GODOT) -> int:
+    """Give the pictures of :data:`COMPRESSED` in the copy of web/assets the import settings of the game's own ones."""
+    for picture, settings in COMPRESSED.items():
+        if not (godot / picture).is_file():
+            raise QuestError(f"no {picture}: run scripts/godot_assets.py first")
+        shutil.copyfile(godot / settings, godot / f"{picture}.import")
+    return len(COMPRESSED)
+
+
 def prepare(godot: Path = GODOT) -> int:
     """Make the project in ``godot`` the Quest one."""
     project, presets = godot / "project.godot", godot / "export_presets.cfg"
@@ -165,6 +204,7 @@ def prepare(godot: Path = GODOT) -> int:
     added = add_preset(
         presets.read_text(encoding="utf-8"), (godot / "quest" / "preset.cfg").read_text(encoding="utf-8")
     )
+    compress_pictures(godot)
     with urllib.request.urlopen(PLUGIN_URL, timeout=120) as answer:
         count = install_plugin(answer.read(), godot)
     project.write_text(merged, encoding="utf-8", newline="\n")
@@ -189,7 +229,13 @@ def prepare_simulated(godot: Path = GODOT) -> int:
     extra = "\n".join(["[xr]", *settings["xr"]])  # the rest is for Android
     project.write_text(merge_settings(project.read_text(encoding="utf-8"), extra), encoding="utf-8", newline="\n")
     (godot / "simulated.tscn").write_text(SIMULATED_SCENE, encoding="utf-8", newline="\n")
-    print("godot quest: OpenXR on, simulated.tscn written")
+    compress_pictures(godot)
+    patterns = left_out(godot)
+    gone = [f for f in (godot / "assets").rglob("*") if is_left_out(f.relative_to(godot).as_posix(), patterns)]
+    gone = [f for f in gone if f.is_file()]
+    for file in gone:
+        file.unlink()
+    print(f"godot quest: OpenXR on, simulated.tscn written, {len(gone)} pictures left out as in the package")
     return OK
 
 
@@ -243,6 +289,10 @@ NO_PICTURE = "OpenXR: No viewport was marked with use_xr"
 MOST_NO_PICTURE = 3
 PROMPTED = ("-approach", "-step-aimed")
 """Pictures that show a prompt: without one the check that nothing covers it would say nothing."""
+SUMMARIES = ("C02", "C10")
+"""Stations whose summary a tour keeps, as in ``SimulatedRun.Tour.cs``."""
+SLEEVED = "C02"
+"""The station after which a tour keeps the ends of both sleeves, as there (T-534)."""
 MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
 """For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
@@ -253,12 +303,18 @@ def tour_views(seed: int, weather: str | None = None) -> list[str]:
     if weather is not None:  # the run stops after its first station, in a thunderstorm after the storm
         first = [f"{cases[0].id}-approach", f"{cases[0].id}-"]
         return [*first, "storm", "in-the-van"] if weather == "thunderstorm" else first
-    return [f"{case.id}-{view}" for case in (*cases, emergency) for view in ("approach", "")] + ["scada"]
+    views = [f"{case.id}-{view}" for case in (*cases, emergency) for view in ("approach", "")]
+    return [
+        *views,
+        *(f"{case.id}-summary" for case in cases if case.id in SUMMARIES),
+        *(["sleeves"] if SLEEVED in {case.id for case in cases} else []),
+        "scada",
+    ]
 
 
 def _beyond(start: str, seen: dict[str, re.Match[str]]) -> bool:
-    """A picture of the station besides the one from the approach."""
-    return any(name.startswith(start) and name != f"{start}approach" for name in seen)
+    """A picture of the station besides the one from the approach and the summary."""
+    return any(name.startswith(start) and name not in (f"{start}approach", f"{start}summary") for name in seen)
 
 
 def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = None) -> list[str]:
@@ -269,6 +325,7 @@ def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = No
     play = log.split("[Shutdown] scene freed")[0]  # after it, Godot's own OpenXR module reports what it leaves behind
     problems = [f"error in the log: {line.strip()}" for line in ERRORS.findall(play)]
     problems += [f"crash in the log: {line.strip()}" for line in CRASHES.findall(log)]
+    problems += [f"a file of the game is missing: {file}" for file in MISSING.findall(log)]
     proofs = PROOFS if tour is not None else PROOFS | PLAYED
     problems += [problem for pattern, problem in proofs.items() if not re.search(pattern, log, re.M)]
     problems += re.findall(r"^\[Sim\] ((?:out of reach|covered|out of view): .*)$", play, re.M)
@@ -331,6 +388,39 @@ def check_contents(apk: zipfile.ZipFile, pool: bytes) -> list[str]:
     return problems
 
 
+def game_files(root: Path = ROOT) -> set[str]:
+    """The game's models and pictures, relative to the Godot project: its own ones and the copy of web/assets."""
+    folders = [(root / "godot" / "textures", "textures")]
+    folders += [(root / "web" / "assets" / name, f"assets/{name}") for name in ("models", "props", "textures")]
+    return {
+        f"{target}/{file.relative_to(folder).as_posix()}"
+        for folder, target in folders
+        for file in folder.rglob("*")
+        if file.suffix.lower() in MODELS_AND_PICTURES
+    }
+
+
+def check_pictures(apk: zipfile.ZipFile, files: set[str], patterns: list[str]) -> list[str]:
+    """What is wrong with the models and pictures in ``apk``: a needed one is missing, or one is there for nothing."""
+    names = set(apk.namelist())
+    problems = []
+    for file in sorted(files):
+        settings = f"assets/{file}.import"  # the package keeps the project in its folder assets/
+        if is_left_out(file, patterns):
+            problems += [f"{file} is never loaded, but in the package"] if settings in names else []
+            continue
+        if settings not in names:
+            problems.append(f"no {file}")
+            continue
+        stored = re.findall(r'^path(?:\.(\w+))?="res://([^"]+)"', apk.read(settings).decode("utf-8"), re.M)
+        kinds = {kind for kind, path in stored if f"assets/{path}" in names}
+        if not kinds:
+            problems.append(f"{file}: its imported file is not in the package")
+        elif not file.endswith(".glb") and not file.startswith(STILL_PLAIN) and "etc2" not in kinds:
+            problems.append(f"{file} is not compressed for the headset")
+    return problems
+
+
 def check_manifest(dump: str) -> list[str]:
     """What is wrong with the manifest, printed by ``aapt2 dump xmltree --file AndroidManifest.xml``."""
     problems = []
@@ -350,6 +440,7 @@ def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json"
     try:
         with zipfile.ZipFile(file) as apk:
             problems = check_contents(apk, pool.read_bytes())
+            problems += check_pictures(apk, game_files(), left_out())
             largest = sorted(apk.infolist(), key=lambda item: -item.compress_size)[:8]
         dump = subprocess.run(
             [aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(file)],

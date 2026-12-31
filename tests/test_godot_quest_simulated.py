@@ -161,6 +161,8 @@ def test_a_tour_needs_its_views_and_every_target_in_reach():
     assert quest.simulated_problems(TOUR, SEEN, views) == []
     without = TOUR.replace(PICTURE.format("C08-lv_tester"), "")
     assert quest.simulated_problems(without, SEEN, views) == ["no picture C08-..."]
+    only = TOUR.replace("C08-lv_tester", "C08-summary")  # the summary is no view of the station
+    assert quest.simulated_problems(only, {"C08-approach.png", "C08-summary.png"}, views) == ["no picture C08-..."]
     assert quest.simulated_problems(TOUR, SEEN, [*views, "scada"]) == ["no picture scada"]
     assert quest.simulated_problems(TOUR, {"C08-approach.png"}, views) == ["no picture C08-lv_tester"]
     missed = f"[Sim] out of reach: C08 c08-prove proving_unit\n{TOUR}"
@@ -188,14 +190,33 @@ def test_the_tours_of_the_workflow_show_every_station_and_every_extreme_weather(
     weathers = {tour.split(":")[1] for tour in tours if ":" in tour}
     assert {"heavy_rain", "snow", "volcanic_ash", "thunderstorm"} == weathers
     assert quest.tour_views(9, "thunderstorm") == ["C03-approach", "C03-", "storm", "in-the-van"]
-    assert quest.tour_views(4)[-3:] == ["E03-approach", "E03-", "scada"]
+    assert quest.tour_views(4)[-5:] == ["E03-approach", "E03-", "C02-summary", "sleeves", "scada"]
+    kept = [view for seed in seeds for view in quest.tour_views(seed) if view.endswith("-summary")]
+    assert sorted(kept) == [f"{case}-summary" for case in quest.SUMMARIES]  # each in one part only
+    code = (GODOT / "runtime_tests" / "simulated" / "SimulatedRun.Tour.cs").read_text(encoding="utf-8")
+    assert re.findall(r'"(\w+)"', re.search(r"Summaries = \{(.*?)\}", code)[1]) == list(quest.SUMMARIES)
+    assert f'Sleeved = "{quest.SLEEVED}"' in code and any("sleeves" in quest.tour_views(seed) for seed in seeds)
+
+
+def test_a_missing_picture_fails_the_run():
+    line = "[Assets] missing: textures/Gravel/Gravel_albedo.jpg"
+    assert quest.simulated_problems(f"{line}\n{LOG}", FILES) == [
+        "a file of the game is missing: textures/Gravel/Gravel_albedo.jpg"
+    ]
 
 
 def test_prepare_switches_openxr_on_and_adds_only_the_scene(tmp_path):
     shutil.copy(GODOT / "project.godot", tmp_path)
     (tmp_path / "quest").mkdir()
     shutil.copy(GODOT / "quest" / "settings.cfg", tmp_path / "quest")
+    shutil.copy(GODOT / "quest" / "preset.cfg", tmp_path / "quest")
+    shutil.copytree(GODOT / "textures", tmp_path / "textures")
+    for folder in ("models", "props", "textures"):
+        shutil.copytree(ROOT / "web" / "assets" / folder, tmp_path / "assets" / folder)
     assert quest.prepare_simulated(tmp_path) == quest.OK
+    left = {f.relative_to(tmp_path).as_posix() for f in tmp_path.rglob("*") if f.suffix in quest.MODELS_AND_PICTURES}
+    assert left == {f for f in quest.game_files() if not quest.is_left_out(f, quest.left_out())}  # as in the package
+    assert len(quest.game_files()) - len(left) == 17
     before, after = (
         (folder / "project.godot").read_text(encoding="utf-8").splitlines() for folder in (GODOT, tmp_path)
     )

@@ -144,14 +144,18 @@ namespace HvGame.Ui
     /// </summary>
     public sealed class QuestionModel
     {
-        private QuestionModel(string question, IReadOnlyList<QuestionOption> options, bool answered, bool correct, string feedback)
+        private QuestionModel(string question, IReadOnlyList<QuestionOption> options, bool answered, bool correct, string feedback, string heading)
         {
+            Heading = heading;
             Question = question;
             Options = options;
             Answered = answered;
             Correct = correct;
             Feedback = feedback;
         }
+
+        /// <summary>"Question", or "Question 2 of 3".</summary>
+        public string Heading { get; }
 
         /// <summary>The question.</summary>
         public string Question { get; }
@@ -172,7 +176,7 @@ namespace HvGame.Ui
         public string FeedbackClass => !Answered ? "" : Correct ? "question-feedback--ok" : "question-feedback--bad";
 
         /// <summary>The card of <paramref name="step"/>, unanswered, or answered with <paramref name="picked"/> and the rules' <paramref name="result"/>.</summary>
-        public static QuestionModel Of(ChooseStep step, int? picked = null, AnswerResult? result = null)
+        public static QuestionModel Of(ChooseStep step, int? picked = null, AnswerResult? result = null, string heading = "Question")
         {
             if (step == null)
             {
@@ -182,7 +186,18 @@ namespace HvGame.Ui
             var options = step.Options.Select((text, i) => new QuestionOption(i, text,
                 !answered ? "" : i == step.Answer ? "right" : i == picked ? "wrong" : "other")).ToList();
             var feedback = answered ? $"{(result!.Correct ? "✓ Correct." : "✗ Not safe.")} {result.Explanation}" : "";
-            return new QuestionModel(step.Question, options, answered, answered && result!.Correct, feedback);
+            return new QuestionModel(step.Question, options, answered, answered && result!.Correct, feedback, heading);
+        }
+
+        /// <summary>
+        /// "Question 2 of 3": which of the questions of <paramref name="kase"/> <paramref name="step"/> is, as two may follow each other directly (T-546);
+        /// "Question" if it is the only one, or not the station's (in the van).
+        /// </summary>
+        public static string HeadingOf(ChooseStep step, Case? kase)
+        {
+            var all = kase?.Steps.OfType<ChooseStep>().ToList() ?? new List<ChooseStep>();
+            var index = all.IndexOf(step);
+            return index < 0 || all.Count < 2 ? "Question" : $"Question {index + 1} of {all.Count}";
         }
 
         /// <summary>The option index of answer key <paramref name="number"/> (1-4), or null if there is no such option.</summary>
@@ -274,6 +289,7 @@ namespace HvGame.Ui
         public static readonly IReadOnlyList<string> Kinds = new[] { "info", "success", "warning", "danger" };
 
         private readonly List<Message> _log = new List<Message>();
+        private (Message Message, double Seconds)? _after; // what the line shows after a message put before it
 
         /// <summary>The message on the line, or null when it is hidden.</summary>
         public Message? Current { get; private set; }
@@ -321,8 +337,47 @@ namespace HvGame.Ui
             {
                 Current = message;
                 Remaining = Math.Max(secs, ReadingSeconds(message.Text));
+                _after = null;
             }
             return message;
+        }
+
+        /// <summary>
+        /// Says <paramref name="text"/> again before the message shown now, which follows with its whole time (T-536); <paramref name="extra"/>: seconds
+        /// besides those for reading. Not logged: it is in the log already. A newer message replaces both.
+        /// </summary>
+        public void Before(string text, string kind, double extra)
+        {
+            if (Frozen)
+            {
+                return;
+            }
+            _after = Current is { } now ? (now, Remaining) : null;
+            Remaining = ReadingSeconds(text) + Math.Max(0, extra);
+            Current = new Message(text, KindOf(kind), Remaining, Current?.Station ?? 0);
+        }
+
+        /// <summary>Drops the message shown, and the one that waits behind it, where <paramref name="outdated"/> says so (T-536).</summary>
+        public void Drop(Func<Message, bool> outdated)
+        {
+            if (Frozen)
+            {
+                return;
+            }
+            if (_after is { } waiting && outdated(waiting.Message))
+            {
+                _after = null;
+            }
+            if (Current is { } now && outdated(now))
+            {
+                Next();
+            }
+        }
+
+        private void Next()
+        {
+            (Current, Remaining) = _after is { } after ? (after.Message, after.Seconds) : (null, 0);
+            _after = null;
         }
 
         /// <summary>Count down; hides the line when its time is up (never once frozen).</summary>
@@ -335,8 +390,7 @@ namespace HvGame.Ui
             Remaining -= Math.Max(0, dt);
             if (Remaining <= 0)
             {
-                Current = null;
-                Remaining = 0;
+                Next();
             }
         }
 

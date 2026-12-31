@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 
 namespace HvGame.World
@@ -12,6 +13,23 @@ namespace HvGame.World
     {
         /// <summary>Thickness of a bar, metres (as Unity's <c>AimPanel</c>).</summary>
         public const double EdgeM = 0.015;
+
+        /// <summary>In a headset no bar looks thicker than this from its nearest point, degrees, down to <see cref="ThinnestM"/> (T-532).</summary>
+        public const double MostDeg = 0.5;
+
+        /// <summary>The thinnest bar, metres: one that passes the eye closely can still be seen at its far end.</summary>
+        public const double ThinnestM = 0.002;
+
+        /// <summary>
+        /// The thickness of the bar of <paramref name="size"/> around <paramref name="centre"/> for an eye at <paramref name="eye"/>, metres; all in the box's
+        /// own directions. From 1.7 m on it is <see cref="EdgeM"/>.
+        /// </summary>
+        public static double Thickness((double X, double Y, double Z) centre, (double X, double Y, double Z) size, (double X, double Y, double Z) eye)
+        {
+            static double Off(double at, double middle, double length) => Math.Max(0, Math.Abs(at - middle) - length / 2);
+            var (x, y, z) = (Off(eye.X, centre.X, size.X), Off(eye.Y, centre.Y, size.Y), Off(eye.Z, centre.Z, size.Z));
+            return Math.Clamp(Math.Sqrt(x * x + y * y + z * z) * Math.Tan(MostDeg * Math.PI / 180), ThinnestM, EdgeM);
+        }
 
         /// <summary>The bars of a box (w, h, d) centred at the origin: centre and size of each.</summary>
         public static IReadOnlyList<((double X, double Y, double Z) Centre, (double X, double Y, double Z) Size)> Of(

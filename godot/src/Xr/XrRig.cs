@@ -210,7 +210,7 @@ namespace HvGame.Xr
             {
                 PutOrigin(); // the feet stay where they are
             }
-            var commands = _controls.Read(Input?.Invoke() ?? Read(), _actions.Paused);
+            var commands = _controls.Read(Input?.Invoke() ?? Read(), _actions.Paused, delta, Screen?.Page ?? 0);
             Comfort(commands);
             _actions.Yaw = HeadYaw();
             Aimed = Aim();

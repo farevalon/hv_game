@@ -2,6 +2,7 @@
 
 import importlib.util
 import os
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -39,6 +40,37 @@ def test_project_sessions(tmp_path):
     since = datetime(2026, 1, 1, tzinfo=UTC)
     assert usage.project_sessions(since, tmp_path, "proj") == {"a"}
     assert usage.project_sessions(since, tmp_path, "missing") == set()
+
+
+def test_a_worktree_uses_the_sessions_of_the_main_checkout(tmp_path, monkeypatch):
+    for name in [name for name in os.environ if name.startswith("GIT_")]:  # a commit hook's would point elsewhere
+        monkeypatch.delenv(name)
+
+    def git(*args: str) -> None:
+        names = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *names, *args], cwd=main, check=True, capture_output=True)
+
+    main, other = tmp_path / "main folder", tmp_path / "elsewhere" / "worktree"
+    main.mkdir()
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "--no-verify", "-m", "first")
+    git("worktree", "add", "-q", str(other))
+    assert usage.main_checkout(other).samefile(main)
+    assert usage.main_checkout(main).samefile(main)
+    (tmp_path / "no-git").mkdir()
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    assert usage.main_checkout(tmp_path / "no-git") == tmp_path / "no-git"
+
+
+def test_no_session_is_a_warning_and_no_line(monkeypatch, capsys):
+    monkeypatch.setattr(usage, "run_ccusage", lambda since: REPORT)
+    monkeypatch.setattr(usage, "project_sessions", lambda since: set())
+    assert usage.main(["--since", "2026-12-21"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == "" and "WARNING: no Claude Code session" in printed.err
+    monkeypatch.setattr(usage, "project_sessions", lambda since: {"a"})
+    assert usage.main(["--since", "2026-12-21"]) == 0
+    assert "1 session, 100 tokens" in capsys.readouterr().out
 
 
 def test_summary_and_line():
