@@ -59,7 +59,7 @@ namespace HvGame.RuntimeTests
             return new[] { ("message", message), ("prompt", prompt) }.Where(b => screen.View.Visible && b.Item2.IsVisibleInTree()).ToList();
         }
 
-        /// <summary>Degrees from the gaze to the farthest edge that the player must still see: the picture of the left eye ends at 45, the view of a Quest 3 at about 55 and 48.</summary>
+        /// <summary>Degrees from the gaze to the farthest edge that the player must still see: some degrees less than where the view of a Quest 3 ends to the side (about 55), and just where it ends above and below.</summary>
         public const double MostBeside = 45, MostAbove = 48;
 
         /// <summary>The farthest corner of <paramref name="box"/> from the gaze: beside, and above or below it, degrees.</summary>
