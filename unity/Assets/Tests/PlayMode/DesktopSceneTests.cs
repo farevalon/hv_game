@@ -202,7 +202,7 @@ namespace HvGame.Tests
         }
 
         /// <summary>
-        /// T-508: after a change of the sound device the hum, the buzz, the weather and the siren go on, and every sound still has its samples.
+        /// T-508: after a change of the sound device the hum, the buzz, the weather and the siren of an alarm go on, and every sound still has its samples. A game that was silent stays silent.
         /// <c>AudioSettings.Reset</c> starts the sound system again as a change of the device does.
         /// </summary>
         [UnityTest]
@@ -224,6 +224,14 @@ namespace HvGame.Tests
             }
             var before = Loudest(hum.clip);
             Assert.Greater(before, 0.01f);
+            while (!runner.Game.InEmergency)
+            {
+                runner.Game.NextCase(); // the alarm
+            }
+            Assert.IsTrue(sound.SirenOn, "the alarm");
+            sound.SetMuted(true);
+            AudioSource[] Heard() => runner.GetComponentsInChildren<AudioSource>().Where(s => !s.mute).ToArray();
+            Assert.IsEmpty(Heard());
 
             Assert.IsTrue(AudioSettings.Reset(AudioSettings.GetConfiguration()));
             yield return null;
@@ -236,7 +244,12 @@ namespace HvGame.Tests
             Assert.AreEqual(before, Loudest(hum.clip), 1e-3f, "the hum still has its samples");
             Assert.Greater(Loudest(sound.Clip("warning")), 0.01f);
             Assert.IsNotEmpty(sound.WeatherLevels.ToList());
-            Assert.IsFalse(sound.SirenOn, "no alarm, no siren");
+            Assert.IsTrue(sound.SirenOn, "the alarm goes on");
+            var siren = runner.GetComponentsInChildren<AudioSource>().First(s => s.name.Contains("Siren"));
+            Assert.Greater(Loudest(siren.clip), 0.01f, "the siren still has its samples");
+            Assert.IsEmpty(Heard(), "it was silent and stays so");
+            sound.SetMuted(false);
+            Assert.IsFalse(siren.mute);
             foreach (var source in runner.GetComponentsInChildren<AudioSource>().Where(s => s.loop && s.volume > 0.001f && !s.name.Contains("Siren")))
             {
                 Assert.IsTrue(source.isPlaying, source.name);
@@ -244,7 +257,7 @@ namespace HvGame.Tests
         }
 
         /// <summary>
-        /// T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture, and a new step's lines have their places
+        /// T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture, and do not go back after a longer line; a new step's lines have their places
         /// in its first picture. The small window of the tests cuts the middle part, so that it also scrolls.
         /// </summary>
         [UnityTest]
@@ -258,6 +271,7 @@ namespace HvGame.Tests
             ui.Root.Add(panel);
             var pool = runner.Game.Pool;
             var (steps, changed) = (0, 0);
+            var unsuitable = pool.Items.First(i => i.Unsafe != null).Id;
             var moved = new List<string>();
             foreach (var kase in pool.Cases.Concat<HvGame.Rules.Case>(pool.Emergencies))
             {
@@ -268,12 +282,13 @@ namespace HvGame.Tests
                 {
                     float[] before = null;
                     var words = "";
+                    float[] Places() => new[] { "task-now-card", "task-title", "task-steps", "task-foot" }
+                        .SelectMany(name => new[] { panel.Q(name).worldBound.yMin, panel.Q(name).worldBound.yMax }).ToArray();
                     foreach (var away in new[] { 6.0, 6.0, 4.0, 1.0, 0.0, 6.0 })
                     {
                         panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(away, 0)), flow);
                         yield return null;
-                        var places = new[] { "task-now-card", "task-title", "task-steps", "task-foot" }
-                            .SelectMany(name => new[] { panel.Q(name).worldBound.yMin, panel.Q(name).worldBound.yMax }).ToArray();
+                        var places = Places();
                         Assert.Greater(places[1], places[0] + 20, "laid out");
                         if (before != null && !before.SequenceEqual(places))
                         {
@@ -283,6 +298,17 @@ namespace HvGame.Tests
                         var now = string.Join("|", panel.Q("task-help")[0].Query<Label>().ToList().Select(l => l.text));
                         changed += words.Length > 0 && now != words ? 1 : 0;
                         words = now;
+                    }
+                    game.Equipped.Add(unsuitable); // a longer line may need more room, once
+                    panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(0, 0)), flow);
+                    yield return null;
+                    before = Places();
+                    game.Equipped.Remove(unsuitable);
+                    panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(0, 0)), flow);
+                    yield return null;
+                    if (!before.SequenceEqual(Places()))
+                    {
+                        moved.Add($"{kase.Id} step {game.StepIndex + 1}, back after an unsuitable item");
                     }
                     steps++;
                 }

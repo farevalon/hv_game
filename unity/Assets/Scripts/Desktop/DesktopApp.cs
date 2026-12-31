@@ -43,6 +43,7 @@ namespace HvGame.Game
 
         private InputAction? _fullScreen;
         private Coroutine? _placing;
+        private static DesktopApp? _app;
 
         /// <summary>Whether <paramref name="platform"/> is a native desktop player.</summary>
         public static bool IsDesktopPlayer(RuntimePlatform platform) =>
@@ -52,7 +53,7 @@ namespace HvGame.Game
 
         // Domain reload is off: forget a test's override.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => IsDesktopOverride = null;
+        private static void ResetStatics() => (IsDesktopOverride, _app) = (null, null);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Create()
@@ -63,7 +64,7 @@ namespace HvGame.Game
             }
             var go = new GameObject("DesktopApp");
             DontDestroyOnLoad(go);
-            go.AddComponent<DesktopApp>();
+            _app = go.AddComponent<DesktopApp>();
             if (Environment.GetCommandLineArgs().Contains(SmokeOption))
             {
                 go.AddComponent<DesktopSmoke>();
@@ -120,9 +121,10 @@ namespace HvGame.Game
             _fullScreen.Enable();
         }
 
-        private void OnFullScreen(InputAction.CallbackContext _)
+        private void OnFullScreen(InputAction.CallbackContext _) => ToggleFullScreen();
+
+        private void Place()
         {
-            ToggleFullScreen();
             if (_placing != null)
             {
                 StopCoroutine(_placing);
@@ -152,11 +154,15 @@ namespace HvGame.Game
             }
         }
 
-        /// <summary>F11: full screen at the screen's resolution, or a window.</summary>
+        /// <summary>F11 and the option "Full screen": full screen at the screen's resolution, or a window that lies on the screen with its title bar.</summary>
         public static void ToggleFullScreen()
         {
             var (width, height) = ScreenSize();
             Apply(DesktopWindow.Toggled(Screen.fullScreen, width, height, Room(width, height), Screen.dpi));
+            if (_app != null)
+            {
+                _app.Place();
+            }
         }
 
         // The screen without the task bar, or the whole screen where the system does not say.

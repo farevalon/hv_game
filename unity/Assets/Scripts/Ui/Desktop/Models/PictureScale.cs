@@ -47,9 +47,10 @@ namespace HvGame.Game
         private const double ClearedS = 5;
         private const int SlowTimes = 3;
 
-        // A step up after a frame of more than this share of a refresh, too much within NearS, is not repeated for RetryS, then twice as long each time: such a card is
-        // near its limit, and another direction of view decides. After a faster frame it was other work on the computer. (NearS is longer than one looks at a station: T-507.)
-        private const double PlentyShare = 0.5, NearS = 120, LongestS = 300;
+        // A step up after a frame of more than this share of a refresh, too much within SoonS, is not repeated for RetryS, then twice as long each time: such a card is near
+        // its limit, and another direction of view decides. After a faster frame it was other work on the computer. With the driver's time these waits come on top of version 3's
+        // rule (Lower), and the step is watched for NearS, longer than one looks at a station (T-507).
+        private const double PlentyShare = 0.25, LongestS = 300, NearS = 120;
 
         // A driver may tell its time only now and then: seconds without one say nothing until there are this many; then it has no clock (T-506).
         private const double SilentS = 3;
@@ -197,10 +198,8 @@ namespace HvGame.Game
             if (late > Uneven || mean > SlowShare * _refresh)
             {
                 (_good, _uneven) = (0, _uneven + 1);
-                // The first late second is half another view: its time would give a step that is too small, and a second one after it (T-507).
-                var told = full != null && gpu > 0;
-                return _index < _steps.Length - 1 && _since >= LowerAfterS && (_uneven >= 2 || (late > Bad && !told))
-                    && (gpu == 0 || gpu >= GpuBoundShare * _refresh) && (full == null ? Lower(mean, gpu) : gpu == 0 ? Ask(full, mean) : LowerNearLimit(mean, gpu));
+                return _index < _steps.Length - 1 && _since >= LowerAfterS && (_uneven >= 2 || late > Bad)
+                    && (gpu == 0 || gpu >= GpuBoundShare * _refresh) && (full == null ? Lower(mean, gpu) : gpu == 0 ? Ask(full, mean) : Lower(mean, gpu, true));
             }
             (_uneven, _slow) = (0, 0);
             if (gpu == 0 && full != null && !_unmeasured)
@@ -217,8 +216,8 @@ namespace HvGame.Game
             {
                 return false;
             }
-            // With the driver's time at once to the step that fits, as after a measured frame, instead of one change after the other (T-507).
-            Change(full != null && gpu > 0 ? Math.Min(Fitting(_whole), _index - 1) : _index - 1, true);
+            // With the driver's time at once to the whole picture if that fits, as after a measured frame, instead of one change after the other (T-507).
+            Change(full != null && gpu > 0 && Fitting(_whole) == 0 ? 0 : _index - 1, true);
             _full = gpu > 0 ? _whole : 0;
             return true;
         }
@@ -257,26 +256,15 @@ namespace HvGame.Game
             {
                 next++;
             }
-            DoubtNearLimit();
+            if (_raised && _since < SoonS && _full > PlentyShare * _refresh)
+            {
+                _doubt = LongerWait();
+            }
             Change(next, false);
             return true;
         }
 
-        private void DoubtNearLimit()
-        {
-            if (_raised && _since < NearS && _full > PlentyShare * _refresh)
-            {
-                _doubt = Math.Min(RetryS * Math.Pow(2, _near++), LongestS);
-            }
-        }
-
-        // The driver tells the time. As Lower, but what it says about the last step up is what a measured frame says in Ask (T-507).
-        private bool LowerNearLimit(double mean, double gpu)
-        {
-            DoubtNearLimit();
-            Change(Below(mean, gpu), false);
-            return true;
-        }
+        private double LongerWait() => Math.Min(RetryS * Math.Pow(2, _near++), LongestS);
 
         // The sharpest step with room for a whole picture of fullMs, or the present one.
         private int Fitting(double fullMs)
@@ -308,13 +296,17 @@ namespace HvGame.Game
             return gpu * more * more <= RoomShare * _refresh; // true for an unknown time
         }
 
-        private bool Lower(double mean, double gpu)
+        private bool Lower(double mean, double gpu, bool told = false)
         {
             if (_raised && _since < SoonS)
             {
                 _failed.Add(_steps[_index] * _lines); // the higher step was too much
                 _blocked = RetryS;
                 _doubt = _sharpened ? RetryS : 0; // a guess that failed says nothing against a measurement
+            }
+            if (told && _raised && _since < NearS && _full > PlentyShare * _refresh)
+            {
+                _doubt = Math.Max(_doubt, LongerWait());
             }
             Change(Below(mean, gpu), false);
             return true;

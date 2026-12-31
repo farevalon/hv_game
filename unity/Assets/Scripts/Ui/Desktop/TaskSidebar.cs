@@ -17,8 +17,10 @@ namespace HvGame.Game
         private readonly VisualElement _card;
         private readonly Label _progress, _countdown, _now, _title, _voltage, _briefing, _weather, _next, _free, _head, _clock;
         private readonly VisualElement _view, _body, _steps, _strip;
-        private readonly HelpLines _help = new HelpLines(), _onTheWay = new HelpLines(), _atStation = new HelpLines();
-        private string _key = "", _step = "", _route = "";
+        private readonly HelpLines _help = new HelpLines();
+        private readonly VisualElement _ways;
+        private readonly TaskRoom _room = new TaskRoom();
+        private string _key = "", _route = "";
         private int _current = -1;
 
         /// <summary>The panel, empty.</summary>
@@ -35,10 +37,8 @@ namespace HvGame.Game
             _countdown = Dt.Text("", Dt.Small, "zone-live", bold: true, wrap: false).In(top, "dt-gap");
             _now = Dt.Text("", Dt.Lead, bold: true).In(_card, "dt-gap");
             _now.name = "task-now";
-            var help = Dt.Box("dt-ways", "task-help").In(_card);
-            _help.In(help);
-            _onTheWay.In(help, "dt-way--room");
-            _atStation.In(help, "dt-way--room");
+            _ways = Dt.Box("dt-ways", "task-help").In(_card);
+            _help.In(_ways);
 
             _view = Dt.Box("dt-task-view", "task-view").In(this);
             _body = Dt.Box("dt-task-body", "task-body").In(_view);
@@ -96,13 +96,9 @@ namespace HvGame.Game
             Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
             Dt.Set(_now, view.Now);
             _help.Show(TaskHelp.Of(view));
-            var step = TaskHelp.StepOf(view);
-            if (step != _step)
+            if (_room.See(view, flow))
             {
-                _step = step;
-                var (onTheWay, atStation) = TaskHelp.Both(flow);
-                _onTheWay.Show(onTheWay);
-                _atStation.Show(atStation);
+                KeepRoom();
             }
             Dt.Set(_title, view.Title);
             Dt.Set(_voltage, view.Voltage);
@@ -113,6 +109,23 @@ namespace HvGame.Game
             ShowRoute(view);
             Dt.Set(_head, view.Head);
             Dt.Set(_clock, view.Clock == null ? "" : $"{view.Clock.Text}  {view.Clock.Caption}", view.Clock?.ClassName);
+        }
+
+        // Behind the lines shown lie, unseen, all that this step has shown.
+        private void KeepRoom()
+        {
+            while (_ways.childCount > _room.Kept.Count + 1)
+            {
+                _ways.RemoveAt(_ways.childCount - 1);
+            }
+            for (var i = 0; i < _room.Kept.Count; i++)
+            {
+                if (i + 1 == _ways.childCount)
+                {
+                    new HelpLines().In(_ways, "dt-way--room");
+                }
+                ((HelpLines)_ways[i + 1]).Show(_room.Kept[i]);
+            }
         }
 
         private void ShowSteps(TaskPanelView view)
@@ -180,7 +193,7 @@ namespace HvGame.Game
         }
     }
 
-    /// <summary>The lines below the current step (<see cref="TaskHelp"/>). The card has three of them in one place: the one shown and, unseen, the two that keep the room.</summary>
+    /// <summary>The lines below the current step (<see cref="TaskHelp"/>). The card has several of them in one place: the one shown and, unseen, those that keep the room (<see cref="TaskRoom"/>).</summary>
     internal sealed class HelpLines : VisualElement
     {
         private readonly VisualElement _items;
