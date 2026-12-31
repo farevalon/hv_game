@@ -194,11 +194,10 @@ namespace HvGame.Run
                 {
                     return null;
                 }
-                if (Headset != null && _seen != null && Run.Game.Held == ViewfinderModel.Tool && ++_seenFor < XrBoards.PlayFrames)
+                if (Headset?.Screen is { Turns.CameraNext: false } && Run.Game.Held == ViewfinderModel.Tool)
                 {
-                    return _seen; // its board is not drawn more often: the camera's picture need not draw the site again either
+                    return _seen; // the camera's picture draws the site again only when it is its turn
                 }
-                _seenFor = 0;
                 var (pose, fov, aspect) = Player.Looks;
                 (double, double, double) V(Vector3 v) => (v.X, v.Y, v.Z);
                 var view = ViewfinderModel.Of(Run.Game, Run.RouteStations, new ViewfinderCamera(V(pose.Origin),
@@ -210,6 +209,7 @@ namespace HvGame.Run
                 _seen = view;
                 return view;
             };
+            Heat.Waits = () => Headset?.Screen?.Turns.CameraWaits == true;
             ui.HeatPicture = () => IsInstanceValid(this) && IsInsideTree() && Heat.Picture is { } picture ? (picture, Heat.Veiled) : null;
             void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
             SetView(ui.Settings.View); // the stored choice; V and the options change it (T-370)
@@ -228,8 +228,7 @@ namespace HvGame.Run
             AddChild(Cues);
         }
 
-        private ViewfinderView? _seen; // in the headset, for this many frames
-        private int _seenFor;
+        private ViewfinderView? _seen; // in the headset, until the next turn
 
         /// <summary>The renderer's settings belong to the window, so they wait until the world is in the tree.</summary>
         public override void _Ready()
@@ -244,7 +243,7 @@ namespace HvGame.Run
             var painted = PaintedLook;
             WetGround = WeatherGround.Cover(painted, GroundCover.ClearSpots(Run.Site, Run.RouteStations), Surroundings,
                 _stations.OfType<BuiltStation>().Select(s => (Node)s.Root).Prepend(site));
-            Film = WeatherFilm.For(Look, Run, site, _stations);
+            Film = WeatherFilm.For(Look, Run, site, _stations, spare: headset);
             if (Film != null)
             {
                 AddChild(Film);

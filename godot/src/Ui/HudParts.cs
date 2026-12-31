@@ -57,9 +57,20 @@ namespace HvGame.Ui
         /// <summary>The Guide-me numbers while the task panel is hidden.</summary>
         public GuideStrip Guide { get; } = new GuideStrip();
 
+        /// <summary>
+        /// Counts the changes of what warns: the zone, the clock's colour, the lives, an emergency or a storm. In a headset the board is then drawn at once
+        /// (T-308); distance, time and points wait for its turn.
+        /// </summary>
+        public int News { get; private set; }
+
+        private (string? Zone, string? Clock, string? Lives, bool Alarm) _warns;
+
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
+            var warns = (m.Zone.Text, m.Clock?.ClassName, m.LivesText, m.Emergency || m.Storm);
+            News += warns == _warns ? 0 : 1;
+            _warns = warns;
             UiTheme.Show(_header, m.Header, m.Emergency || m.Storm ? "now--emergency" : null);
             Text(_score, $"{m.Score}   {m.Hearts}");
             Text(_zone, m.Zone.Text);

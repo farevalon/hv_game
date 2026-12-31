@@ -48,6 +48,12 @@ namespace HvGame.RuntimeTests
         /// </summary>
         private const int BoardDraws = 100;
 
+        /// <summary>
+        /// The same for what may be drawn in the frame of the camera's picture: a new message (measured 5) or the board that shows the picture (12). The left
+        /// hand's board is never drawn in that frame (<see cref="XrTurns"/>, and <see cref="TheHandsBoardAndTheCamerasPictureTakeTurns"/>).
+        /// </summary>
+        private const int SmallBoardDraws = 20;
+
         private const int Directions = 16;
 
         /// <summary>The distance between the standing places that are tried all over the site, metres.</summary>
@@ -140,7 +146,8 @@ namespace HvGame.RuntimeTests
                 while (game.CaseIndex < index)
                 {
                     var i = game.CaseIndex;
-                    each?.Invoke(i);
+                    each?.Invoke(i); // the film of ash or snow still lies on this station
+                    World.Film?._Process(AshPlan.WipeS);
                     while (!game.Results[i].Completed)
                     {
                         if (game.StormPhase == "near") // into the van first; its question is the step then
@@ -271,8 +278,8 @@ namespace HvGame.RuntimeTests
         {
             public Cost At, Worst, Heat, Added;
 
-            /// <summary>The most one picture can take: all of it, and the largest board drawn anew in the same frame.</summary>
-            public Cost All => Worst + Heat + Added + new Cost(BoardDraws, 0);
+            /// <summary>The most one picture can take: the world, the hands, and either the largest board drawn anew or the camera's picture.</summary>
+            public Cost All => Worst + Added + new Cost(Math.Max(BoardDraws, Heat.Draws + SmallBoardDraws), Heat.Triangles);
         }
 
         /// <summary>The dearest view of all at low or medium quality, and what it is made of.</summary>
@@ -553,6 +560,116 @@ namespace HvGame.RuntimeTests
             AssertThat(Math.Abs(all.Triangles - triangles) / (double)triangles).IsLess(0.01);
         }
 
+        /// <summary>
+        /// In the running game, asked at the renderer's own list (it works without a renderer too): the left hand's board and the camera's picture are never
+        /// drawn in one frame, each comes every fourth, and a new warning is on the board at once, whatever was due.
+        /// </summary>
+        [TestCase]
+        public async Task TheHandsBoardAndTheCamerasPictureTakeTurns()
+        {
+            var pool = RuntimeWorld.Pool();
+            var scene = await Scene.Of(pool.Cases.Take(5).ToList(), pool.Emergencies[0], "normal");
+            var (rig, screen, game) = (scene.World.Headset!, scene.Screen, scene.Run.Game);
+            rig.Screen = screen;
+            var left = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.2f, -0.3f)); // no hand is tracked here: the test places the boards as the rig does
+            var picture = RuntimeWorld.All<SubViewport>(scene.World.Heat).Single(v => RuntimeWorld.All<Camera3D>(v).Count > 0);
+            var hand = screen.Hand.GetNode<SubViewport>("View");
+            rig.SetProcess(false);
+            static bool Due(SubViewport view) => RenderingServer.ViewportGetUpdateMode(view.GetViewportRid()) != RenderingServer.ViewportUpdateMode.Disabled;
+            async Task<(bool Hand, bool Picture)> Next(bool throws = false)
+            {
+                scene.Ui.Refresh(1 / 72.0); // the UI, the rig, the picture: the order of the game
+                screen.Throwing = throws;
+                screen.Place(1 / 72.0, rig.Camera.GlobalTransform, left, left, false);
+                scene.World.Heat._Process(1 / 72.0);
+                var due = (Due(hand), Due(picture));
+                await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                AssertThat(Due(hand) || Due(picture)).IsFalse(); // once is once
+                return due;
+            }
+            scene.Ui.SetProcess(false);
+            scene.World.Heat.SetProcess(false);
+            for (var i = 0; i < 8; i++)
+            {
+                await Next();
+            }
+            var (hands, pictures) = (0, 0);
+            for (var i = 0; i < 40; i++)
+            {
+                var (h, p) = await Next();
+                AssertThat(h && p).IsFalse();
+                (hands, pictures) = (hands + (h ? 1 : 0), pictures + (p ? 1 : 0));
+            }
+            AssertThat((hands, pictures)).IsEqual((10, 10));
+            for (var wait = 0; wait < 8; wait++) // a warning in every phase of the turns
+            {
+                for (var i = 0; i < wait; i++)
+                {
+                    await Next();
+                }
+                game.Lives += wait % 2 == 0 ? -1 : 1;
+                var first = await Next();
+                AssertThat(first).OverrideFailureMessage($"a warning after {wait} frames: {first}").IsEqual((true, false));
+                var after = new[] { await Next(), await Next(), await Next(), await Next() };
+                AssertThat(after.Any(d => d.Picture)).IsTrue();
+                AssertThat(after.Any(d => d.Hand && d.Picture)).IsFalse();
+            }
+            for (var i = 0; i < 40; i++) // the board makes way for the teleport and comes back
+            {
+                var (h, p) = await Next(throws: i < 20);
+                AssertThat(h && p).IsFalse();
+                AssertThat(screen.Settled || h || p).IsTrue(); // it fades: drawn in every frame but the picture's
+            }
+            await scene.Leave();
+        }
+
+        /// <summary>
+        /// The film of ash and snow in the headset: gone from a station that is wiped clean, still there until then, and back when the rules want it
+        /// again; the desktop's stays as it was.
+        /// </summary>
+        [TestCase("volcanic_ash")]
+        [TestCase("snow")]
+        public async Task TheFilmIsNotDrawnWhereNothingIsLeftOfIt(string weather)
+        {
+            var pool = RuntimeWorld.Pool();
+            foreach (var headset in new[] { true, false })
+            {
+                var world = WorldRoot.Build(RunPlan.For(pool, pool.Cases.Take(5).ToList(), pool.Emergencies[0], 42, Selection.RunWeather(pool, 42, weather)), headset);
+                await RuntimeWorld.Add(world);
+                var (game, film) = (world.Run.Game, world.Film!);
+                film.SetProcess(false);
+                int On(int i) => RuntimeWorld.All<MeshInstance3D>(world.Stations[i]!.Root).Count(m => m.MaterialOverlay != null);
+                // A first station without a question about the weather is clean from the start (docs/weather.md).
+                var clean = AshPlan.Clean(game, 0);
+                AssertThat(On(0) > 0).IsEqual(!headset || !clean);
+                AssertThat(film.On(0)).IsEqual(clean ? 0 : 1);
+                var all = Enumerable.Range(0, game.Cases.Count).Select(On).ToArray();
+                var site = RuntimeWorld.All<MeshInstance3D>(world).Count(m => m.MaterialOverlay != null) - all.Sum();
+                AssertThat(all.Skip(1).All(n => n > 0) && site > 0).IsTrue();
+
+                game.CaseIndex = 3; // three stations are finished; the fourth is the current one
+                film._Process(AshPlan.WipeS / 2);
+                AssertThat(On(1)).IsEqual(all[1]); // half of it is left: it is seen, so it is drawn
+                film._Process(AshPlan.WipeS);
+                AssertThat((film.On(1), film.On(4))).IsEqual((0.0, 1.0));
+                AssertThat((On(1), On(2), On(4))).IsEqual((headset ? 0 : all[1], headset ? 0 : all[2], all[4]));
+                AssertThat(RuntimeWorld.All<MeshInstance3D>(world).Count(m => m.MaterialOverlay != null)).IsEqual(site + Enumerable.Range(0, all.Length).Sum(On));
+
+                film.Shown = false;
+                AssertThat(On(4)).IsEqual(0);
+                film.Shown = true;
+                AssertThat((On(1), On(4))).IsEqual((headset ? 0 : all[1], all[4]));
+
+                game.CaseIndex = 0; // the others are not cleaned any more
+                film._Process(0.1);
+                AssertThat(film.On(1)).IsGreater(0.0);
+                AssertThat((On(1), On(2))).IsEqual((all[1], all[2]));
+                RuntimeWorld.Tree.Root.RemoveChild(world);
+                world.QueueFree();
+                await RuntimeWorld.Frames(1);
+            }
+        }
+
         /// <summary>What the 2D panels on the boards draw, as the renderer counts it.</summary>
         private static async Task Boards(Scene scene)
         {
@@ -590,10 +707,8 @@ namespace HvGame.RuntimeTests
             Tell($"hands and boards' faces with the renderer's meshes: {hands.Draws} / {K(hands.Triangles)}");
             Tell($"boards, draw calls each: {string.Join(", ", most.Select(m => $"{m.Key} {m.Value}"))}");
             AssertThat(most["Hand"] > 5 && most["Messages"] > 0 && most.Keys.Count(k => k.StartsWith("Dialog ", StringComparison.Ordinal)) == 2).IsTrue(); // they were drawn
-            foreach (var name in new[] { "Hand", "Messages", "Finder" })
-            {
-                AssertThat(most[name]).OverrideFailureMessage($"{name}: {most[name]}").IsLessEqual(BoardDraws);
-            }
+            AssertThat(most["Hand"]).IsLessEqual(BoardDraws - most["Messages"]);
+            AssertThat(most["Messages"] + most["Finder"]).IsLessEqual(SmallBoardDraws);
             // An open dialog comes on top, in every picture. The rules stand still then, so both together may reach the highest budget.
             AssertThat(most.Where(m => m.Key.StartsWith("Dialog ", StringComparison.Ordinal)).Max(m => m.Value)).IsLessEqual(HighestBudget - Budget);
         }

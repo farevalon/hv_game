@@ -624,7 +624,7 @@ namespace HvGame.RuntimeTests
             button.Pressed += () => clicks++;
             board.Take(button);
             await RuntimeWorld.Add(board);
-            board.Show(true);
+            board.Show(true, due: true);
             await RuntimeWorld.Frames(3);
             var on = new Transform3D(Basis.Identity, new Vector3(0, 0, 1));
             var beside = new Transform3D(Basis.Identity, new Vector3(5, 0, 1));

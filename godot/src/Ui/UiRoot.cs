@@ -225,6 +225,9 @@ namespace HvGame.Ui
         /// <summary>The message line.</summary>
         public MessageLine Message => _message;
 
+        /// <summary>Counts the new warnings of the status panel (<see cref="HudPanel.News"/>).</summary>
+        public int HudNews => _hud.News;
+
         /// <summary>The crosshair and prompt.</summary>
         public AimHelp AimHelp => _aim;
 
