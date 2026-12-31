@@ -18,7 +18,7 @@ const FAR_M := 7.0
 const DIALOG_M := 1.5  # XrBoards.Dialog.DistanceM
 const DIALOG_FAR_M := 2.2
 const DIALOG_ASIDE := Vector2(25, 15)  # degrees sideways, and up or down
-const PANELS := ["StartPanel", "InventoryPanel", "QuestionPanel", "ScadaPanel", "SummaryPanel", "ReportPanel", "PausePanel"]
+const PANELS := ["StartScreen", "InventoryPanel", "QuestionPanel", "ScadaPanel", "SummaryPanel", "ReportPanel", "PausePanel"]
 
 var _bridge := PacketPeerUDP.new()
 var _remote := false
