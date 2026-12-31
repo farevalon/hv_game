@@ -540,8 +540,8 @@ model, the worker's PPE colours and ladder pose, VR and touch come in later vers
 
 ## Version 3 (Godot, desktop)
 
-Version 3 is a program for Windows and Linux, made with the Godot engine. It runs without a browser. It is **in development and not
-released**: you can try the current build, but parts are missing and it can change at any time.
+Version 3 is a program for Windows and Linux, made with the Godot engine. It runs without a browser. The finished
+version is 3.3.1.
 
 A run works as on `/play/`: five stations and one emergency, drawn by a seed. The rules, texts, distances, clocks and
 penalties are the same. The build has all 12 cases and four emergencies. It starts with the smaller release v2.0: cases
@@ -549,7 +549,16 @@ C01, C02, C05, C06, C07 and C11, and emergencies E01 and E04. To draw from all c
 **All 12 cases** on the start screen (since 3.3.1). In every build you can also start it from a terminal in its
 folder with `HvGame.exe -- --release=` (nothing after the equals sign; on Linux see [below](#getting-the-linux-build)). [Versions](versions.md) compares it with versions 1 and 2.
 
+### Windows (version 3)
+
+1. Download the zip file of version 3.3.1 from the table on the page [Versions](versions.md#downloads). You do not need a GitHub account.
+2. Unzip the whole file (right-click, *Extract All*), open the folder and double-click **Play HV Safety Trainer v3.cmd**. Nothing is installed. Keep the folder `game` next to it.
+
+Version 3.3.0 and older can freeze on the way to a station, most often in extreme heat.
+
 ### Getting the Windows build
+
+This is the newest build from `main`, for people who want to try what comes after the finished version.
 
 You need a 64-bit Windows PC and a GitHub account. GitHub gives build files only to people who are signed in.
 
@@ -647,12 +656,10 @@ the worker's mood, with the same rules, texts, points and keys.
 
 ### Windows (version 4)
 
-The finished game is in the repository, in the folder `builds/v4.0.0`.
+1. Download the zip file of version 4.0.1 from the table on the page [Versions](versions.md#downloads). You do not need a GitHub account.
+2. Unzip the whole file (right-click, *Extract All*), open the folder and double-click **Play HV Safety Trainer v4.cmd**. Nothing is installed. Keep the folder `game` next to it.
 
-1. Get the repository: `git clone https://github.com/farevalon/hv_game.git`, or on its [GitHub page](https://github.com/farevalon/hv_game) **Code**, **Download ZIP** (large, as it holds all versions), and unzip the whole file.
-2. Open the folder `builds/v4.0.0` and double-click **Play HV Safety Trainer v4.cmd**. Nothing is installed. Keep the folder `game` next to it.
-
-A smaller download, for people who are signed in to GitHub: **unity-windows** (about 50 MB) from the newest green run on the page named below for Linux. Unzip everything and start `HvSafetyTrainer.exe`.
+The newest build from `main`, for people who are signed in to GitHub: **unity-windows** (about 50 MB) from the newest green run on the page named below for Linux. Unzip everything and start `HvSafetyTrainer.exe`.
 
 The program is not signed, so Windows may show "Windows protected your PC". If you downloaded the file yourself from the pages named here, click **More info**, then
 **Run anyway**. If you got it from anywhere else, click **Don't run** and delete it.

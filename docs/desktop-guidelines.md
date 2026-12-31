@@ -3,7 +3,7 @@
 How the remaining versions are developed, what belongs to them, and what the maintainer said in the play tests. State: 2026-12-31.
 
 **Godot 3.3.0 is frozen and is the model.** The maintainer played it, accepted it and froze it on 2026-12-30 (tag `v3.3.0`). Unity (4) and Unreal (5) copy it on the desktop
-and are frozen since the same day (4.0.0 and 5.0.0).
+and are frozen since the same day (4.0.0 and 5.0.0). Corrections since then: Godot 3.3.1 and Unity 4.0.1 (2026-12-31).
 Godot itself goes on only as the [VR app](godot-v3-vr.md) (3.1.0), which in turn is the model for VR in Unity and Unreal.
 
 | Question | Page |

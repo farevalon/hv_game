@@ -115,18 +115,18 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Unity Technologies (Unity runtime)"]
 SPDX-License-Identifier = "LicenseRef-Proprietary"
 
-# The frozen Windows builds of versions 3.0.0, 3.0.1, 3.2.0 and 3.3.0 (builds/v3.x/game): the project's code built with Godot, with the .NET runtime and Newtonsoft.Json (all MIT; their
-# licence texts are in builds/v3.x/licences) and the CC0 assets credited in docs/assets.md.
+# The frozen Windows builds of versions 3.0.0, 3.0.1, 3.2.0, 3.3.0 (builds/v3.x/game) and 3.3.1 (a zip file): the project's code built with Godot, with the .NET runtime and Newtonsoft.Json (all MIT; their
+# licence texts are in builds/v3.x/licences or in the zip file) and the CC0 assets credited in docs/assets.md.
 [[annotations]]
-path = ["builds/v3.0.0/game/**", "builds/v3.0.0/licences/**", "builds/v3.0.1/game/**", "builds/v3.0.1/licences/**", "builds/v3.2.0/game/**", "builds/v3.2.0/licences/**", "builds/v3.3.0/game/**", "builds/v3.3.0/licences/**"]
+path = ["builds/v3.0.0/game/**", "builds/v3.0.0/licences/**", "builds/v3.0.1/game/**", "builds/v3.0.1/licences/**", "builds/v3.2.0/game/**", "builds/v3.2.0/licences/**", "builds/v3.3.0/game/**", "builds/v3.3.0/licences/**", "builds/v3.3.1/*.zip"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Godot Engine contributors", ".NET Foundation and Contributors", "James Newton-King"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND CC0-1.0"
 
-# The frozen Windows build of version 4.0.0: the project's code built with Unity (its runtime is Unity Technologies' software under the Unity terms), with Mono, glTFast, Newtonsoft.Json,
+# The frozen Windows builds of versions 4.0.0 and 4.0.1 (a zip file): the project's code built with Unity (its runtime is Unity Technologies' software under the Unity terms), with Mono, glTFast, Newtonsoft.Json,
 # letters made from Open Sans (licence texts and Unity's notice are in builds/v4.0.0/licences) and the CC0 assets credited in docs/assets.md.
 [[annotations]]
-path = ["builds/v4.0.0/game/**", "builds/v4.0.0/licences/**"]
+path = ["builds/v4.0.0/game/**", "builds/v4.0.0/licences/**", "builds/v4.0.1/*.zip"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Unity Technologies (Unity runtime, glTFast)", "The Mono Project", "James Newton-King", "The Open Sans Project Authors"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND Apache-2.0 AND OFL-1.1 AND CC0-1.0"

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows (T-547)
+
+- Both corrected desktop games are finished and frozen. Each is **one zip file**, downloaded with one click and without a GitHub account: a table in the README and on the page
+  [Versions](docs/versions.md#downloads) shows engine, version, platform, size and what one needs.
+- Godot 3.3.0 and older can freeze on the way to a station: please use 3.3.1.
+- A test checks that every link in the table is a file in the repository, that its size is right and that the zip files are complete.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop 4.0.1: small corrections (T-505, T-506, T-508, T-509, T-512 to T-514, T-518) ([#120](https://github.com/farevalon/hv_game/pull/120))
 
 - The lines of the task panel stay where they are when you reach a station; a line that gets longer, as after an unsuitable item, moves them once and not back. Where the panel scrolls, in a low window, a new step no longer shows its lines at the old place for one picture (T-518).
@@ -15,7 +24,6 @@ All notable changes to this project are documented here. The format follows
 - The automatic sharpness of the 3D picture: a late picture now and then no longer keeps it blurred for long (T-505), and a graphics driver that tells its time only
   now and then no longer confuses it (T-506). Still open: a card near its limit changes the sharpness often when the view changes (T-507), and panels that are too much for a card whose driver tells no time (T-503).
 - The check whether the player can walk on throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Measured on a graphics card: after the first picture of a run, which ends the loading, none of the first two seconds took longer than 8 ms, before up to 173 ms in haze.
-- The version number is 4.0.1; it has no tag and no build in the repository yet (T-547).
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
@@ -28,8 +36,7 @@ All notable changes to this project are documented here. The format follows
 - No painted mouth on the back of the neck any more, on the worker and on the casualty (T-480).
 - The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back. The pictures of the needed items now stand above the words "Needs: ..." (T-518). The panel above the hand in the VR app does the same.
 - The smoke over the kiosk's panel is soft, not dark squares (T-528).
-- The frozen builds up to 3.3.0 keep these faults, the freeze too; a build of 3.3.1 comes with its release.
-- The version number is 3.3.1 (T-547).
+- The frozen builds up to 3.3.0 keep these faults, the freeze too; 3.3.1 is [a download of its own](docs/versions.md#downloads).
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

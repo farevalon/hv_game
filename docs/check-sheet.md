@@ -16,7 +16,7 @@ Plan 10 minutes for the Windows game and, on another day if you like, 10 minutes
 
 For the headset, also read [Meta's health and safety warnings](https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/).
 
-## Windows game, 10 minutes (version 4.0.0)
+## Windows game, 10 minutes (version 4.0.1)
 
 You need a PC with 64-bit Windows, a mouse and a keyboard. Nothing is installed, and the game sends nothing.
 

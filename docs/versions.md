@@ -4,6 +4,23 @@ The same HV safety trainer, built with different engines, so they can later be c
 (task T-286). Content and rules are identical across versions: every case, safety value and penalty comes from
 `cases/pool.yaml`, and the rules of each version are checked against the same parity fixtures.
 
+## Downloads
+
+| Engine | Desktop | VR: Meta Quest 3 |
+|---|---|---|
+| **Godot** | [Version 3.3.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v3.3.1/HV-Safety-Trainer-3.3.1-Godot-Windows.zip) (92 MB).<br>Needs a PC with 64-bit Windows | Test build 4: the link follows.<br>Never tried on a real headset yet. Needs a Meta Quest 3, a USB-C cable and a computer to install it |
+| **Unity** | [Version 4.0.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v4.0.1/HV-Safety-Trainer-4.0.1-Unity-Windows.zip) (48 MB).<br>Needs a PC with 64-bit Windows | planned |
+| **Unreal** | Version 5.0.0 for Linux: private, no download | planned |
+
+The links work without a GitHub account. Unzip the whole file (right-click, *Extract All*), then double-click **Play HV Safety Trainer**. Nothing is installed, and the game sends nothing.
+The programs are not signed: if Windows shows "Windows protected your PC" and the file came from a link in this table, click **More info**, then **Run anyway**.
+
+**Godot 3.3.0 and older can freeze** on the way to a station, most often in extreme heat. Please use 3.3.1.
+
+Keys, Linux builds and known limits: [user guide](user-guide.md#version-3-godot-desktop). For the headset: [VR guide](godot-v3-vr.md).
+
+## All versions
+
 | Version | Engine | Platform | Status |
 |---|---|---|---|
 | 1.0.0 | three.js | browser, desktop | frozen, tag `v1.0.0`, playable at [/v1/play/](https://farevalon.github.io/hv_game/v1/play/) |
@@ -13,10 +30,10 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 3.0.1 | Godot | desktop | correction of 3.0.0 (2026-12-29), tag `v3.0.1`; playable on Windows from `builds/v3.0.1/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.2.0 | Godot | desktop | weather, active thunderstorm, volcano, free choice of the station, heat picture of the thermographic camera, light panels (2026-12-29), tag `v3.2.0`; playable on Windows from `builds/v3.2.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.3.0 | Godot | desktop | 3.2.0 with the sounds of the weather and the steps, snow on the equipment, shimmering air and the worker's mood (2026-12-30), tag `v3.3.0`; playable on Windows from `builds/v3.3.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
-| 3.3.1 | Godot | desktop | correction of 3.3.0, in preparation (2026-12-31): the game could freeze on the way to a station (T-545), and small faults; no tag and no build in the repository yet, only [CI builds](user-guide.md#version-3-godot-desktop) |
+| 3.3.1 | Godot | desktop | frozen (2026-12-31), tag `v3.3.1`: correction of 3.3.0, which could freeze on the way to a station (T-545), and of small faults; [Windows download](#downloads), Linux from [CI builds](user-guide.md#getting-the-linux-build) |
 | 3.1.0 | Godot | VR: Meta Quest 3 | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; test build 1 is in `builds/v3.1.0-test1/` ([download, 58 MB](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip), not tried on a headset yet; install [from Windows](godot-v3-vr.md#install-from-windows-over-usb) or [from Linux](godot-v3-vr.md#install-from-linux-over-usb)) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop, then Meta Quest 3 | 4.0.0 (2026-12-30), tag `v4.0.0`: the desktop game with all stations, cases, emergencies and weathers of Godot 3.3.0 (T-284, T-423); playable on Windows from `builds/v4.0.0/` (double-click launcher); VR comes later; [how to download and start it](user-guide.md#version-4-unity-desktop), [how it is made](unity-desktop.md), [desktop target](desktop-target.md) |
-| 4.0.1 | Unity 6 (native) | desktop | correction of 4.0.0, in preparation (2026-12-31): sound device, small screens, sharpness of the 3D picture; no tag and no build in the repository yet, only [CI builds](user-guide.md#version-4-unity-desktop) |
+| 4.0.1 | Unity 6 (native) | desktop | frozen (2026-12-31), tag `v4.0.1`: correction of 4.0.0 (sound device, small screens, sharpness of the 3D picture); [Windows download](#downloads), Linux from [CI builds](user-guide.md#linux-version-4) |
 | 5 | Unreal Engine | desktop, then Meta Quest 3 | 5.0.0 (2026-12-30), frozen: the desktop game for Linux with all stations, cases, emergencies and weathers of Godot 3.3.0 (T-285). Private: it is made in a repository of its own that is not public, and there is no download. No Windows version is planned; VR comes last: [guidelines](desktop-guidelines.md), [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
 
 **VR (maintainer decision, 2026-12-30):** one app for the Meta Quest 3, running on the headset itself. No other headset is supported or tested; this replaces the
@@ -36,7 +53,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 | 1 (three.js) | browser, desktop (VR via WebXR later) | `web/` (also the dashboard, the exported `cases.json` and the CC0 assets the other clients copy) | no build step; Pages |
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
 | 3 (Godot) | Windows and Linux desktop, then Meta Quest 3 | `godot/` | `godot.yml` |
-| 4 (Unity native) | desktop and Meta Quest 3 | `unity/`, the same project as version 2; frozen build in `builds/v4.0.0/` | `unity-desktop.yml` |
+| 4 (Unity native) | desktop and Meta Quest 3 | `unity/`, the same project as version 2; frozen builds in `builds/v4.0.0/` and `builds/v4.0.1/` | `unity-desktop.yml` |
 | 5 (Unreal) | Linux desktop, then Meta Quest 3 | not in this repository; a private one, with copies of the pool, the recorded runs and the scene data from here | built on the maintainer's PC |
 
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
@@ -145,23 +162,23 @@ Version 3.0.0, the desktop game, is frozen as tag `v3.0.0` (2026-12-28); it does
 - Shimmering air in extreme heat.
 - The [worker's mood](worker-mood.md) in extreme weather: quiet, cheerful or grumpy, by chance or chosen on the start screen.
 
-**Version 3.3.1** (in preparation, no tag yet) corrects 3.3.0:
+**Version 3.3.1** (2026-12-31, tag `v3.3.1`) corrects 3.3.0:
 
-- The game could freeze on the way to a station, most often in extreme heat: the scroll bar of the task panel went on and off without end (T-545). `builds/v3.3.0/` keeps this fault.
+- The game could freeze on the way to a station, most often in extreme heat: the scroll bar of the task panel went on and off without end (T-545). The builds up to 3.3.0 keep this fault.
 - Release v2.0 or all 12 cases is chosen on the start screen (T-488).
 - No painted mouth on the back of the neck (T-480), the lines of the task panel stay where they are on arrival (T-518), soft smoke over the kiosk's panel (T-528).
 
-**Windows:** the finished game is in the repository, in `builds/v3.3.0/` (about 205 MB, committed once; it does not change; 3.0.0, 3.0.1 and 3.2.0 stay in `builds/v3.0.0/`, `builds/v3.0.1/` and `builds/v3.2.0/`). Clone or pull the repository and double-click
-`Play HV Safety Trainer v3.cmd`. **Linux, or a newer build:** the artifacts `godot-windows` and `godot-linux` of the Godot workflow on
+**Windows:** version 3.3.1 is one zip file in `builds/v3.3.1/` (it does not change): see [Downloads](#downloads). The older versions stay as folders in `builds/v3.0.0/`, `builds/v3.0.1/`, `builds/v3.2.0/`
+and `builds/v3.3.0/`; they can freeze. **Linux, or a newer build:** the artifacts `godot-windows` and `godot-linux` of the Godot workflow on
 GitHub (30 days, GitHub sign-in needed): see [Getting the Windows build](user-guide.md#getting-the-windows-build) and
 [Getting the Linux build](user-guide.md#getting-the-linux-build).
 
-## Playing version 4.0.0
+## Playing version 4
 
-**Windows:** the finished game is in the repository, in `builds/v4.0.0/` (about 112 MB, committed once; it does not change). Clone or pull the repository and double-click `Play HV Safety Trainer v4.cmd`.
+**Windows:** version 4.0.1 is one zip file in `builds/v4.0.1/` (it does not change): see [Downloads](#downloads). Version 4.0.0 stays as a folder in `builds/v4.0.0/`.
 **Linux:** the artifact `unity-linux` of the Unity desktop workflow (7 days, GitHub sign-in needed): see [Version 4](user-guide.md#version-4-unity-desktop).
 
-**Version 4.0.1** (in preparation, no tag yet) corrects 4.0.0:
+**Version 4.0.1** (2026-12-31, tag `v4.0.1`) corrects 4.0.0:
 
 - The sound goes on after a change of the sound device (T-508).
 - The window fits on small screens (T-512), and a misspelled option is named on the start screen (T-509).
