@@ -190,7 +190,7 @@ namespace HvGame.Ui
         }
 
         /// <summary>
-        /// "Question 2 of 3": which of the questions of <paramref name="kase"/> <paramref name="step"/> is, as two may follow each other directly (T-545);
+        /// "Question 2 of 3": which of the questions of <paramref name="kase"/> <paramref name="step"/> is, as two may follow each other directly (T-546);
         /// "Question" if it is the only one, or not the station's (in the van).
         /// </summary>
         public static string HeadingOf(ChooseStep step, Case? kase)

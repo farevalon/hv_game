@@ -421,6 +421,22 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheHeadsetsSummaryRepeatsWhatTheLastStepSaid([Values] bool headset, [Values("C01", "C02", "C09")] string id)
+        {
+            InTheHeadset(TestRuns.Pair(id), flow =>
+            {
+                while (!flow.Game.Results[0].Completed)
+                {
+                    flow.Game.CompleteStep();
+                }
+                var said = id == "C01" ? "" : flow.MessageShown!.Text; // C01 ends with a question
+                flow.Tick(UiFlow.SummaryDelaySeconds + 0.1);
+                Assert.That(flow.Summary!.Last, Is.EqualTo(headset ? said : ""));
+                Assert.That(said, id == "C01" ? Is.Empty : Does.Contain("earths"));
+            }, headset);
+        }
+
+        [Test]
         public void QuestionOpensAnswersOnceAndContinues()
         {
             var game = TestRuns.Pair();

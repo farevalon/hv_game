@@ -89,7 +89,7 @@ namespace HvGame.Xr
 
         /// <summary>
         /// So long after a panel has closed the trigger, the grip and B do nothing in the world, and so long after one has opened, or shows something
-        /// else, the trigger does not click on it (T-545). Else the second pull of a double one on Continue opens the station's next question at once, which looks like the same window again,
+        /// else, the trigger does not click on it (T-546). Else the second pull of a double one on Continue opens the station's next question at once, which looks like the same window again,
         /// and a pull at the moment when a summary appears under the ray closes it unread, as one on an answer would close its explanation. Longer than a double-click, shorter than a meant pull.
         /// </summary>
         public const double QuietSeconds = 0.5;

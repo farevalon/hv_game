@@ -159,7 +159,7 @@ namespace HvGame.GodotTests
             Assert.That(closed.Press || closed.Frame.Interact || closed.TeleportAim || closed.Snap != 0, Is.False, "what is still held does nothing");
         }
 
-        /// <summary>T-545: the second pull of a double one on Continue must not open the next question.</summary>
+        /// <summary>T-546: the second pull of a double one on Continue must not open the next question.</summary>
         [Test]
         public void ThePullRightAfterAPanelClosedDoesNothingInTheWorld([Values("trigger", "grip", "B")] string button, [Values(0.3, 0.7)] double after, [Values(72, 90)] int rate)
         {
@@ -185,7 +185,7 @@ namespace HvGame.GodotTests
             Assert.That(Acts(controls.Read(press, false, 1.0 / rate)), Is.True, "the next one counts");
         }
 
-        /// <summary>T-545: a dialog that has just opened, by a pull or by itself, is not clicked by the second pull.</summary>
+        /// <summary>T-546: a dialog that has just opened, by a pull or by itself, is not clicked by the second pull.</summary>
         [Test]
         public void APullRightAfterAPanelOpenedIsNoClickOnIt([Values(0.3, 0.7)] double after, [Values(72, 90)] int rate)
         {

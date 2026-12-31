@@ -246,7 +246,7 @@ namespace HvGame.Simulated
 
         /// <summary>
         /// The right trigger down and up again, each time until the game's own controller shows it. A pull that a player means does not come right
-        /// after a dialog has opened or closed (T-545).
+        /// after a dialog has opened or closed (T-546).
         /// </summary>
         private async Task Pull()
         {

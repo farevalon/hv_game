@@ -798,6 +798,10 @@ namespace HvGame.Ui
             {
                 Section("Mistakes", model.Events, "zone-vicinity");
             }
+            if (model.Last.Length > 0)
+            {
+                Section("Your last step", new[] { model.Last });
+            }
             Section("Recommendation", new[] { model.Recommendation });
             Section("Common mistake", new[] { model.CommonMistake });
             Line(model.Sources, UiTheme.FontSmall, "text-muted");

@@ -136,7 +136,7 @@ namespace HvGame.Ui
 
         /// <summary>
         /// Another number whenever the player sees something else to press: another dialog, the explanation instead of the answers, a confirmation instead of
-        /// the pause screen's buttons. Not after a pick in the inventory. 0 in play (T-545).
+        /// the pause screen's buttons. Not after a pick in the inventory. 0 in play (T-546).
         /// </summary>
         public int Page => ((int)Dialog * 8) + (_answer != null ? 4 : 0) + (int)PauseConfirm;
 

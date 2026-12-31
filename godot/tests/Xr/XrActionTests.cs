@@ -130,7 +130,7 @@ namespace HvGame.GodotTests
             Assert.That(FootprintMover.FootprintDistance(actions.X, actions.Z, box), Is.EqualTo(Zones.BodyRadiusM).Within(1e-3));
         }
 
-        /// <summary>T-545, as the maintainer met it: in ash the weather's question comes first, then the station's own.</summary>
+        /// <summary>T-546: in ash the weather's question comes first, then the station's own.</summary>
         [Test]
         public void ADoublePullOnContinueDoesNotOpenTheNextQuestion([Values(0.3, 0.7)] double after)
         {
@@ -182,7 +182,7 @@ namespace HvGame.GodotTests
             }
         }
 
-        /// <summary>T-545: the summary comes 0.9 s after the pull that ended the station, perhaps right under the ray.</summary>
+        /// <summary>T-546: the summary comes 0.9 s after the pull that ended the station, perhaps right under the ray.</summary>
         [Test]
         public void ASecondPullNeitherClosesTheSummaryUnreadNorActsAfterIt()
         {
@@ -249,7 +249,7 @@ namespace HvGame.GodotTests
             }
         }
 
-        /// <summary>T-545: after the answer the same dialog shows the explanation with Continue; closed unread, the question would have taught nothing.</summary>
+        /// <summary>T-546: after the answer the same dialog shows the explanation with Continue; closed unread, the question would have taught nothing.</summary>
         [Test]
         public void ADoublePullOnAnAnswerDoesNotCloseTheExplanation([Values(0.3, 0.7)] double after)
         {

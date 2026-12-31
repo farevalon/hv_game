@@ -6,11 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull (T-531, T-532, T-534, T-536, T-545)
+### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull (T-531, T-532, T-534, T-536, T-546)
 
 Only in the VR app; the desktop game is unchanged.
 
-- A message keeps its time while a dialog hides it, unless the dialog has settled it, as "You need: gloves" once the gloves are on. Warnings stay unless they are about just that, and so does what a step says when it is done, until its station is over. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
+- A message keeps its time while a dialog hides it, unless the dialog has settled it, as "You need: gloves" once the gloves are on. Warnings stay unless they are about just that, and so does what a step says when it is done, until its station is over; the summary repeats what the last step said. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
 - The SCADA picture fills its board, and its smallest letters are one degree high instead of about two thirds.
 - The blue outline of a target close to the eyes is thin instead of centimetres thick.
 - The clocks have no pale symbol any more; the words below say which clock it is.
