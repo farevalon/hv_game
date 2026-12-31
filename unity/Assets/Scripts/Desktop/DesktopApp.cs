@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -38,7 +39,11 @@ namespace HvGame.Game
             new ControlLine("full screen / window", "F11"),
         };
 
+        private const int SettlePictures = 10; // until a new window size is there
+
         private InputAction? _fullScreen;
+        private Coroutine? _placing;
+        private static DesktopApp? _app;
 
         /// <summary>Whether <paramref name="platform"/> is a native desktop player.</summary>
         public static bool IsDesktopPlayer(RuntimePlatform platform) =>
@@ -48,7 +53,7 @@ namespace HvGame.Game
 
         // Domain reload is off: forget a test's override.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => IsDesktopOverride = null;
+        private static void ResetStatics() => (IsDesktopOverride, _app) = (null, null);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Create()
@@ -59,7 +64,7 @@ namespace HvGame.Game
             }
             var go = new GameObject("DesktopApp");
             DontDestroyOnLoad(go);
-            go.AddComponent<DesktopApp>();
+            _app = go.AddComponent<DesktopApp>();
             if (Environment.GetCommandLineArgs().Contains(SmokeOption))
             {
                 go.AddComponent<DesktopSmoke>();
@@ -116,13 +121,55 @@ namespace HvGame.Game
             _fullScreen.Enable();
         }
 
-        private static void OnFullScreen(InputAction.CallbackContext _) => ToggleFullScreen();
+        private void OnFullScreen(InputAction.CallbackContext _) => ToggleFullScreen();
 
-        /// <summary>F11: full screen at the screen's resolution, or a window.</summary>
+        private void Place()
+        {
+            if (_placing != null)
+            {
+                StopCoroutine(_placing);
+            }
+            _placing = StartCoroutine(PlaceWindow());
+        }
+
+        // The new size comes with one of the next pictures. A window on a small screen may then lie with its title bar above the screen or behind the
+        // task bar (T-512). Only on Windows: elsewhere the desktop places its windows itself, and moving one could hide what it has put right.
+        private IEnumerator PlaceWindow()
+        {
+            for (var i = 0; i < SettlePictures; i++)
+            {
+                yield return null;
+            }
+            _placing = null;
+            if (Application.platform != RuntimePlatform.WindowsPlayer || Screen.fullScreen)
+            {
+                yield break;
+            }
+            var window = new DesktopWindow(Screen.width, Screen.height, FullScreenMode.Windowed);
+            var display = Screen.mainWindowDisplayInfo;
+            if (window.Moved(Screen.mainWindowPosition, Room(display.width, display.height), Screen.dpi) is { } place)
+            {
+                Screen.MoveMainWindowTo(display, place);
+                Debug.Log($"[Desktop] window moved from {Screen.mainWindowPosition} to {place}");
+            }
+        }
+
+        /// <summary>F11 and the option "Full screen": full screen at the screen's resolution, or a window that lies on the screen with its title bar.</summary>
         public static void ToggleFullScreen()
         {
             var (width, height) = ScreenSize();
-            Apply(DesktopWindow.Toggled(Screen.fullScreen, width, height));
+            Apply(DesktopWindow.Toggled(Screen.fullScreen, width, height, Room(width, height), Screen.dpi));
+            if (_app != null)
+            {
+                _app.Place();
+            }
+        }
+
+        // The screen without the task bar, or the whole screen where the system does not say.
+        private static RectInt Room(int width, int height)
+        {
+            var room = Screen.mainWindowDisplayInfo.workArea;
+            return room.width > 0 && room.height > 0 ? room : new RectInt(0, 0, width, height);
         }
 
         // The screen the window is on, else the main one.

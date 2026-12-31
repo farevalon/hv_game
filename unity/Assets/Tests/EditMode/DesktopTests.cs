@@ -176,16 +176,46 @@ namespace HvGame.Tests
             }
         }
 
+        private const int TaskBar = 48; // of Windows 11 at 96 dots per inch
+
         [TestCase(1920, 1080, 1280, 720)]
         [TestCase(2560, 1440, 1706, 960)]
-        [TestCase(1366, 768, 1280, 720)]
-        [TestCase(1024, 600, 1024, 600)]
+        [TestCase(1366, 768, 1191, 670)]
+        [TestCase(1024, 600, 892, 502)]
         public void F11SwitchesBetweenFullScreenAndAWindow(int width, int height, int windowWidth, int windowHeight)
         {
+            var room = new RectInt(0, 0, width, height - TaskBar);
             Assert.AreEqual(new DesktopWindow(windowWidth, windowHeight, FullScreenMode.Windowed),
-                DesktopWindow.Toggled(true, width, height));
+                DesktopWindow.Toggled(true, width, height, room));
             Assert.AreEqual(new DesktopWindow(width, height, FullScreenMode.FullScreenWindow),
-                DesktopWindow.Toggled(false, width, height));
+                DesktopWindow.Toggled(false, width, height, room));
+        }
+
+        /// <summary>T-512: with title bar and borders inside the screen without the task bar, wherever that lies, also with large letters (144).</summary>
+        [Test]
+        public void TheWholeWindowIsOnTheScreen()
+        {
+            foreach (var (width, height) in new[] { (1366, 768), (1280, 720), (1024, 768), (1600, 900), (1920, 1080), (3840, 2160) })
+            {
+                foreach (var dpi in new[] { 0f, 96f, 120f, 144f })
+                {
+                    foreach (var room in new[] { new RectInt(0, 0, width, height - 48), new RectInt(0, 40, width, height - 40), new RectInt(72, 0, width - 72, height) })
+                    {
+                        var window = DesktopWindow.Windowed(width, height, room, dpi);
+                        var scale = Mathf.Max(1, dpi / 96);
+                        var (title, border) = (Mathf.CeilToInt(DesktopWindow.TitleBar * scale), Mathf.CeilToInt(DesktopWindow.Border * scale));
+                        var middle = new Vector2Int((width - window.Width) / 2, (height - window.Height) / 2);
+                        var at = window.Moved(middle, room, dpi) ?? middle;
+                        var where = $"{width} x {height}, {dpi} dpi, {room}: {window} at {at}";
+                        Assert.GreaterOrEqual(at.y, room.yMin, where);
+                        Assert.LessOrEqual(at.y + title + window.Height + border, room.yMax, where);
+                        Assert.GreaterOrEqual(at.x, room.xMin - border, where);
+                        Assert.LessOrEqual(at.x + window.Width + 2 * border, room.xMax + border, where);
+                        Assert.IsNull(window.Moved(at, room, dpi), "it stays there");
+                        Assert.AreEqual(16.0 / 9, (double)window.Width / window.Height, 0.01, where);
+                    }
+                }
+            }
         }
 
         [Test]

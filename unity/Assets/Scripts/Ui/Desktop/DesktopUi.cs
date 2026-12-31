@@ -363,7 +363,7 @@ namespace HvGame.Game
             Hud.Guide.Show(tasks ? Array.Empty<GuideLabel>() : guide);
             if (tasks)
             {
-                Tasks!.Show(flow.TaskPanelNow(new FloorPoint(player.FeetX, player.FeetZ)));
+                Tasks!.Show(flow.TaskPanelNow(new FloorPoint(player.FeetX, player.FeetZ)), flow);
             }
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);

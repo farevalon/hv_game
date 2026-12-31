@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity desktop 4.0.1: small corrections (T-505, T-506, T-508, T-509, T-512 to T-514, T-518)
+
+- The lines of the task panel stay where they are when you reach a station; a line that gets longer, as after an unsuitable item, moves them once and not back. Where the panel scrolls, in a low window, a new step no longer shows its lines at the old place for one picture (T-518).
+- The hum and the other sounds go on after a change of the sound device, for example when headphones are plugged in (T-508).
+- F11 and the option "Full screen" give a window that fits on small screens too, with its title bar and edges, for example on 1366 x 768 (T-512).
+- A misspelled option such as `--wether=snow` is named on the start screen, and Start stays off until it is right (T-509).
+- The automatic sharpness of the 3D picture: a late picture now and then no longer keeps it blurred for long (T-505), and a graphics driver that tells its time only
+  now and then no longer confuses it (T-506). Still open: a card near its limit changes the sharpness often when the view changes (T-507), and panels that are too much for a card whose driver tells no time (T-503).
+- The check whether the player can walk on throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Whether the first pictures of a run are shorter still has to be measured on a graphics card.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot desktop 3.3.1: small corrections (T-480, T-488, T-518, T-528)
 
 - The start screen offers **Release v2.0** or **All 12 cases**, beside the heading of the stations. Release v2.0 stays the default, the choice is kept, and `--release=` still wins (T-488). The VR app always has all 12 cases
