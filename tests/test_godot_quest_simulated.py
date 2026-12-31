@@ -190,11 +190,12 @@ def test_the_tours_of_the_workflow_show_every_station_and_every_extreme_weather(
     weathers = {tour.split(":")[1] for tour in tours if ":" in tour}
     assert {"heavy_rain", "snow", "volcanic_ash", "thunderstorm"} == weathers
     assert quest.tour_views(9, "thunderstorm") == ["C03-approach", "C03-", "storm", "in-the-van"]
-    assert quest.tour_views(4)[-4:] == ["E03-approach", "E03-", "C02-summary", "scada"]
+    assert quest.tour_views(4)[-5:] == ["E03-approach", "E03-", "C02-summary", "sleeves", "scada"]
     kept = [view for seed in seeds for view in quest.tour_views(seed) if view.endswith("-summary")]
     assert sorted(kept) == [f"{case}-summary" for case in quest.SUMMARIES]  # each in one part only
     code = (GODOT / "runtime_tests" / "simulated" / "SimulatedRun.Tour.cs").read_text(encoding="utf-8")
     assert re.findall(r'"(\w+)"', re.search(r"Summaries = \{(.*?)\}", code)[1]) == list(quest.SUMMARIES)
+    assert f'Sleeved = "{quest.SLEEVED}"' in code and any("sleeves" in quest.tour_views(seed) for seed in seeds)
 
 
 def test_a_missing_picture_fails_the_run():

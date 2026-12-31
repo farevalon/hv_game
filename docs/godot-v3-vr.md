@@ -256,7 +256,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   reaches through that board.
 - **Tools in the hand** point where the ray does and lie in the hand as in the desktop's first person, but at their real size. So the insulating cover and the ladders hang below the ray, held by their upper edge, and the
   insulated screwdriver leans forwards (T-529, `XrTools`).
-- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose, and with a short sleeve while the arc suit or the fleece is worn (T-534). The
+- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose, and with a short sleeve while the arc suit or the fleece is worn; its end at the elbow is closed (T-534). The
   tool in hand is in the right one and points where the ray does.
 - **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
   edges and the vibration; no window, resolution, view or mouse. The seed is typed with buttons.
@@ -303,7 +303,7 @@ are the artifacts `godot-quest-views-<part>` (kept for 7 days).
   screen with the menu button.
 - **Every station** (T-525): three more parts play a whole run each, with seeds that hold all 12 cases, the kiosk and three of the four emergencies between them. The play-through's bot does the steps with the rules' own calls. In front of each
   station, and at each step that needs a hand, the simulated headset stands where the bot's feet are and takes the view: from the approach, then with each tool that the station needs in the right hand, pointing at the target
-  (`SimulatedRun.Tour.cs`). Of C02 and C10, whose texts are the longest, it also shows the summary. A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
+  (`SimulatedRun.Tour.cs`). Of C02 and C10, whose texts are the longest, it also shows the summary, and after C02 the ends of both sleeves from above. A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
 - **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, if the hand's ray does not find the target of a step from four working spots, stretched out or drawn back to the body, if in a picture a board at a hand, the target or each other's box is in the way of the message or the prompt (`BoardCovers`, seen from both eyes), if one of them, or the status while the arc is thrown, is out of view, if a picture from an approach shows no prompt, and if a picture is missing, nearly of one colour
   for one of the eyes, or the same for both (`check-simulated`). Error lines after the game has closed its scene do not count, since Godot's OpenXR module reports what it leaves behind; a crash always counts.
 

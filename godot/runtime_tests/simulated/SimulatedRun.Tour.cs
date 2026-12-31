@@ -18,7 +18,7 @@ namespace HvGame.Simulated
     /// The pictures of every station (T-525): <c>--tour=stations</c>. The play-through's bot (<see cref="PlaythroughBot"/>) plays the run with the
     /// rules' own calls and without drawing. In front of each station and at each step that needs a hand, the simulated headset
     /// stands where the bot's feet are and takes the view: from the approach, then once with every tool, the right hand pointing at the
-    /// step's target; of two stations also the summary. Every such step also asks whether the hand's ray finds the target from the working spot.
+    /// step's target; of two stations also the summary, and once both sleeves from above. Every such step also asks whether the hand's ray finds the target from the working spot.
     /// <c>--tour=weather</c> stops after the first station's pictures, in a thunderstorm after those of the storm.
     /// "Reduce flashing" is on.
     /// </summary>
@@ -29,6 +29,9 @@ namespace HvGame.Simulated
 
         /// <summary>Stations whose summary is kept (T-536): C10's has the longest texts and the longest last step, C02's says that the earths stay on.</summary>
         private static readonly string[] Summaries = { "C02", "C10" };
+
+        /// <summary>After this station the arc suit is still worn: then the ends of both sleeves are kept (T-534).</summary>
+        private const string Sleeved = "C02";
 
         /// <summary>The tour has all its pictures.</summary>
         private sealed class TourOver : Exception;
@@ -74,6 +77,26 @@ namespace HvGame.Simulated
             _look = Rig.Screen!.Dialogs.GlobalPosition;
             await Frames(6);
             await Keep(name);
+        }
+
+        /// <summary>Both hands held low, seen along the arms from above, without the boards: the ends of the sleeves at the elbow (T-534).</summary>
+        private async Task KeepSleeves()
+        {
+            Require(Flow.Game.Equipped.Contains("arc_suit"), "no arc suit is worn for the picture of the sleeves");
+            var boards = Rig.Screen!.FindChildren("*", "", true, false).OfType<VisualInstance3D>().Select(v => (Board: v, v.Layers)).ToList();
+            boards.ForEach(b => b.Board.Layers = 0);
+            (_leftAt, _rightAt, _both) = (new Vector3(-0.2f, -0.65f, -0.35f), new Vector3(0.2f, -0.65f, -0.35f), new Vector3(0, -1, -1));
+            _look = Rig.Camera.GlobalPosition with { Y = 0 } + Ahead() * 0.5f;
+            await Frames(10);
+            await Settle();
+            PictureSize(small: false);
+            await Frames(3);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            Save("sleeves", false);
+            PictureSize(small: true);
+            boards.ForEach(b => b.Board.Layers = b.Layers);
+            (_leftAt, _rightAt, _both, _look) = (LeftAt, RightAt, null, null);
+            await Frames(5);
         }
 
         /// <summary>The head over the feet, looking at <paramref name="goal"/>, after the short fade.</summary>
@@ -144,7 +167,12 @@ namespace HvGame.Simulated
                             Require(Flow.Summary is { Last.Length: > 0 }, $"the summary of {done.Id} does not repeat what the last step said");
                             await run.KeepBoard($"{done.Id}-summary");
                         }
+                        var sleeved = Flow.Game.Kase?.Id == Sleeved;
                         Flow.ContinueSummary();
+                        if (sleeved)
+                        {
+                            await run.KeepSleeves();
+                        }
                         break;
                     case PlayButton.Card:
                         Flow.PickItem(item!);

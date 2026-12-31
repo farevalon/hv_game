@@ -273,12 +273,50 @@ namespace HvGame.GodotTests
             Assert.That(sleeve.Points.Min(p => p.Z), Is.LessThan(hand.Points.Max(p => p.Z)), "no gap between hand and sleeve");
             var end = sleeve.Points.OrderByDescending(p => p.Z).First();
             Assert.That(end.Z, Is.GreaterThan(hand.Points.Max(p => p.Z) + 0.05), "it covers what was bare");
-            // The lid: seen from behind, a front lies over the middle of the sleeve's end.
-            var lid = sleeve.Points.Where((_, i) => Vector3.Dot(sleeve.Normals[i], Vector3.UnitZ) > 0.8f).ToList();
-            var middle = lid.Aggregate(Vector3.Zero, (sum, p) => sum + p / lid.Count);
-            Assert.That(lid.Min(p => Vector3.Distance(p, middle)), Is.LessThan(0.015), "closed up to its middle");
-            Assert.That(lid.Max(p => Vector3.Distance(p, middle)), Is.InRange(0.03, 0.09), "as wide as the sleeve");
-            TestContext.Out.WriteLine($"{sleeve.Index.Length / 3} triangles, end {end}, middle {middle}, widest {lid.Max(p => Vector3.Distance(p, middle)):0.000}");
+            // The only open edge is the one at the wrist, under the roll of the cuff.
+            var open = WorkerHold.OpenEdges(sleeve.Points, sleeve.Index).SelectMany(l => l).Select(i => sleeve.Points[i]).ToList();
+            Assert.That(open, Is.Not.Empty);
+            Assert.That(open.Max(p => p.Z), Is.LessThanOrEqualTo(hand.Points.Max(p => p.Z) + 0.005f), "closed at the elbow");
+            // The lid: flat, seen from behind a front, and as wide as the sleeve.
+            var lid = sleeve.Index.Chunk(3).Where(t => t.All(i => Vector3.Dot(sleeve.Normals[i], Out(left)) > 0.999f)).ToList();
+            Assert.That(lid, Has.Count.GreaterThan(8));
+            foreach (var t in lid)
+            {
+                var (a, b, c) = (sleeve.Points[t[0]], sleeve.Points[t[1]], sleeve.Points[t[2]]);
+                Assert.That(Vector3.Dot(a - b, Out(left)), Is.EqualTo(0).Within(1e-4), "flat");
+                var side = Vector3.Dot(Vector3.Cross(b - a, c - a), Out(left));
+                Assert.That(side * Winding(arm[0]), Is.GreaterThan(0), "its front is outside, as the sleeve's");
+            }
+            var middle = lid.SelectMany(t => t).GroupBy(i => i).OrderByDescending(g => g.Count()).First().Key;
+            Assert.That(lid.SelectMany(t => t).Max(i => Vector3.Distance(sleeve.Points[i], sleeve.Points[middle])), Is.InRange(0.03, 0.09), "as wide as the sleeve");
+
+            Vector3 Out(bool mirrored) // from the wrist to the elbow in the hand's frame
+            {
+                var back = WorkerHold.HandOf(arm[0] with { Points = new[] { hold.ViewBack } }, mirrored).Points[0];
+                return Vector3.Normalize(back);
+            }
+        }
+
+        /// <summary>1 if the triangles' cross products point where the normals do, else -1.</summary>
+        private static float Winding(WorkerHold.ArmPart part) => MathF.Sign(part.Index.Chunk(3).Sum(t => Vector3.Dot(
+            Vector3.Cross(part.Points[t[1]] - part.Points[t[0]], part.Points[t[2]] - part.Points[t[0]]), part.Normals[t[0]])));
+
+        /// <summary>T-534: the sleeve is the arm's own as far as the cut, and it ends closed wherever that is; the uneven end of the model lies behind it.</summary>
+        [Test]
+        public void TheSleeveCoversTheArmAsFarAsTheCut()
+        {
+            var hold = new WorkerHold(Glb.Pose("Idle", 0), true);
+            var arm = hold.ViewArm(Meshes["Worker_Body"].After, Glb.ToModel, Glb.Bones, j => j)[0];
+            var sleeve = hold.ShortSleeve(arm);
+            float Behind(Vector3 p) => Vector3.Dot(p - hold.ViewWrist, hold.ViewBack);
+            Assert.That(arm.Points.Where(p => Behind(p) <= WorkerHold.SleeveM), Is.SubsetOf(sleeve.Points), "nothing of the arm is missing");
+            Assert.That(sleeve.Points.Max(Behind), Is.EqualTo(WorkerHold.SleeveM).Within(1e-4));
+            Assert.That(WorkerHold.OpenEdges(arm.Points, arm.Index).Max(l => l.Max(i => Behind(arm.Points[i])) - l.Min(i => Behind(arm.Points[i]))), Is.GreaterThan(0.05), "the model's own end is uneven");
+
+            // An arm whose own end is before the cut: the row of edges is not flat, and is closed all the same.
+            var shorter = arm with { Index = arm.Index.Chunk(3).Where(t => t.Average(i => Behind(arm.Points[i])) < 0.1f).SelectMany(t => t).ToArray() };
+            var closed = hold.ShortSleeve(shorter);
+            Assert.That(WorkerHold.OpenEdges(closed.Points, closed.Index).SelectMany(l => l).Max(i => Behind(closed.Points[i])), Is.LessThan(0.03));
         }
 
         [TestCaseSource(typeof(HandTools), nameof(HandTools.Known))]

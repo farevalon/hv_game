@@ -173,23 +173,107 @@ namespace HvGame.Player
         /// <summary>How far a sleeve on a hand of its own reaches behind the wrist, metres: where the elbow is, a headset does not know.</summary>
         public const float SleeveM = 0.16f;
 
-        /// <summary>The sleeve of <see cref="ViewArm"/> with a closed end <see cref="SleeveM"/> behind the wrist (T-534): what lies further back is drawn in to a flat lid.</summary>
+        /// <summary>
+        /// The sleeve of <see cref="ViewArm"/> with a closed end <see cref="SleeveM"/> behind the wrist (T-534). The model's arm ends unevenly, as its
+        /// triangles do: so it is cut straight there, and every edge that is then open away from the wrist gets a flat lid.
+        /// </summary>
         public ArmPart ShortSleeve(ArmPart sleeve)
         {
             var (wrist, back) = (ViewWrist, ViewBack);
-            var most = sleeve.Points.Max(p => Vector3.Dot(p - wrist, back));
-            var (points, normals) = ((Vector3[])sleeve.Points.Clone(), (Vector3[])sleeve.Normals.Clone());
-            for (var i = 0; i < points.Length; i++)
+            float Behind(Vector3 p) => Vector3.Dot(p - wrist, back);
+            var (points, normals, right, uv, shade, index) = (sleeve.Points.ToList(), sleeve.Normals.ToList(), sleeve.Right.ToList(), sleeve.Uv.ToList(), sleeve.Shade.ToList(), new List<int>());
+            var cuts = new Dictionary<(int, int), int>();
+            int Add(Vector3 point, Vector3 normal, Vector3 along, Vector2 at, float dark)
             {
-                var behind = Vector3.Dot(points[i] - wrist, back);
-                if (behind > SleeveM)
+                points.Add(point);
+                normals.Add(normal);
+                right.Add(along);
+                uv.Add(at);
+                shade.Add(dark);
+                return points.Count - 1;
+            }
+            int Cut(int near, int far) // always from the near point, so that both sides of a seam get the same place
+            {
+                if (!cuts.TryGetValue((near, far), out var cut))
                 {
-                    var aside = points[i] - wrist - back * behind;
-                    points[i] = wrist + back * SleeveM + aside * ((most - behind) / (most - SleeveM));
-                    normals[i] = back;
+                    var t = (SleeveM - Behind(points[near])) / (Behind(points[far]) - Behind(points[near]));
+                    cuts[(near, far)] = cut = Add(Vector3.Lerp(points[near], points[far], t), Vector3.Normalize(Vector3.Lerp(normals[near], normals[far], t)),
+                        Vector3.Normalize(Vector3.Lerp(right[near], right[far], t)), Vector2.Lerp(uv[near], uv[far], t), shade[near] + (shade[far] - shade[near]) * t);
+                }
+                return cut;
+            }
+            foreach (var t in sleeve.Index.Chunk(3))
+            {
+                var kept = new List<int>();
+                for (var k = 0; k < 3; k++)
+                {
+                    var (a, b) = (t[k], t[(k + 1) % 3]);
+                    var (here, there) = (Behind(points[a]) <= SleeveM, Behind(points[b]) <= SleeveM);
+                    if (here)
+                    {
+                        kept.Add(a);
+                    }
+                    if (here != there)
+                    {
+                        kept.Add(here ? Cut(a, b) : Cut(b, a));
+                    }
+                }
+                for (var k = 2; k < kept.Count; k++)
+                {
+                    index.AddRange(new[] { kept[0], kept[k - 1], kept[k] });
                 }
             }
-            return sleeve with { Points = points, Normals = normals };
+
+            var x = Vector3.Normalize(Vector3.Cross(back, MathF.Abs(back.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY));
+            var y = Vector3.Cross(back, x);
+            foreach (var loop in OpenEdges(points, index).Where(l => l.Max(i => Behind(points[i])) > SleeveM / 2)) // the other one is at the wrist, under the cuff
+            {
+                int Lid(Vector3 p, float dark) => Add(p, back, x, new Vector2(Vector3.Dot(p, x), Vector3.Dot(p, y)), dark);
+                var middle = Lid(loop.Aggregate(Vector3.Zero, (sum, i) => sum + points[i] / loop.Count), loop.Average(i => shade[i]));
+                var edge = loop.Select(i => Lid(points[i], shade[i])).ToList();
+                for (var k = 0; k < edge.Count; k++)
+                {
+                    index.AddRange(new[] { edge[(k + 1) % edge.Count], edge[k], middle });
+                }
+            }
+            var used = index.Distinct().ToArray();
+            var now = used.Select((v, i) => (v, i)).ToDictionary(u => u.v, u => u.i);
+            T[] Used<T>(List<T> all) => used.Select(v => all[v]).ToArray();
+            return new ArmPart(sleeve.Name, Used(points), Used(normals), Used(right), Used(uv), Used(shade), index.Select(v => now[v]).ToArray());
+        }
+
+        /// <summary>The closed rows of edges that belong to one triangle only, in the triangles' direction; points in the same place are one, as at the seams of the picture.</summary>
+        public static List<List<int>> OpenEdges(IReadOnlyList<Vector3> points, IReadOnlyList<int> index)
+        {
+            var first = new Dictionary<Vector3, int>();
+            var one = points.Select((p, i) => first.TryAdd(p, i) ? i : first[p]).ToArray();
+            var edges = new HashSet<(int A, int B)>();
+            for (var t = 0; t < index.Count; t += 3)
+            {
+                for (var k = 0; k < 3; k++)
+                {
+                    var (a, b) = (one[index[t + k]], one[index[t + (k + 1) % 3]]);
+                    if (a != b && !edges.Remove((b, a)))
+                    {
+                        edges.Add((a, b));
+                    }
+                }
+            }
+            var next = edges.ToLookup(e => e.A, e => e.B).ToDictionary(g => g.Key, g => new Queue<int>(g));
+            var loops = new List<List<int>>();
+            foreach (var start in next.Keys)
+            {
+                while (next[start].Count > 0)
+                {
+                    var loop = new List<int>();
+                    for (var at = start; next.TryGetValue(at, out var on) && on.Count > 0; at = on.Dequeue())
+                    {
+                        loop.Add(at);
+                    }
+                    loops.Add(loop);
+                }
+            }
+            return loops;
         }
 
         /// <summary>

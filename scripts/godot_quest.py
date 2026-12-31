@@ -291,6 +291,8 @@ PROMPTED = ("-approach", "-step-aimed")
 """Pictures that show a prompt: without one the check that nothing covers it would say nothing."""
 SUMMARIES = ("C02", "C10")
 """Stations whose summary a tour keeps, as in ``SimulatedRun.Tour.cs``."""
+SLEEVED = "C02"
+"""The station after which a tour keeps the ends of both sleeves, as there (T-534)."""
 MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
 """For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
@@ -302,7 +304,7 @@ def tour_views(seed: int, weather: str | None = None) -> list[str]:
         first = [f"{cases[0].id}-approach", f"{cases[0].id}-"]
         return [*first, "storm", "in-the-van"] if weather == "thunderstorm" else first
     views = [f"{case.id}-{view}" for case in (*cases, emergency) for view in ("approach", "")]
-    return [*views, *(f"{case.id}-summary" for case in cases if case.id in SUMMARIES), "scada"]
+    return [*views, *(f"{case.id}-summary" for case in cases if case.id in SUMMARIES), *(["sleeves"] if SLEEVED in {case.id for case in cases} else []), "scada"]
 
 
 def _beyond(start: str, seen: dict[str, re.Match[str]]) -> bool:
