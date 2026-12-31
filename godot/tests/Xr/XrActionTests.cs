@@ -249,6 +249,73 @@ namespace HvGame.GodotTests
             }
         }
 
+        /// <summary>T-545: after the answer the same dialog shows the explanation with Continue; closed unread, the question would have taught nothing.</summary>
+        [Test]
+        public void ADoublePullOnAnAnswerDoesNotCloseTheExplanation([Values(0.3, 0.7)] double after)
+        {
+            const double frame = 1 / 72.0;
+            var run = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 42, "v2.0");
+            using var flow = new UiFlow(run.Game, 42, "v2.0", new UserSettings(new MemorySettingsStore()));
+            flow.Start();
+            var inPlay = flow.Page;
+            while (!(run.Game.Step is ChooseStep))
+            {
+                run.Game.CompleteStep();
+            }
+            var at = run.Game.Stations[0].Approach;
+            run.Game.Update(frame, at.X, at.Z);
+            run.Game.Interact(at.X, at.Z);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+            var (controls, pressed) = (new XrControls(), false);
+            void Frame(bool pull) // the ray is on an answer, and then Continue is in the same place
+            {
+                var press = controls.Read(new XrInput { Trigger = pull ? 1 : 0 }, flow.BlocksPlay, frame, flow.Page).Press;
+                if (press && !pressed)
+                {
+                    if (flow.Question?.Answered == true)
+                    {
+                        flow.ContinueQuestion();
+                    }
+                    else
+                    {
+                        flow.AnswerQuestion(0);
+                    }
+                }
+                pressed = press;
+            }
+            void Wait(double seconds)
+            {
+                for (var i = 0; i < seconds / frame; i++)
+                {
+                    Frame(false);
+                }
+            }
+            Wait(1);
+            Frame(true);
+            Assert.That(flow.Question?.Answered, Is.True);
+            Wait(after);
+            Frame(true);
+            Assert.That(flow.Dialog, Is.EqualTo(after < XrControls.QuietSeconds ? Dialog.Question : Dialog.None));
+
+            // The other pages: a confirmation is one, a pick in the inventory is none.
+            Wait(1);
+            if (flow.Dialog != Dialog.None)
+            {
+                Frame(true);
+            }
+            Assert.That(flow.Page, Is.EqualTo(inPlay));
+            flow.Escape();
+            var pause = flow.Page;
+            flow.AskPause(PauseConfirm.Quit);
+            Assert.That(new[] { inPlay, pause, flow.Page }, Is.Unique);
+            flow.Escape();
+            flow.Escape();
+            flow.ToggleInventory();
+            var inventory = flow.Page;
+            flow.PickItem(run.Game.Items.Keys.First());
+            Assert.That(flow.Page, Is.EqualTo(inventory).And.Not.EqualTo(inPlay));
+        }
+
         [Test]
         public void OwnStepsDoNotCountBehindAnOpenPanel()
         {

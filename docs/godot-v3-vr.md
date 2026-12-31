@@ -247,8 +247,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   summary. Warnings and the cause of an accident stay unless they are about just that, and what a step
   says when it is done stays until its station is over. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
   then where the player is (T-536).
-- **After a dialog has closed** the trigger, the grip and B do nothing in the world for half a second, and after one has opened the trigger does not click on it for as long (T-545, `XrControls.QuietSeconds`): the second pull of a double one
-  would open the station's next question at once, or close a summary that has just appeared under the ray. With several questions the
+- **After a dialog has closed** the trigger, the grip and B do nothing in the world for half a second, and after one has opened, or shows the explanation of an answer or a confirmation, the trigger does not click on it for as long (T-545, `XrControls.QuietSeconds`): the second pull of a double one
+  would open the station's next question at once, or close an explanation or a summary that has just appeared under the ray. Picks in the inventory may follow each other as quickly as one likes. With several questions the
   card says which one it is, as "Question 2 of 3".
 - **The SCADA picture** fills its board, and its smallest letters are one degree high (T-531, `ScadaPanel.Enlarge`). The kiosk's own screen in the scene stays as on the desktop.
 - **The thermographic camera's picture** is there as long as the camera is in the hand, at every station, as on the desktop: it shows the heat of the whole site, and another tool puts it away.

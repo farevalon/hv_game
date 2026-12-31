@@ -16,7 +16,7 @@ Only in the VR app; the desktop game is unchanged.
 - The clocks have no pale symbol any more; the words below say which clock it is.
 - With the arc suit or the fleece worn, both hands have its sleeve.
 - A warning that appears beside the prompt is in sight at once.
-- For half a second after a dialog has closed, the trigger, the grip and B do nothing in the world, and for half a second after one has opened, the trigger does not click on it: a double pull on Continue no longer opens the next question at once, and a summary that appears under the ray is not closed unread. Where a station has several questions, the card says which one it is, as "Question 2 of 3".
+- For half a second after a dialog has closed, the trigger, the grip and B do nothing in the world, and for half a second after one has opened, the trigger does not click on it: a double pull on Continue no longer opens the next question at once, and an explanation or a summary that appears under the ray is not closed unread. Where a station has several questions, the card says which one it is, as "Question 2 of 3".
 - Kept on purpose: the thermographic camera's picture stays while the camera is in the hand, as on the desktop. It shows the heat of the whole site, and taking another tool puts it away.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).

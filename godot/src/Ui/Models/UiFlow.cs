@@ -134,6 +134,12 @@ namespace HvGame.Ui
         /// </summary>
         public bool BlocksPlay => Dialog != Dialog.None;
 
+        /// <summary>
+        /// Another number whenever the player sees something else to press: another dialog, the explanation instead of the answers, a confirmation instead of
+        /// the pause screen's buttons. Not after a pick in the inventory. 0 in play (T-545).
+        /// </summary>
+        public int Page => ((int)Dialog * 8) + (_answer != null ? 4 : 0) + (int)PauseConfirm;
+
         /// <summary>No sound of the weather (T-459): before Start, in a pause and behind the report. Behind the other dialogs it goes on.</summary>
         public bool WeatherHushed => Dialog is Dialog.Start or Dialog.Pause or Dialog.Report;
 
