@@ -290,6 +290,7 @@ namespace HvGame.Ui
             Wording.InHeadset = true;
             _tasks.Reword();
             _scada.Reword();
+            _scada.Enlarge(XrBoards.ScadaText);
         }
 
         private string? _stormShown;

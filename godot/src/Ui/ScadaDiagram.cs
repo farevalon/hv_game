@@ -21,6 +21,9 @@ namespace HvGame.Ui
         /// <summary>The colour shown for a "#RRGGBB" (the kiosk's screen is seen through the scene's tone mapping).</summary>
         public Func<string, Color> Ink { get; set; } = hex => UiTheme.Hex(hex);
 
+        /// <summary>The smallest letters, pixels (T-531).</summary>
+        public double LeastText { get; set; }
+
         /// <summary>The diagram; it takes no input.</summary>
         public ScadaDiagram()
         {
@@ -52,7 +55,7 @@ namespace HvGame.Ui
             _bold.BaseFont = font;
             double Measure(string text, double size, bool bold) =>
                 (bold ? _bold : font).GetStringSize(text, HorizontalAlignment.Left, -1, FontSize(size)).X;
-            foreach (var m in ScadaDrawing.Of(_model, Size.X, Size.Y, _bright, Measure, _choosing))
+            foreach (var m in ScadaDrawing.Of(_model, Size.X, Size.Y, _bright, Measure, _choosing, LeastText))
             {
                 Paint(m, m.Bold ? _bold : font);
             }

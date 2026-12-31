@@ -673,6 +673,14 @@ namespace HvGame.Ui
         /// <summary>Writes the button's keys for the device in use.</summary>
         public void Reword() => Close.Text = Wording.Of("Close (E or Esc)");
 
+        /// <summary>The headset's board is farther away than a screen: the card fills it, and the diagram's letters are at least <paramref name="leastText"/> units high (T-531).</summary>
+        public void Enlarge(double leastText)
+        {
+            (AnchorLeft, AnchorRight, AnchorTop, AnchorBottom) = (0.01f, 0.99f, 0.01f, 0.99f);
+            Diagram.CustomMinimumSize = new Vector2(0, 540);
+            Diagram.LeastText = leastText;
+        }
+
         /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it, without the title.</summary>
         public ScadaDiagram Diagram { get; } = new ScadaDiagram
         {
