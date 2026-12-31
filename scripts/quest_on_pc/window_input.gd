@@ -10,6 +10,11 @@ extends Node
 const PORT := "HVGAME_BRIDGE_PORT"
 const SCALE := "HVGAME_XR_SCALE"
 const MOUSE := "HVGAME_MOUSE"
+const VIEW := "HVGAME_XR_VIEW"
+const BOARDS := ["Dialogs", "Hand"]  # what the right hand can press (XrScreen.cs)
+const THINGS := 3  # PhysicsLayers.AimRay
+const LEFT_EYE_M := -0.0315
+const FAR_M := 7.0
 
 var _bridge := PacketPeerUDP.new()
 var _remote := false
@@ -18,6 +23,10 @@ var _down := {}
 var _tapped := {}
 var _move := Vector2.ZERO
 var _pointer := []  # what the free pointer did, in order: [what, x, y] in the window's pixels
+var _place := Vector2(-1, -1)  # where the free pointer is; before the first event, and for a captured mouse, the middle
+var _view := Vector2.ZERO  # half of the picture's width and height, as tangents
+var _depth := 0.0
+var _boards: Node
 var _wheel := 0
 var _scale := 0.0
 
@@ -27,9 +36,13 @@ func _ready() -> void:
 	var port := OS.get_environment(PORT).to_int()
 	if port <= 0 or _bridge.connect_to_host("127.0.0.1", port) != OK:
 		set_process(false)
+		set_physics_process(false)
 		set_process_input(false)
 		return
 	_scale = OS.get_environment(SCALE).to_float()
+	var view := OS.get_environment(VIEW).split_floats("x")
+	if view.size() == 2:
+		_view = Vector2(view[0], view[1])
 	_remote = OS.get_environment(MOUSE) == "remote"
 	get_window().focus_exited.connect(_free)
 	if _remote:
@@ -51,13 +64,55 @@ func _process(_delta: float) -> void:
 	var size := get_window().size
 	var news := {
 		"active": _active, "keys": keys.keys(), "dx": _move.x, "dy": _move.y, "wheel": _wheel,
-		"pointer": _pointer, "size": [size.x, size.y],
+		"pointer": _pointer, "size": [size.x, size.y], "depth": _depth,
 	}
 	_bridge.put_packet(JSON.stringify(news).to_utf8_buffer())
 	_tapped.clear()
 	_pointer.clear()
 	_move = Vector2.ZERO
 	_wheel = 0
+
+
+## How far ahead the thing is that the player sees under the pointer (0: nothing). The hand is beside the eye, so its ray
+## meets the pointer at one distance only.
+func _physics_process(_delta: float) -> void:
+	_depth = 0.0
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or _view == Vector2.ZERO:
+		return
+	var size := Vector2(get_window().size)
+	var from_middle := (_place - size / 2) if _place.x >= 0 else Vector2.ZERO
+	var scale := maxf(size.x / (2 * _view.x), size.y / (2 * _view.y))  # controls.py's picture_scale
+	var eye := camera.global_transform * Vector3(LEFT_EYE_M, 0, 0)
+	var way := camera.global_basis * Vector3(from_middle.x / scale, -from_middle.y / scale, -1)
+	if not is_instance_valid(_boards):  # a new run builds a new world
+		_boards = get_tree().root.find_child("XrScreen", true, false)
+	for board: String in BOARDS:
+		var face: MeshInstance3D = null
+		if _boards != null:
+			face = _boards.get_node_or_null(board + "/Face") as MeshInstance3D
+		if face != null and face.is_visible_in_tree():
+			var depth := _on_board(face, eye, way)
+			if depth > 0 and (_depth == 0 or depth < _depth):
+				_depth = depth
+	if _depth == 0:
+		var ray := PhysicsRayQueryParameters3D.create(eye, eye + way * FAR_M, THINGS)
+		ray.collide_with_areas = true
+		var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty():
+			_depth = eye.distance_to(hit.position) / way.length()
+
+
+func _on_board(face: MeshInstance3D, eye: Vector3, way: Vector3) -> float:
+	var back := face.global_transform.affine_inverse()
+	var from := back * eye
+	var to := back.basis * way
+	if is_zero_approx(to.z):
+		return 0.0
+	var depth := -from.z / to.z
+	var at := from + to * depth
+	var half: Vector2 = (face.mesh as QuadMesh).size / 2
+	return depth if absf(at.x) <= half.x and absf(at.y) <= half.y else 0.0
 
 
 func _input(event: InputEvent) -> void:
@@ -105,6 +160,7 @@ func _point(what: String, event: InputEventMouse) -> void:
 	# The window's pixels. Neither the visible rectangle nor the window's mouse_exited helps: with OpenXR both mean the
 	# headset's picture. While a button is held, places outside the window come too.
 	var at := get_viewport().get_final_transform() * event.position
+	_place = at
 	if what == "hover" and not _pointer.is_empty() and _pointer[-1][0] == "hover":
 		_pointer.pop_back()  # only the last place counts
 	_pointer.append([what, roundi(at.x), roundi(at.y)])

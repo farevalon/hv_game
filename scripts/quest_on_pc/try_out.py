@@ -1,5 +1,7 @@
 """Plays the start of a run with real key presses on the screen in memory (``play.sh <folder> --software``, T-540).
 
+By default the mouse is a remote desktop's (``Remote``): absolute places of the pointer through XTEST, which is what
+x11vnc does with a viewer's mouse. ``--mouse capture`` tries the captured mouse with relative movements.
 xdotool presses what a player would press in the game's window, so everything takes part: ``window_input.gd``,
 ``bridge.py``, Monado and the game's OpenXR. Software drawing shows about one picture a second, so it waits for
 pictures (``bridge.py`` counts them), not for seconds. It saves a numbered picture after each step in ``/logs``; a
@@ -9,16 +11,22 @@ person looks at them. At the end it closes the list of keys, and ``session.py`` 
 from __future__ import annotations
 
 import ctypes
+import math
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from controls import HEAD_M, LOOK_PER_PIXEL, picture_scale
 
 GAME, KEYS = "HV Safety Trainer", "Quest view: keys"
 START = (-198, 203)
 """From the start pose to the button Start, in pixels of mouse movement (at 0.0022 rad each)."""
 TOOL, SECOND_TOOL = (51, 92), (-46, 92)
 """From straight ahead to two tools beside each other on the equipment board."""
+START_AT, TOOL_AT, SECOND_TOOL_AT, CLOSE_AT = (-0.466, -0.53), (0.112, -0.205), (-0.101, -0.205), (-0.357, -0.47)
+"""The same, and the button Close of that board, as tangents from the picture's middle: to the right and up."""
 COUNT = Path("/tmp/run/pictures")
 PATIENCE_S = 120
 
@@ -27,14 +35,18 @@ def tool(*arguments: str) -> str:
     return subprocess.run(["xdotool", *arguments], check=True, capture_output=True, text=True).stdout.strip()
 
 
+def state() -> tuple[int, float, float, float]:
+    """Pictures so far, and where the head looks: to the left and up, in degrees, and how far ahead it
+    points, in metres (``bridge.py``)."""
+    words = COUNT.read_text().split() if COUNT.exists() else []
+    return (int(words[0]), *map(float, words[1:])) if len(words) == 4 else (0, 0.0, 0.0, 0.0)
+
+
 def wait(pictures: int) -> None:
     """Until the game has drawn so many more."""
 
-    def drawn() -> int:
-        return int(COUNT.read_text() or 0) if COUNT.exists() else 0
-
-    goal, end = drawn() + pictures, time.monotonic() + PATIENCE_S
-    while drawn() < goal:
+    goal, end = state()[0] + pictures, time.monotonic() + PATIENCE_S
+    while state()[0] < goal:
         if time.monotonic() > end:
             sys.exit(f"no {pictures} pictures in {PATIENCE_S} s")
         time.sleep(0.1)
@@ -86,7 +98,10 @@ class TryOut:
     def picture(self, name: str) -> None:
         self.count += 1
         subprocess.run(["import-im7.q16", "-window", "root", f"/logs/{self.count:02}-{name}.png"], check=True)
-        print(f"{time.monotonic() - self.began:4.0f} s, {COUNT.read_text()} pictures: {name}", flush=True)
+        count, left, up, ahead = state()
+        print(
+            f"{time.monotonic() - self.began:4.0f} s, {count} pictures, view {left} {up}, {ahead} m: {name}", flush=True
+        )
 
     def click_window(self) -> None:
         tool("windowfocus", "--sync", self.window)
@@ -168,5 +183,137 @@ class TryOut:
         sys.exit("closing the list of keys did not end the session")
 
 
+class Remote(TryOut):
+    """The same with a remote desktop's mouse: it has places, no movements."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.x11, self.xtst = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXtst.so.6")
+        self.x11.XOpenDisplay.restype = ctypes.c_void_p
+        self.screen = ctypes.c_void_p(self.x11.XOpenDisplay(None))
+        found = dict(line.split("=") for line in tool("getwindowgeometry", "--shell", self.window).splitlines())
+        self.left, self.top, *self.size = (int(found[name]) for name in ("X", "Y", "WIDTH", "HEIGHT"))
+        view = tuple(float(n) for n in os.environ["HVGAME_XR_VIEW"].split("x"))
+        self.scale = picture_scale(self.size, view)
+        self.at = (0, 0)
+
+    def move(self, x: float, y: float) -> None:
+        """The pointer is now at this place of the picture."""
+        self.at = (round(x), round(y))
+        self.xtst.XTestFakeMotionEvent(
+            self.screen, -1, self.left + self.at[0], self.top + self.at[1], ctypes.c_ulong(0)
+        )
+        self.x11.XFlush(self.screen)
+        time.sleep(0.02)
+
+    def mouse(self, down: bool, number: int = 1) -> None:
+        self.xtst.XTestFakeButtonEvent(self.screen, number, int(down), ctypes.c_ulong(0))
+        self.x11.XFlush(self.screen)
+
+    def point(self, right: float, up: float) -> None:
+        """At a place of the view, as tangents from its middle."""
+        self.move(self.size[0] / 2 + right * self.scale, self.size[1] / 2 - up * self.scale)
+
+    def click(self, right: float, up: float, name: str) -> None:
+        """The pointer comes from anywhere and clicks at once, as a finger on a tablet does."""
+        self.point(right, up)
+        self.mouse(True)
+        self.mouse(False)
+        time.sleep(9)  # HVGAME_TAP_S twice
+        wait(6)
+        self.picture(name)
+
+    def drag(self, right: int, down: int) -> None:
+        """From the place where the pointer is."""
+        x, y = self.at
+        self.mouse(True)
+        steps = max(abs(right), abs(down)) // 40 + 1
+        for step in range(1, steps + 1):
+            self.move(x + right * step / steps, y + down * step / steps)
+        self.mouse(False)
+        wait(6)
+
+    def expect(self, left: float, up: float, what: str) -> None:
+        view = state()[1:3]
+        if any(abs(a - b) > 1.5 for a, b in zip(view, (left, up), strict=True)):
+            sys.exit(f"{what}: the view is at {view}, not at {[left, up]}")
+        print(f"ok: {what}", flush=True)
+
+    def run(self) -> None:
+        degrees = math.degrees(LOOK_PER_PIXEL)
+        wait(12)
+        tool("windowfocus", "--sync", self.window)
+        self.move(5, 5)
+        wait(6)
+        self.picture("start")
+        self.expect(0, 0, "a pointer that moves alone does not turn the view")
+        self.click(*START_AT, "started")
+        self.expect(0, 0, "a click does not turn the view")
+        self.move(500, 400)
+        self.drag(300, 0)
+        self.expect(-300 * degrees, 0, "dragging to the right looks to the right")
+        self.picture("looked-right")
+        self.drag(-300, 0)
+        self.move(700, 50)
+        self.drag(0, 900)
+        self.expect(0, -60, "looking down ends at 60 degrees")
+        self.picture("looked-down")
+        self.press("r", "straight-again")
+        self.expect(0, 0, "R looks straight again")
+        self.point(0, -0.7)
+        wait(6)
+        self.picture("points-at-the-ground")
+        ahead, meant = state()[3], HEAD_M / 0.7
+        if abs(ahead - meant) > 0.15:
+            sys.exit(f"the hand points {ahead} m ahead, the ground is {meant:.2f} m away")
+        self.press("w", "walked", pictures=8)
+        self.press("i", "equipment")
+        self.click(*TOOL_AT, "tool-taken")
+        self.move(700, 500)
+        self.drag(-100, 0)
+        self.click(
+            SECOND_TOOL_AT[0] + math.tan(100 * LOOK_PER_PIXEL), SECOND_TOOL_AT[1], "second-tool-taken-after-a-drag"
+        )
+        self.drag(100, 0)
+        self.click(*CLOSE_AT, "closed-with-its-button")
+        before = state()
+        self.move(200, 500)
+        self.mouse(True)
+        self.move(1200, 600)
+        wait(4)
+        self.expect(*before[1:3], "a pointer that is suddenly far away does not turn the view")
+        self.mouse(False)
+        self.move(self.size[0] - 60, 500)
+        self.mouse(True)
+        self.move(self.size[0] + 60, 500)
+        self.move(self.size[0] - 160, 500)
+        self.mouse(False)
+        wait(4)
+        self.expect(*before[1:3], "leaving the picture lets the view go")
+        tool("keydown", "Up")
+        wait(4)
+        tool("keyup", "Up")
+        wait(4)
+        self.picture("looked-up-with-a-key")
+        time.sleep(5)  # HVGAME_TAP_S: so long the key counts as pressed here
+        self.press("r")
+        self.expect(0, 0, "R looks straight again after a key")
+        tool("keydown", "ctrl")
+        self.move(700, 500)
+        self.drag(-150, -100)
+        self.expect(0, 0, "with Ctrl the view stays")
+        self.picture("right-hand-moved")
+        tool("keyup", "ctrl")
+        tool("keydown", "space")
+        wait(6)
+        tool("windowfocus", "--sync", str(window_of(KEYS)))
+        wait(8)
+        self.picture("focus-lost-no-jump")
+        tool("keyup", "space")
+        close(KEYS)
+        time.sleep(10)
+        sys.exit("closing the list of keys did not end the session")
+
+
 if __name__ == "__main__":
-    TryOut().run()
+    (Remote if os.environ.get("HVGAME_MOUSE") == "remote" else TryOut)().run()

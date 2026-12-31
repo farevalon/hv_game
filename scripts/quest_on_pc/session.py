@@ -28,7 +28,12 @@ HERE = Path(__file__).resolve().parent
 LOGS, GAME, RUNTIME = Path("/logs"), Path("/game/HvGameQuest.x86_64"), Path("/tmp/run")
 MANIFEST = Path("/usr/share/openxr/1/openxr_monado.json")
 PICTURES = ("game", "monado", "null")
+MICE = ("remote", "capture")
 BRIDGE_PORT = 4243
+MOUSE_WORDS = {
+    "remote": "free, as a remote desktop needs it. Hold the left button and move to look; a short click acts.",
+    "capture": "the picture takes it at a click, F10 gives it back. Over a remote desktop use --mouse remote.",
+}
 HIDDEN, TEST = ":98", ":99"
 """The screens in memory: Monado's window for ``game``, and everything for ``--software``."""
 NULL_VIEW, NULL_SCALE = (1.2, 0.9), 5.0
@@ -78,7 +83,7 @@ def where_to_click(picture: str) -> str:
 def bridge_settings(picture: str, plan: Layout, software: bool) -> dict[str, str]:
     x, y, wide, high = plan.keys
     view = NULL_VIEW if picture == "null" else VIEW
-    counter = {"HVGAME_COUNT_FILE": str(RUNTIME / "pictures")} if software else {}
+    counter = {"HVGAME_COUNT_FILE": str(RUNTIME / "pictures"), "HVGAME_TAP_S": "4"} if software else {}
     return counter | {
         "HVGAME_KEYS_SIZE": f"{wide}x{high}",
         "HVGAME_CLICK": where_to_click(picture),
@@ -165,17 +170,19 @@ def play(session: Session, options: argparse.Namespace) -> int:
     if not session.wait_for(RUNTIME / "monado_comp_ipc", 30):
         print("The simulated headset (Monado) did not start: see monado.txt")
         return 3
-    link = {"HVGAME_BRIDGE_PORT": str(BRIDGE_PORT)}
+    link = {"HVGAME_BRIDGE_PORT": str(BRIDGE_PORT), "HVGAME_MOUSE": options.mouse}
     session.start(
         "keys",
         [sys.executable, "-B", str(HERE / "bridge.py")],
         link | bridge_settings(options.picture, plan, options.software),
     )
+    link["HVGAME_XR_VIEW"] = bridge_settings(options.picture, plan, options.software)["HVGAME_XR_VIEW"]
     scale = {"HVGAME_XR_SCALE": str(NULL_SCALE)} if options.picture == "null" else {}
     game = game_command(plan, options.sound, options.game)
     session.start("game", game, link | scale | {"XR_RUNTIME_JSON": str(MANIFEST)}, GAME.parent)
     if options.try_out:
-        session.start("try-out", [sys.executable, "-B", str(HERE / "try_out.py")], {})
+        session.start("try-out", [sys.executable, "-B", str(HERE / "try_out.py")], link)
+    print(f"Mouse: {MOUSE_WORDS[options.mouse]}")
     print(f"Started. Click the {where_to_click(options.picture)} to play; close a window to end.", flush=True)
     while (over := session.ended()) is None:
         time.sleep(0.2)
@@ -190,6 +197,7 @@ def play(session: Session, options: argparse.Namespace) -> int:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--picture", choices=PICTURES, default="game")
+    parser.add_argument("--mouse", choices=MICE, default="capture")
     parser.add_argument("--screen", default="1920x1080")
     parser.add_argument("--software", action="store_true")
     parser.add_argument("--try-out", action="store_true")

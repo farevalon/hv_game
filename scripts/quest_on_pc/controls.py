@@ -11,44 +11,56 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from headset import VIEW, Hand, Vector, packet, turn
+from headset import EYES_M, VIEW, Hand, Vector, packet, turn
 
-KEYS: tuple[tuple[str, tuple[tuple[str, str, tuple[str, ...]], ...]], ...] = (
-    (
-        "Look and walk",
-        (
-            ("Mouse", "look; the right hand points at the middle", ()),
-            ("W A S D", "walk in the room", ("W", "A", "S", "D")),
-            ("Space", "aim the jump, let go to jump (left stick)", ("Space",)),
-            ("\u2190 \u2192", "turn by one step (right stick)", ("Left", "Right")),
-            ("R", "head and hands back to the start", ("R",)),
-        ),
-    ),
-    (
-        "Buttons",
-        (
-            ("Left click, E", "trigger: act, choose", ("MouseLeft", "E")),
-            ("Right click, X", "grip: use the tool in hand", ("MouseRight", "X")),
-            ("Q", "A: next tool", ("Q",)),
-            ("C", "B: climb down, go back", ("C",)),
-            ("I", "X: equipment", ("I",)),
-            ("T", "Y: task panel", ("T",)),
-            ("Esc", "menu: pause", ("Escape",)),
-            ("Wheel, \u2191 \u2193", "scroll a board (right stick)", ("Up", "Down")),
-            ("G", "press right stick: turning step", ("G",)),
-            ("F", "press left stick: dark edges", ("F",)),
-        ),
-    ),
-    (
-        "Hands",
-        (
-            ("Hold Shift", "left hand up, to read its boards", ("Shift",)),
-            ("Hold Ctrl", "mouse and wheel move the right hand", ("Ctrl",)),
-            ("Ctrl + Shift", "mouse and wheel move the left hand", ()),
-        ),
-    ),
+Lines = tuple[tuple[str, str, tuple[str, ...]], ...]
+_WALK: Lines = (
+    ("W A S D", "walk in the room", ("W", "A", "S", "D")),
+    ("\u2190 \u2192", "turn by one step (right stick)", ("Left", "Right")),
+    ("\u2191 \u2193", "look up and down", ("Up", "Down")),
+    ("R", "look straight; head and hands back", ("R",)),
+    ("Space", "aim the jump, let go to jump (left stick)", ("Space",)),
 )
-"""The groups of the key list: what is written on the key, what it does, and the keys that light the line up."""
+_BUTTONS: Lines = (
+    ("Right click, X", "grip: use the tool in hand", ("MouseRight", "X")),
+    ("Q", "A: next tool", ("Q",)),
+    ("C", "B: climb down, go back", ("C",)),
+    ("I", "X: equipment", ("I",)),
+    ("T", "Y: task panel", ("T",)),
+    ("Esc", "menu: pause", ("Escape",)),
+    ("Wheel, Page up, Page down", "scroll a board (right stick)", ("PageUp", "PageDown")),
+    ("G", "press right stick: turning step", ("G",)),
+    ("F", "press left stick: dark edges", ("F",)),
+)
+KEYS: dict[bool, tuple[tuple[str, Lines], ...]] = {
+    remote: (
+        ("Look and walk", (*look, *_WALK)),
+        ("Buttons", ((f"{click}, E", "trigger: act, choose", ("MouseLeft", "E")), *_BUTTONS)),
+        (
+            "Hands",
+            (
+                ("Hold Shift", "left hand up, to read its boards", ("Shift",)),
+                ("Hold Ctrl", f"{mover} the right hand", ("Ctrl",)),
+                ("Ctrl + Shift", f"{mover} the left hand", ()),
+            ),
+        ),
+    )
+    for remote, look, click, mover in (
+        (False, (("Mouse", "look; the right hand points at the middle", ()),), "Left click", "mouse and wheel move"),
+        (
+            True,
+            (
+                ("Hold the left button and move", "look around", ("Drag",)),
+                ("Pointer", "the right hand points at it", ()),
+            ),
+            "Short left click",
+            "left button and wheel move",
+        ),
+    )
+}
+"""The groups of the key list, for a remote desktop's mouse and for a captured one: what is written on the key, what it
+does, and the keys that light the line up.
+"""
 
 FREE_KEY = "F10"
 """Gives the mouse back; ``window_input.gd`` handles it."""
@@ -64,12 +76,21 @@ BUTTONS = {
 }
 TRIGGER, GRIP = ("MouseLeft", "E"), ("MouseRight", "X")
 
-EYES_M = 1.6
+HEAD_M = 1.6
 WALK_MPS = 1.6
 """A person's walk. The app takes more than 3.5 m/s for a jump of the tracking (``HeadTrack.cs``)."""
 LOOK_PER_PIXEL = 0.0022
-MAX_PITCH = 1.35
-"""Both as in the desktop game (``PlayerMotion.cs``)."""
+"""As in the desktop game (``PlayerMotion.cs``)."""
+MAX_PITCH = math.radians(60)
+"""Up and down; further than this, a view that went too far would show nothing but the floor."""
+LOOK_KEYS = math.radians(45)
+"""How fast the keys look up and down, each second."""
+CLICK_PX = 6
+"""A press that moves no further is a click of the free pointer, else it looks around."""
+JUMP_SHARE, JUMP_LEAST_PX = 0.25, 200
+"""A held pointer that is suddenly so much of the window's width away was put there: no movement."""
+SETTLE_S = 0.06
+"""The hand points at the clicked place for so long before the trigger: a remote pointer comes from anywhere."""
 
 RIGHT_AT: Vector = (0.2, -0.32, -0.4)
 LEFT_AT: Vector = (-0.24, -0.42, -0.38)
@@ -77,8 +98,8 @@ LEFT_AT: Vector = (-0.24, -0.42, -0.38)
 LEFT_READ: Vector = (-0.02, -0.26, -0.44)
 """The left hand while Shift holds it up."""
 LEFT_READ_PITCH = -0.38
-MEET_M, MEET_NEAR_M = 1.5, 0.5
-"""How far away the right hand's ray meets the view: at the dialogs' board, or at the raised left hand's."""
+MEET_M, NEAREST_M = 1.5, 0.5
+"""How far ahead the right hand's ray meets the view if nothing is there, and at least."""
 HAND_PER_PIXEL, HAND_PER_NOTCH, HAND_REACH_M = 0.001, 0.04, 0.5
 SHORTEST_PRESS_S = 0.12
 """A tap lasts at least this long, else it could fall between two pictures."""
@@ -87,6 +108,11 @@ LOST_S = 0.3
 """So long the hands count as lost after a release that the player did not mean: a stick let go would jump, a trigger
 choose.
 """
+
+
+def picture_scale(size: tuple[float, float], view: tuple[float, float]) -> float:
+    """Pixels of the window for a tangent of 1: Godot fills the window with the eye's picture and cuts off the rest."""
+    return max(size[0] / (2 * view[0]), size[1] / (2 * view[1]))
 
 
 def _clamp(value: float, limit: float) -> float:
@@ -98,6 +124,10 @@ class Controls:
     """The state of head and hands."""
 
     view: tuple[float, float] = VIEW
+    remote: bool = False
+    """The mouse is a free pointer (T-377, T-392): dragging looks, the hand points at it, a click is the trigger."""
+    settle_s: float = SETTLE_S
+    tap_s: float = SHORTEST_PRESS_S
     now: float = 0.0
     active: bool = False
     yaw: float = 0.0
@@ -107,27 +137,69 @@ class Controls:
     moved: dict[str, list[float]] = field(default_factory=lambda: {"left": [0.0] * 3, "right": [0.0] * 3})
     held: set[str] = field(default_factory=set)
     _until: dict[str, float] = field(default_factory=dict)
+    _from: dict[str, float] = field(default_factory=dict)
+    _spot: tuple[float, float] = (0.0, 0.0)  # where the hand points in the picture, as tangents: right, up
+    _drag: tuple[int, int] | None = None  # the held pointer's last place
+    _click: bool = False  # it has not moved since the press
+    _inside: bool = True
+    depth: float = MEET_M  # how far ahead the thing is that is seen there
     _scroll: tuple[int, float] = (0, 0.0)
     _lost: float = -1.0
     _raised: float | None = None  # the direction in which the left hand was raised
 
     def take(self, news: dict) -> None:
         """One report of the game's window: ``active``, ``keys`` (down now or since the last report), ``dx``, ``dy``,
-        ``wheel``.
+        ``wheel``, ``depth`` (how far ahead the thing in the middle or under the pointer is, 0: nothing);
+        of a free pointer ``pointer`` (what it did, in order) and the window's ``size``.
         """
         if not news.get("active"):
             self.release()
             return
         self.active = True
         keys = set(news.get("keys", ()))
+        self.depth = max(NEAREST_M, float(news.get("depth", 0)) or MEET_M)
+        if self.remote:
+            self._point(news.get("pointer", ()), news.get("size", (1, 1)), keys)
+            if not self._inside:
+                keys -= {"MouseRight"}
+                self._until.pop("MouseRight", None)
         for key in keys - self.held:
-            self._until[key] = self.now + SHORTEST_PRESS_S
+            self._until[key] = self.now + self.tap_s
         if "R" in keys - self.held:
             self.start_pose()
         self.held = keys
         raised = "Shift" in keys and "Ctrl" not in keys
         self._raised = (self.yaw if self._raised is None else self._raised) if raised else None
-        dx, dy, wheel = float(news.get("dx", 0)), float(news.get("dy", 0)), int(news.get("wheel", 0))
+        self._mouse(float(news.get("dx", 0)), float(news.get("dy", 0)), int(news.get("wheel", 0)), keys)
+
+    def _point(self, events: list, size: tuple[int, int], keys: set[str]) -> None:
+        """What the free pointer did. Leaving the picture lets go; only a new press takes hold again."""
+        scale = picture_scale(size, self.view)
+        for what, x, y in events:
+            self._inside = 0 <= x < size[0] and 0 <= y < size[1]
+            if not self._inside:
+                self._drag, self._spot = None, (0.0, 0.0)
+                continue
+            if what == "press":
+                self._drag, self._click = (x, y), True
+            elif self._drag and what in ("drag", "release"):
+                dx, dy = x - self._drag[0], y - self._drag[1]
+                far = math.hypot(dx, dy)
+                if far > CLICK_PX or not self._click:
+                    self._drag, self._click = (x, y), False
+                    if far <= max(JUMP_LEAST_PX, JUMP_SHARE * size[0]):
+                        self._mouse(dx, dy, 0, keys)
+            if what in ("release", "hover"):  # hover: the release was missed
+                if what == "release" and self._drag and self._click:
+                    self._from["MouseLeft"] = self.now + self.settle_s
+                    self._until["MouseLeft"] = self.now + self.settle_s + self.tap_s
+                    self._spot = ((x - size[0] / 2) / scale, (size[1] / 2 - y) / scale)
+                self._drag = None
+            if "MouseLeft" not in self._until:  # else the hand stays at the clicked place
+                self._spot = ((x - size[0] / 2) / scale, (size[1] / 2 - y) / scale)
+
+    def _mouse(self, dx: float, dy: float, wheel: int, keys: set[str]) -> None:
+        """The view turns, or with Ctrl a hand moves."""
         if "Ctrl" in keys:
             hand = self.moved["left" if "Shift" in keys else "right"]
             for axis, by in enumerate((dx * HAND_PER_PIXEL, -dy * HAND_PER_PIXEL, -wheel * HAND_PER_NOTCH)):
@@ -146,6 +218,8 @@ class Controls:
             self._lost = self.now + LOST_S
         self.active, self.held, self._raised = False, set(), None
         self._until.clear()
+        self._from.clear()
+        self._drag, self._spot = None, (0.0, 0.0)
         self._scroll = (0, 0.0)
 
     def start_pose(self) -> None:
@@ -156,6 +230,7 @@ class Controls:
         """Time goes on; the head walks."""
         self.now += seconds
         self._until = {key: end for key, end in self._until.items() if end > self.now}
+        self.pitch = _clamp(self.pitch + self._way("Up", "Down") * LOOK_KEYS * min(seconds, 0.1), MAX_PITCH)
         ahead, side = self._way("W", "S"), self._way("D", "A")
         if ahead or side:
             by = WALK_MPS * min(seconds, 0.1) / math.hypot(ahead, side)
@@ -163,15 +238,17 @@ class Controls:
             self.z += by * (-side * math.sin(self.yaw) - ahead * math.cos(self.yaw))
 
     def down(self, *keys: str) -> bool:
-        """One of the keys is pressed, or was tapped a moment ago."""
-        return any(key in self.held or key in self._until for key in keys)
+        """One of the keys is pressed, or was tapped a moment ago. ``Drag``: the free pointer looks around."""
+        if "Drag" in keys and self._drag and not self._click:
+            return True
+        return any(key in self.held or (key in self._until and self.now >= self._from.get(key, 0)) for key in keys)
 
     def _way(self, forth: str, back: str) -> int:
         return self.down(forth) - self.down(back)
 
     @property
     def head(self) -> Vector:
-        return (self.x, EYES_M, self.z)
+        return (self.x, HEAD_M, self.z)
 
     def _beside(self, offset: Vector, yaw: float) -> Vector:
         right, up, back = offset
@@ -183,22 +260,21 @@ class Controls:
         )
 
     def right_hand(self) -> Hand:
-        """At the hip's height; it points at the place in the middle of the view."""
+        """At the hip's height; it points at the place in the middle of the view, or under the free pointer."""
         at = self._beside(tuple(a + b for a, b in zip(RIGHT_AT, self.moved["right"], strict=True)), self.yaw)
-        meet = MEET_M if self._raised is None else MEET_NEAR_M
-        level = meet * math.cos(self.pitch)
-        goal = (
-            self.x - level * math.sin(self.yaw),
-            EYES_M + meet * math.sin(self.pitch),
-            self.z - level * math.cos(self.yaw),
-        )
+        meet = self.depth
+        across, up = (meet * tangent for tangent in self._spot)
+        eye = -EYES_M / 2  # the window shows what the left eye sees
+        level = meet * math.cos(self.pitch) - up * math.sin(self.pitch)
+        rise = meet * math.sin(self.pitch) + up * math.cos(self.pitch)
+        goal = self._beside((across + eye, rise, -level), self.yaw)
         dx, dy, dz = (g - a for g, a in zip(goal, at, strict=True))
         return Hand(
             at=at,
             turn=turn(math.atan2(-dx, -dz), math.atan2(dy, math.hypot(dx, dz))),
             trigger=float(self.down(*TRIGGER)),
             grip=float(self.down(*GRIP)),
-            stick=(float(self._way("Right", "Left")), float(self._way("Up", "Down") or self._notch())),
+            stick=(float(self._way("Right", "Left")), float(self._way("PageUp", "PageDown") or self._notch())),
             pressed=self._pressed("right"),
             tracked=self.now >= self._lost,
         )
