@@ -225,7 +225,8 @@ MIN_COLOURS, MAX_COMMON, MIN_DIFFERS = 500, 60.0, 1.0
 
 def simulated_problems(log: str, pictures: set[str]) -> list[str]:
     """What is wrong with a run's ``log`` and the names of its ``pictures``; empty when it passed."""
-    problems = [f"error in the log: {line.strip()}" for line in ERRORS.findall(log)]
+    play = log.split("[Shutdown] scene freed")[0]  # after it, Godot's own OpenXR module reports what it leaves behind
+    problems = [f"error in the log: {line.strip()}" for line in ERRORS.findall(play)]
     problems += [problem for pattern, problem in PROOFS.items() if not re.search(pattern, log, re.M)]
     seen = {match["name"]: match for match in PICTURE.finditer(log)}
     for number, view in enumerate(VIEWS, 1):

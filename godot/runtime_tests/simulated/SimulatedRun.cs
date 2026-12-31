@@ -104,6 +104,7 @@ namespace HvGame.Simulated
                 GD.PrintErr($"[Sim] FAILED: {problem}");
                 TrySave("zz-failed");
             }
+            GetViewport().UseXR = false; // the camera goes with the scene: Godot would log an error for every picture until the end
             _ = Shutdown.Quit(_main, problem == null ? 0 : 1);
         }
 
@@ -147,7 +148,7 @@ namespace HvGame.Simulated
             Require(_main.World!.Headset != null && GetViewport().UseXR, "OpenXR did not start: the game fell back to the desktop rig");
             var xr = (OpenXRInterface)XRServer.FindInterface("OpenXR");
             var system = xr.GetSystemInfo();
-            Say($"rig {_main.World.Rig.GetType().Name}, OpenXR runtime {system["XRRuntimeName"]} {system["XRRuntimeVersion"]}, " +
+            Say($"rig {_main.World.Player.GetType().Name}, OpenXR runtime {system["XRRuntimeName"]} {system["XRRuntimeVersion"]}, " +
                 $"{RenderingServer.GetVideoAdapterName()}, {xr.GetViewCount()} views");
             xr.RenderTargetSizeMultiplier = PictureScale; // the null compositor recommends a tiny one
             Require(await Until(() => Connected()), $"no connection to Monado's remote driver on port {Port}");
