@@ -196,7 +196,7 @@ def play(session: Session, options: argparse.Namespace) -> int:
 
 
 def end_with_input() -> None:
-    """``play.sh`` has let go of the pipe, or is gone."""
+    """``play.sh`` has let go of the pipe: Ctrl+C, or its terminal was closed."""
     while os.read(0, 1024):
         pass
     os.kill(os.getpid(), signal.SIGTERM)

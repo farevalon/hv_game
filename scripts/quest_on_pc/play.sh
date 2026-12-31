@@ -96,8 +96,8 @@ fi
 session+=(--mouse "$mouse")
 
 echo "Logs: $logs"
-# session.py reads from a pipe that only this script holds open. Ctrl+C, a closed terminal or this script's end closes it, and
-# session.py then ends its programs in order; bwrap alone would only kill them.
+# session.py reads from a pipe that only this script holds open. Ctrl+C or a closed terminal closes it, and session.py then ends its
+# programs in order; bwrap alone would only kill them, as it does if this script itself is killed (--die-with-parent).
 again=
 exec 3>&1
 coproc BOX { trap '' INT HUP; exec env -i /usr/bin/env bwrap "${box[@]}" python3 -B /work/session.py --stop-with-input "${session[@]}" -- "${game[@]}" >&3 3>&-; }
