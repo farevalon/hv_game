@@ -2,7 +2,7 @@ name: Godot Quest on a PC
 
 # The Quest app's view for a Linux PC with a simulated headset (T-530, docs/godot-v3-vr.md): the game of the desktop's
 # preset "Linux" with OpenXR switched on in the job's checkout, as the Quest build has it. Artifact godot-quest-on-pc
-# (7 days); scripts/quest_on_pc.sh plays it on Monado. The desktop game, its presets and the Quest's package stay as they are.
+# (7 days); scripts/quest_on_pc/ plays it on Monado. The desktop game, its presets and the Quest's package stay as they are.
 # By hand, or on its own branch while that is not merged (GitHub starts by hand only what the main branch has).
 
 on:
