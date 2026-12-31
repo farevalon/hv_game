@@ -461,8 +461,8 @@ namespace HvGame.RuntimeTests
             }
             RuntimeWorld.Tree.Root.Disable3D = true; // only the probes' pictures matter
             var pool = RuntimeWorld.Pool();
-            var (draws, triangles, views, shadowed, low, scenes) = (0L, 0L, 0, 0, 0, 0);
-            var (off, wrong) = (new List<string>(), (Draws: 0.0, Triangles: 0.0));
+            var (draws, triangles, views, shadowed, low, scenes, told) = (0L, 0L, 0, 0, 0, 0, 0);
+            var (off, wrong) = (new List<(int By, string View)>(), (Draws: 0.0, Triangles: 0.0));
             async Task<(int Draws, long Triangles)> Rendered(Camera3D camera)
             {
                 var view = (SubViewport)camera.GetViewport();
@@ -499,7 +499,14 @@ namespace HvGame.RuntimeTests
                     low += counted.Draws < drawn.Draws || counted.Triangles < drawn.Triangles ? 1 : 0;
                     if (counted.Draws != drawn.Draws || counted.Triangles != drawn.Triangles)
                     {
-                        off.Add($"{view}: counted {counted.Draws} / {counted.Triangles}, drawn {drawn.Draws} / {drawn.Triangles}");
+                        off.Add((Math.Abs(counted.Draws - drawn.Draws), $"{view}: counted {counted.Draws} / {counted.Triangles}, drawn {drawn.Draws} / {drawn.Triangles}"));
+                        if (Math.Abs(counted.Draws - drawn.Draws) > 2 && told++ < 4)
+                        {
+                            foreach (var one in DrawCost.InView(scene.All, camera, d => !d.Idle))
+                            {
+                                Tell($"in the view | {view} | {scene.World.GetPathTo(one.Node)} | {one.Colour.Draws} / {one.Colour.Triangles} | {one.Box}");
+                            }
+                        }
                     }
                     wrong = (Math.Max(wrong.Draws, Math.Abs(counted.Draws - drawn.Draws) / (double)drawn.Draws),
                         Math.Max(wrong.Triangles, Math.Abs(counted.Triangles - drawn.Triangles) / (double)drawn.Triangles));
@@ -530,7 +537,7 @@ namespace HvGame.RuntimeTests
             await Boards(own);
             await own.Leave();
             Tell($"compared with the renderer ({RenderingServer.GetVideoAdapterName()}): {views} views, {draws} draw calls, {triangles} triangles; {off.Count} views differ, {low} of them counted too low, by at most {wrong.Draws:0.0 %} of the draw calls and {wrong.Triangles:0.0 %} of the triangles");
-            foreach (var one in off.Take(40))
+            foreach (var (_, one) in off.OrderByDescending(o => o.By))
             {
                 Tell($"differs | {one}");
             }
