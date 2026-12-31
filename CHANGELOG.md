@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: how much the Quest 3 app has to draw (T-308, preparation)
+
+- Draw calls and triangles are counted for the start, all 12 stations and the kiosk, in normal weather, heavy rain, thunderstorm, snow and ash, at low, medium and high quality. At medium, as the app starts, a view needs at most
+  383 draw calls and 448,000 triangles. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles. So nothing in the game was changed.
+  [The table](https://farevalon.github.io/hv_game/godot-v3-vr/) is on the page of the VR app.
+- This is counted, not measured on a headset. Whether the app reaches 72 pictures a second stays open until the first try.
+- A test fails if a view goes above 400 draw calls or 1.3 million triangles. A new CI job compares the count with what Godot's renderer draws: 165 of 175 views were equal, the others one draw call apart.
+- `scripts/godot_textures.py` lists the pictures in the Quest package and whether they are compressed.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### All three desktop games are finished (T-517) ([#118](https://github.com/farevalon/hv_game/pull/118))
 
 - Version 5.0.0, the Unreal game for Linux, is frozen, after Godot 3.3.0 and Unity 4.0.0. It stays private and has no download. The pages about the versions, the specification and the guidelines say so.

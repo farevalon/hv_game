@@ -285,8 +285,57 @@ chosen, and T-461 and T-308 confirm or lower them.
 | Boards | 24 to 26 pixels per degree | the display has 25 ([Meta: compare devices][devices]) |
 | Thermographic camera | 18 pictures a second | as often as its board is drawn, which saves three of four drawings of the site |
 
-Meta names 200 to 1000 draw calls (the fewer, the more the game calculates) and 1.3 to 1.8 million triangles a picture for the Quest 3 ([Meta: performance][perf]). How many
-the game has in the headset is part of T-308.
+### How much is drawn
+
+**Counted, not measured** (T-308). A test counts from the scene what Godot draws for each view. How long the headset needs for it is open until the first try (T-461).
+
+| In one picture | Meta for the Quest 3 | The app at most, medium |
+|---|---|---|
+| Draw calls | 200 to 300 if the game calculates much, 400 to 600 medium, 700 to 1000 little ([Meta: performance][perf], page of 2024-10-30) | 383 |
+| Triangles | 1.3 to 1.8 million (same page) | 448,000 |
+
+So every view is inside, and nothing in the game was changed for it. The table is for medium, as the app starts. In each field: draw calls from the station's approach towards the station / in the worst of 16 directions.
+
+| View | Normal | Heavy rain | Thunderstorm | Snow | Ash | Triangles, at most | All together, at most |
+|---|---|---|---|---|---|---|---|
+| Start | 144 / 177 | 145 / 178 | 152 / 179 | 167 / 208 | 182 / 227 | 339,000 | **377** |
+| C01, `cabinet_24kv` | 46 / 127 | 47 / 128 | 49 / 135 | 53 / 149 | 58 / 165 | 280,000 | 301 |
+| C02, `disconnector` | 51 / 140 | 52 / 141 | 53 / 148 | 58 / 163 | 65 / 173 | 274,000 | 309 |
+| C03, `ct_vt` | 38 / 124 | 39 / 125 | 40 / 132 | 45 / 145 | 49 / 160 | 269,000 | 295 |
+| C04, `switchgear_ppe` | 47 / 126 | 48 / 127 | 49 / 134 | 54 / 147 | 54 / 164 | 260,000 | 298 |
+| C05, `lv_panel_460` | 41 / 108 | 42 / 109 | 43 / 116 | 47 / 126 | 49 / 149 | 256,000 | 282 |
+| C06, `ir_panel` | 45 / 163 | 46 / 164 | 48 / 165 | 51 / 190 | 52 / 203 | 314,000 | 346 |
+| C07, `switchgear_bay` | 52 / 163 | 53 / 164 | 54 / 165 | 60 / 190 | 65 / 203 | 314,000 | **352** |
+| C08, `tester_bay` | 47 / 144 | 48 / 145 | 49 / 148 | 55 / 167 | 56 / 178 | 308,000 | 319 |
+| C09, `operating_area` | 60 / 144 | 61 / 145 | 62 / 152 | 69 / 166 | 74 / 175 | 297,000 | 321 |
+| C10, `victim` | 66 / 154 | 67 / 155 | 69 / 156 | 74 / 181 | 77 / 199 | 335,000 | 341 |
+| C11, `fire_cabinet` | 54 / 154 | 55 / 155 | 56 / 162 | 63 / 181 | 65 / 199 | 335,000 | 342 |
+| C12, `ir_disconnector` | 53 / 154 | 54 / 155 | 55 / 162 | 61 / 177 | 64 / 186 | 300,000 | 335 |
+| Kiosk in an emergency, `control_room` | 90 / 181 | 91 / 182 | 92 / 183 | 102 / 213 | 105 / 233 | 342,000 | **383** |
+
+- **All together** adds to the worst direction and the worst weather what can come in the same picture: hands, tool, ray, cues and the boards' faces (15 draw calls), the board above the left hand drawn anew with a full belt
+  (counted with 100, it has 84; every fourth picture), and the thermographic camera's own picture of the site (18 to 35 draw calls, up to 102,000 triangles; also every fourth). *Guide me* is on. Haze and extreme heat
+  draw no more than normal weather.
+- **An open dialog** adds up to 94 draw calls (the inventory). The rules stand still then.
+- **Low** has nearly the same: at most 381 draw calls and 429,000 triangles. It saves pixels, not draw calls. **High** has at most 498 and 657,000, because of the live shadows.
+- **Both eyes** are one draw call (multiview), so the table is not doubled; the chip works on each triangle once for each eye. What is left out is decided once with the view of both eyes, 110 x 96 degrees ([Meta: compare devices][devices]).
+  If the draw calls in the log's `[Speed]` lines are about twice these numbers, multiview does not work.
+- **What costs most**: the film of ash or snow, which draws everything it lies on a second time (52 draw calls more at the kiosk in ash); the site itself, up to 28 draw calls and 152,000 triangles; and that from the kiosk and the start one looks
+  over all stations at once.
+
+How far it can be trusted: where CI has a renderer (Mesa's software OpenGL), 175 views were counted and drawn. 165 were equal; in ten the count had one draw call too many (at most 2.6 %) and up to 0.5 % too many triangles, never
+too few. That is one eye on a PC driver. Two things are different on the Quest, both from Godot's source: it leaves out the depth pass before the picture on this chip, which its counters do not show either, and it draws both eyes at once.
+
+What a count cannot show is **how often a pixel is painted over**. Meta: "Keep alpha blended transparency to a minimum", "Avoid overlapping alpha-blended geometry (for example, dense particle effects)", and "Alpha-testing incurs a high
+performance overhead" ([Meta: Android development][mobile]). In ash up to 138 of the 233 draw calls are see-through: the film, the falling ash, the fence, signs' texts and *Guide me*. If a weather judders in the headset, look there first, not at the draw calls.
+On shadows Meta says "No shadow buffers, reflections, multi-camera setups" (same page) and that dynamic shadows "can have a huge impact on performance" ([Meta: art direction][art]): medium and low have none. The thermographic camera and the boards are such further cameras; in play they are drawn only every fourth picture. On smooth edges see the table above.
+
+**Textures**: 12 MiB from files. The 18 of the equipment and the ground are compressed for the headset (ETC2, not ASTC). Two for the hazard stripes and one for the toolbox are not, 2 MiB together. The game paints another 15 MiB while it starts, not
+compressed (sky 6, plants 4, volcano 2). The boards need 23 MiB and the picture of the shadows on the ground 16 MiB. Meta names no limit for this. `scripts/godot_textures.py <apk>` lists what is in the package; 17 more pictures in it
+are never loaded.
+
+The count is `DrawCostRuntimeTests`, with the other tests in `godot.yml`. It fails if a view needs more than **400 draw calls or 1.3 million triangles**, everything together: the lower ends of Meta's medium range and of its triangles. The game has
+rules and a few rays but no moving bodies, so it does not calculate more than a medium one. High, the player's own choice, may reach the upper ends, 600 and 1.8 million. `godot-draw-cost.yml` compares with the renderer and keeps all numbers as the artifact `godot-draw-cost`.
 
 [perf]: https://developers.meta.com/horizon/documentation/unity/unity-perf/
 [scale]: https://developers.meta.com/horizon/essentials/render-scale
@@ -296,6 +345,8 @@ the game has in the headset is part of T-308.
 [msaa]: https://developers.meta.com/horizon/documentation/native/android/mobile-msaa-analysis/
 [design]: https://developers.meta.com/horizon/documentation/android-apps/design-requirements
 [devices]: https://developers.meta.com/horizon/resources/compare-devices/
+[mobile]: https://developers.meta.com/vr/documentation/unity/unity-mobile-performance-intro/
+[art]: https://developers.meta.com/vr/documentation/native/android/po-art-direction/
 
 ## What of 3.3.0 is in the app
 
