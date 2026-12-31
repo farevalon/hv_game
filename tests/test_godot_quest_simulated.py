@@ -109,6 +109,14 @@ def test_what_openxr_reports_while_it_closes_does_not_count():
     assert quest.simulated_problems(f"{LOG}\n{late}", FILES) == []
 
 
+def test_a_line_for_every_picture_while_the_game_closes_is_a_failure():
+    line = "OpenXR: No viewport was marked with use_xr, there is no rendered output!\n"
+    head, tail = LOG.split("[Shutdown]")
+    assert quest.simulated_problems(f"{head}{line * 2}[Shutdown]{tail}", FILES) == []
+    problems = quest.simulated_problems(f"{head}{line * 16}[Shutdown]{tail}", FILES)
+    assert problems == ["the headset asked 16 times for a picture and got none"]
+
+
 def test_empty_equal_and_missing_pictures_are_failures(tmp_path, capsys):
     first = PICTURE.format(NAMES[0])
     for old, new, eye in (

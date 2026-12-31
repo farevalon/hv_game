@@ -409,11 +409,23 @@ namespace HvGame.Simulated
             Covered(name);
         }
 
-        /// <summary>Waits until the message and the prompt have come to their free place.</summary>
+        /// <summary>So long nothing may move before a picture, seconds: a place that the new gaze does not see is left after <see cref="FreePlace.LostAfter"/>, and looked for again after <see cref="FreePlace.Again"/>.</summary>
+        private const double StillSeconds = 1.5 * (FreePlace.LostAfter + FreePlace.Again);
+
+        /// <summary>Waits until the message and the prompt have come to their free place and stay there (T-541).</summary>
         private async Task Settle()
         {
             await Frames(2); // a new text has its size, and the boards have seen it
-            Require(await Until(() => Rig.Screen!.Settled), "the message and the prompt do not come to rest");
+            var (since, at) = (Time.GetTicksMsec(), Vector3.Inf);
+            Require(await Until(() =>
+            {
+                var now = Rig.Screen!.View.GlobalPosition;
+                if (!Rig.Screen!.Settled || now.DistanceTo(at) > 0.002f)
+                {
+                    (since, at) = (Time.GetTicksMsec(), now);
+                }
+                return Time.GetTicksMsec() - since > 1000 * StillSeconds;
+            }, 600), "the message and the prompt do not come to rest");
         }
 
         /// <summary>
