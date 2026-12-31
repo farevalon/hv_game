@@ -55,7 +55,7 @@ namespace HvGame.Xr
         /// </summary>
         public const double Sharpness = 1.75;
 
-        /// <summary>In play a board is drawn every so many frames only: 18 times a second.</summary>
+        /// <summary>In play a board is drawn every so many frames only: 18 times a second at 72 pictures a second.</summary>
         public const int PlayFrames = 4;
 
         /// <summary>A dialog further than this from where the player looks comes round to the front again, degrees.</summary>
@@ -94,6 +94,9 @@ namespace HvGame.Xr
 
         /// <summary>The point the board stands around: the head, a little behind it.</summary>
         public (double X, double Y, double Z) At { get; private set; }
+
+        /// <summary>It does not glide just now.</summary>
+        public bool Resting => !_yawing && !_pitching;
 
         /// <summary>The next frame puts the board into its place at once.</summary>
         public void Reset() => _placed = false;

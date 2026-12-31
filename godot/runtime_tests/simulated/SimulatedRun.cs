@@ -404,7 +404,8 @@ namespace HvGame.Simulated
         {
             await Settle();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            Save($"{++_shots:00}-{name}", bothEyes);
+            name = $"{++_shots:00}-{name}";
+            Save(name, bothEyes);
             Covered(name);
         }
 
@@ -415,19 +416,37 @@ namespace HvGame.Simulated
             Require(await Until(() => Rig.Screen!.Settled), "the message and the prompt do not come to rest");
         }
 
-        /// <summary>Says whether a board hides the message or the prompt of the picture <paramref name="name"/> (T-530); the check of the log fails then.</summary>
+        /// <summary>
+        /// Says whether the message and the prompt of the picture <paramref name="name"/> are free of the other boards and in view (T-530), and
+        /// while the arc is thrown, whether the status is in view (T-519). The check of the log fails if not.
+        /// </summary>
         private void Covered(string name)
         {
             var screen = Rig.Screen!;
+            var head = Rig.Camera.GlobalTransform;
+            if (screen.Throwing)
+            {
+                Seen("status", screen.Hand, screen.Status);
+            }
             var shown = BoardCovers.Shown(screen);
             if (shown.Count == 0)
             {
+                Say($"neither message nor prompt in {name}");
                 return;
             }
-            var covers = BoardCovers.Of(screen, Rig.Camera.GlobalTransform);
-            var moved = Text($"{Rig.Camera.GlobalPosition.DistanceTo(screen.View.GlobalPosition):0.00} m away");
-            Say(covers.Count == 0 ? $"free: {string.Join(" and ", shown.Select(b => b.Name))} in {name}, {moved}"
-                : $"covered: {string.Join(", ", covers)} in {name}, {moved}");
+            var covers = BoardCovers.Of(screen, head);
+            Say(covers.Count == 0 ? $"free: {string.Join(" and ", shown.Select(b => b.Name))} in {name}" : $"covered: {string.Join(", ", covers)} in {name}");
+            foreach (var (what, box) in shown)
+            {
+                Seen(what, screen.View, box);
+            }
+
+            void Seen(string what, XrBoard board, Control box)
+            {
+                var (beside, above) = BoardCovers.Farthest(board, box, head);
+                var seen = beside <= BoardCovers.MostBeside && above <= BoardCovers.MostAbove;
+                Say(Text($"{(seen ? "in view" : "out of view")}: {what} in {name}, its edges up to {beside:0} degrees beside and {above:0} above or below the gaze"));
+            }
         }
 
         private void TrySave(string name)

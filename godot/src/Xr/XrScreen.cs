@@ -24,6 +24,8 @@ namespace HvGame.Xr
         private Control[] _onHand = null!; // what the left hand's board shows, the most important first
         private bool _open, _placed;
         private int? _slot;
+        private int _news;
+        private Message? _message;
 
         /// <summary>The board with the dialogs.</summary>
         public XrBoard Dialogs { get; private set; } = null!;
@@ -40,6 +42,9 @@ namespace HvGame.Xr
         /// <summary>The tools on the left hand's board.</summary>
         public ToolBelt Belt { get; } = new();
 
+        /// <summary>Which board is drawn in which frame.</summary>
+        public XrTurns Turns { get; } = new();
+
         /// <summary>The left hand throws the teleport's arc: its board makes way (<see cref="XrAside"/>).</summary>
         public bool Throwing { get; set; }
 
@@ -47,7 +52,10 @@ namespace HvGame.Xr
         public Vector3? Target { get; set; }
 
         /// <summary>The message and the prompt are where they belong, and the left hand's board does not move.</summary>
-        public bool Settled => _place.Settled && !_aside.Moving;
+        public bool Settled => _place.Settled && _follow.Resting && !_aside.Moving;
+
+        /// <summary>The status with the zone and the distance to live parts, on <see cref="Hand"/>.</summary>
+        public Control Status => _hud;
 
         /// <summary>The message's box and the prompt's on <see cref="View"/>.</summary>
         public (Control Message, Control Prompt) Boxes => (_ui.Message.Box, _ui.AimHelp.Box);
@@ -101,7 +109,7 @@ namespace HvGame.Xr
             var eyes = head.Origin;
             var ahead = -head.Basis.Z.Normalized();
             var yaw = HeadPose.Yaw(ahead.X, ahead.Y, ahead.Z, head.Basis.Y.X, head.Basis.Y.Z);
-            Dialogs.Show(open, lively: true);
+            Dialogs.Show(open, due: true);
             if (open)
             {
                 Dialogs.Stand(head, XrBoards.Dialog.DistanceM, !_open || !_placed);
@@ -113,18 +121,24 @@ namespace HvGame.Xr
             var at = new Vector3((float)_follow.At.X, (float)_follow.At.Y, (float)_follow.At.Z);
             var way = new Basis(Vector3.Up, (float)_follow.Yaw) * new Basis(Vector3.Right, (float)_follow.Pitch) * Vector3.Forward;
             View.Face(at + way * (float)XrBoards.View.DistanceM, at);
-            View.Show(!open && (_ui.Message.Visible || Prompts));
-
             var game = _ui.Flow?.Game;
+            var (message, news) = (_ui.Flow?.MessageShown, _ui.HudNews);
+            _aside.Tick(dt, Throwing);
+            // A board that comes into view is news too: its picture is as old as its last turn.
+            var (onHand, onView) = (left != null && (_ui.Tasks.Visible || _hud.Visible), !open && (_ui.Message.Visible || Prompts));
+            Turns.Tick(news != _news || onHand && !Hand.Visible, message != _message || onView && !View.Visible, _aside.Moving, game?.Held == ViewfinderModel.Tool);
+            (_message, _news) = (message, news);
+            View.Show(onView, Turns.Message);
+
             Belt.Visible = game is { Finished: false } && _hud.Visible;
             if (game != null && Belt.Visible)
             {
                 Belt.Show(game, _slot);
             }
-            _aside.Tick(dt, Throwing);
             _ui.Tasks.Modulate = Belt.Modulate = Colors.White with { A = (float)_aside.Rest };
-            Over(Hand, XrBoards.Hand, left, _ui.Tasks.Visible || _hud.Visible, eyes, XrPlaces.LeftOutM + _aside.Share * XrAside.AsideM, _aside.Moving);
-            Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes, -XrPlaces.RightOutM);
+            var outward = left is { } hand ? _aside.LeftOf(Pure(hand.Origin), Pure(eyes), Pure(head.Basis.X.Normalized()), Pure(ahead), Rect(_hud)) : 0;
+            Over(Hand, XrBoards.Hand, left, onHand, eyes, outward, Turns.Hand);
+            Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes, -XrPlaces.RightOutM, Turns.Finder || !Finder.Visible);
             MakeRoom(dt, head, ahead);
         }
 
@@ -185,11 +199,11 @@ namespace HvGame.Xr
 
         /// <summary>
         /// Above the hand, always with its front to the eyes, <paramref name="outward"/> metres to the left of it (<see cref="XrPlaces.OverHand"/>);
-        /// <paramref name="lively"/>: drawn on every frame.
+        /// <paramref name="due"/>: drawn in this frame.
         /// </summary>
-        private static void Over(XrBoard board, BoardPlan plan, Transform3D? hand, bool shown, Vector3 eyes, double outward, bool lively = false)
+        private static void Over(XrBoard board, BoardPlan plan, Transform3D? hand, bool shown, Vector3 eyes, double outward, bool due)
         {
-            board.Show(shown && hand != null, lively);
+            board.Show(shown && hand != null, due);
             if (hand is { } h)
             {
                 var at = XrPlaces.OverHand(plan, Pure(h.Origin), Pure(eyes), outward);

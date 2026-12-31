@@ -1,5 +1,6 @@
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -35,8 +36,8 @@ namespace HvGame.GodotTests
         private static (Pane View, List<Area> Blocked, (double X, double Y) Gaze) Scene(double pitch, double lag, Vector3 leftHand, Vector3 rightHand, bool camera, bool aims)
         {
             var head = new Vector3(0, 1.6f, 0);
-            Vector3 Way(double p) => new(0, (float)System.Math.Sin(p), (float)-System.Math.Cos(p));
-            var board = System.Math.Clamp(pitch + lag, LazyFollow.LowestPitch, LazyFollow.HighestPitch) - LazyFollow.Below;
+            Vector3 Way(double p) => new(0, (float)Math.Sin(p), (float)-Math.Cos(p));
+            var board = Math.Clamp(pitch + lag, LazyFollow.LowestPitch, LazyFollow.HighestPitch) - LazyFollow.Below;
             var view = Pane.Facing(XrBoards.View, head + Way(board) * (float)XrBoards.View.DistanceM, head);
             var (l, r) = (head - Vector3.UnitX * Pane.HalfEyesM, head + Vector3.UnitX * Pane.HalfEyesM);
             var hand = Pane.Facing(XrBoards.Hand, XrPlaces.OverHand(XrBoards.Hand, head + leftHand, head, XrPlaces.LeftOutM), head);
@@ -63,12 +64,12 @@ namespace HvGame.GodotTests
                 {
                     foreach (var (message, lines, prompt) in new[] { (200.0, 1.0, 300.0), (380, 2, 380), (430, 5, 430) })
                     {
-                        var (_, blocked, gaze) = Scene(deg * System.Math.PI / 180, lag, hands.Left, hands.Right, camera, true);
+                        var (_, blocked, gaze) = Scene(deg * Math.PI / 180, lag, hands.Left, hands.Right, camera, true);
                         var place = new FreePlace();
                         var boxes = Boxes(message, lines, prompt);
                         place.Tick(Frame, boxes, blocked.ToArray(), gaze);
                         Assert.That(place.Settled, "it is there at once when it appears");
-                        var seen = boxes.All(b => System.Math.Abs(b.Moved(place.Offset.X - gaze.X, 0).Left) < 620 && b.Moved(0, place.Offset.Y - gaze.Y).Bottom < 700);
+                        var seen = boxes.All(b => Math.Abs(b.Moved(place.Offset.X - gaze.X, 0).Left) < 620 && b.Moved(0, place.Offset.Y - gaze.Y).Bottom < 700);
                         // With the camera in one hand and the other one in the middle of the view, only the left hand's board stays free.
                         var must = camera && hands.Name is ("low" or "read from near") ? 3 : blocked.Count;
                         if (place.Kept < must || !seen)
@@ -100,7 +101,7 @@ namespace HvGame.GodotTests
             {
                 var before = place.Offset.X;
                 place.Tick(Frame, boxes, new[] { new Area(-300, -200, 260, 400) }, gaze);
-                largest = System.Math.Max(largest, System.Math.Abs(place.Offset.X - before));
+                largest = Math.Max(largest, Math.Abs(place.Offset.X - before));
             }
             Assert.That(place.Settled);
             Assert.That(place.Offset.X, Is.GreaterThan(60).And.LessThan(120));
@@ -109,7 +110,7 @@ namespace HvGame.GodotTests
             var there = place.Offset;
             for (var i = 0; i < 200; i++)
             {
-                place.Tick(Frame, boxes, new[] { new Area(-300, -200, 255 + 8 * System.Math.Sin(i / 3.0), 400) }, gaze);
+                place.Tick(Frame, boxes, new[] { new Area(-300, -200, 255 + 8 * Math.Sin(i / 3.0), 400) }, gaze);
                 Assert.That(place.Offset, Is.EqualTo(there));
             }
             // It goes for a moment, and then for good.
@@ -123,6 +124,49 @@ namespace HvGame.GodotTests
                 place.Tick(Frame, boxes, default, gaze);
             }
             Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)));
+        }
+
+        /// <summary>The longest way there is, 0.95 m: no start with a jerk, about 1 m/s at most, no overshoot, and it ends.</summary>
+        [TestCase(1 / 72.0)]
+        [TestCase(1 / 36.0)]
+        public void TheLongestWayStartsSoftlyAndIsNotFast(double dt)
+        {
+            var place = new FreePlace();
+            var boxes = new[] { new Area(0, 0, 100, 100) };
+            place.Tick(dt, boxes, default, (0, 0));
+            // Only the lower right corner of all places is free.
+            var hands = new[] { new Area(-900, -900, 460, 900), new Area(-900, -900, 1200, 300) };
+            var (speed, seconds) = (0.0, 0.0);
+            for (var i = 0; i < 4 / dt && (i == 0 || !place.Settled); i++)
+            {
+                var (x, y) = place.Offset;
+                place.Tick(dt, boxes, hands, (600, 400));
+                var now = Math.Sqrt(Math.Pow(place.Offset.X - x, 2) + Math.Pow(place.Offset.Y - y, 2)) * XrBoards.View.UnitM / dt;
+                Assert.That(now, Is.LessThan(1.05), "metres a second");
+                Assert.That(now - speed, Is.LessThan(18 * dt), "metres a second more than in the frame before");
+                Assert.That(place.Offset.X, Is.LessThan(480.5));
+                (speed, seconds) = (now, seconds + dt);
+            }
+            Assert.That(place.Goal, Is.EqualTo((480.0, 320.0)));
+            Assert.That(place.Settled);
+            Assert.That(seconds, Is.LessThan(2));
+            TestContext.Out.WriteLine($"{seconds:0.00} s");
+        }
+
+        [Test]
+        public void ABoardBelowTheEyesDoesNotSwingRoundWithTheHand()
+        {
+            var eyes = new Vector3(0, 1.6f, 0);
+            var hand = eyes + new Vector3(0, -0.6f, 0);
+            Vector3 At(float x, float z) => XrPlaces.OverHand(XrBoards.Hand, hand + new Vector3(x, 0, z), eyes, XrPlaces.LeftOutM);
+            for (var i = 0; i <= 60; i++)
+            {
+                var z = -i * 0.005f; // from under the eyes to 30 cm in front of them, in steps of 5 mm
+                Assert.That(Vector3.Distance(At(0, z), At(0, z - 0.005f)), Is.LessThan(0.015), $"{z}");
+                Assert.That(Vector3.Distance(At(0, z), At(0.005f, z)), Is.LessThan(0.015), $"{z}");
+            }
+            Assert.That(At(0, -0.3f).X, Is.EqualTo(-XrPlaces.LeftOutM).Within(1e-4));
+            Assert.That(At(0.02f, 0), Is.EqualTo(hand + new Vector3(0.02f, (float)(XrBoards.Hand.HeightM / 2 + XrPlaces.AboveM), 0)));
         }
 
         [Test]
@@ -163,7 +207,7 @@ namespace HvGame.GodotTests
             var goals = new HashSet<(double, double)>();
             for (var i = 0; i < 300; i++)
             {
-                var hand = new Area(-300, -200, 255 + 8 * System.Math.Sin(i / 3.0), 400);
+                var hand = new Area(-300, -200, 255 + 8 * Math.Sin(i / 3.0), 400);
                 place.Tick(Frame, boxes, new[] { hand, new Area(-2000, -2000, 2000, 2000) }, (350, 0));
                 goals.Add(place.Goal);
             }

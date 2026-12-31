@@ -59,6 +59,23 @@ namespace HvGame.RuntimeTests
             return new[] { ("message", message), ("prompt", prompt) }.Where(b => screen.View.Visible && b.Item2.IsVisibleInTree()).ToList();
         }
 
+        /// <summary>Degrees from the gaze to the farthest edge that the player must still see: some degrees less than where the view of a Quest 3 ends to the side (about 55), and just where it ends above and below.</summary>
+        public const double MostBeside = 45, MostAbove = 48;
+
+        /// <summary>The farthest corner of <paramref name="box"/> from the gaze: beside, and above or below it, degrees.</summary>
+        public static (double Beside, double Above) Farthest(XrBoard board, Control box, Transform3D head)
+        {
+            var (rect, into) = (box.GetGlobalRect(), head.AffineInverse());
+            var (beside, above) = (0.0, 0.0);
+            foreach (var corner in new[] { rect.Position, rect.End, new Vector2(rect.Position.X, rect.End.Y), new Vector2(rect.End.X, rect.Position.Y) })
+            {
+                var at = into * board.At(corner);
+                beside = Mathf.Max(beside, Mathf.RadToDeg(Mathf.Abs(Mathf.Atan2(at.X, -at.Z))));
+                above = Mathf.Max(above, Mathf.RadToDeg(Mathf.Abs(Mathf.Atan2(at.Y, -at.Z))));
+            }
+            return (beside, above);
+        }
+
         private static Transform3D Ray(Vector3 from, Vector3 to) => new(Basis.LookingAt(to - from, Vector3.Up), from);
     }
 }

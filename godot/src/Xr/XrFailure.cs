@@ -37,7 +37,7 @@ namespace HvGame.Xr
 
         public override void _Process(double delta)
         {
-            _board.Show(true);
+            _board.Show(true, due: true);
             _board.Stand(_camera.GlobalTransform, XrBoards.View.DistanceM, !_placed);
             _placed = _camera.Position != Vector3.Zero; // anew until the head is tracked
         }
