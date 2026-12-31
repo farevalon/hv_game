@@ -53,11 +53,16 @@ def run(command: list[str], total_s: float, every_s: float = 1.0) -> int:
 
 
 def stop(process: subprocess.Popen) -> None:
-    """End the command and what it has started: they share a session of their own."""
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+    """End the command and what it has started: a session of its own, on Windows the tree of processes below it."""
+    if sys.platform == "win32":
+        tree = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
+        if subprocess.run(tree, capture_output=True, check=False).returncode != 0:
+            process.kill()  # does nothing if it has ended by itself
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
     process.wait()
 
 
