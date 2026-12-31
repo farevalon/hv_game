@@ -1,4 +1,4 @@
-"""The simulated headset of the Quest view on a PC (T-530): where head and hands are, and the packet for Monado.
+"""The simulated headset of the Quest view on a PC (T-540): where head and hands are, and the packet for Monado.
 
 Pure, standard library only: it runs with the Python of the Ubuntu folder that ``setup.sh`` makes. The packet is
 ``struct r_remote_data`` of Monado 25.0's remote driver (``src/xrt/drivers/remote/r_interface.h``, header "mndrmt3",

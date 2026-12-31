@@ -1,4 +1,4 @@
-"""The Quest view on a Linux PC without a headset (T-530): ``scripts/quest_on_pc/`` and its workflow."""
+"""The Quest view on a Linux PC without a headset (T-540): ``scripts/quest_on_pc/`` and its workflow."""
 
 import importlib.util
 import math

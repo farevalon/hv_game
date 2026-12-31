@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Ubuntu folder in which the Quest view runs on a Linux PC without a headset (T-530, docs/godot-v3-vr.md).
+# The Ubuntu folder in which the Quest view runs on a Linux PC without a headset (T-540, docs/godot-v3-vr.md).
 # It needs bubblewrap (bwrap) and no administrator rights, and writes only below the folder that you name:
 #   scripts/quest_on_pc/setup.sh <folder>
 # Everything comes from Ubuntu's servers: the base archive is checked against the signed SHA256SUMS, the packages by apt.
