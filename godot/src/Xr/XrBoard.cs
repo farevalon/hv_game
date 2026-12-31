@@ -47,6 +47,7 @@ namespace HvGame.Xr
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     AlbedoTexture = view.GetTexture(),
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
+                    TextureRepeat = false, // else the lowest line of the picture shows at the upper edge as well
                     NoDepthTest = true,
                     RenderPriority = layer,
                     DisableFog = true,

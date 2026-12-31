@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: the view in a simulated headset on GitHub (T-425)
+
+- GitHub now starts the VR game without a headset: on Monado, an open OpenXR runtime with a simulated headset and controllers. A script presses Start with the right hand's ray, teleports to the first station,
+  answers its question, sets up the barrier and opens the pause screen. Nine pictures show what the left eye sees.
+- The job fails if the game falls back to the desktop view, writes an error, does not do one of these things, or if a picture is empty. It runs only when the VR part changes, and takes about 6 minutes.
+- Corrected in the app: a thin broken line hung in the air where the upper edge of the clear message board is. The pictures showed it.
+- The desktop games are unchanged. [What the simulated headset cannot show](https://farevalon.github.io/hv_game/godot-v3-vr/#the-view-without-a-headset), above all speed and comfort, stays for the first try on the Quest 3.
+- Three things that the pictures show are new cards for the VR view (T-519, T-520, T-521).
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### All three desktop games are finished (T-517) ([#118](https://github.com/farevalon/hv_game/pull/118))
 
 - Version 5.0.0, the Unreal game for Linux, is frozen, after Godot 3.3.0 and Unity 4.0.0. It stays private and has no download. The pages about the versions, the specification and the guidelines say so.
