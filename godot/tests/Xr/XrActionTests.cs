@@ -4,6 +4,7 @@ using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
 using HvGame.Run;
+using HvGame.Ui;
 using HvGame.Xr;
 using NUnit.Framework;
 
@@ -127,6 +128,58 @@ namespace HvGame.GodotTests
                 actions.Step(new ActionFrame { Body = HeadPose.Step(middle.X - actions.X, middle.Z - actions.Z) }, 1 / 72.0, null);
             }
             Assert.That(FootprintMover.FootprintDistance(actions.X, actions.Z, box), Is.EqualTo(Zones.BodyRadiusM).Within(1e-3));
+        }
+
+        /// <summary>T-545, as the maintainer met it: in ash the weather's question comes first, then the station's own.</summary>
+        [Test]
+        public void ADoublePullOnContinueDoesNotOpenTheNextQuestion([Values(0.3, 0.7)] double after)
+        {
+            const double frame = 1 / 72.0;
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var run = Enumerable.Range(1, 500).Select(seed => RunPlan.ForSeed(pool, seed, "v2.0", Selection.RunWeather(pool, seed, "volcanic_ash")))
+                .First(r => r.Game.Cases[0].Steps.Take(2).All(s => s is ChooseStep));
+            var game = run.Game;
+            var actions = new GameActions(run) { AllowThirdPerson = false, View = ViewMode.First };
+            Wording.InHeadset = true;
+            try
+            {
+                using var flow = new UiFlow(game, game.Seed, "v2.0", new UserSettings(new MemorySettingsStore()));
+                actions.Blocks = () => flow.BlocksPlay;
+                flow.Start();
+                actions.PlaceAt(run.RouteStations[0]!);
+                var controls = new XrControls();
+                void Frame(bool pull) => actions.Step(controls.Read(new XrInput { Trigger = pull ? 1 : 0 }, actions.Paused, frame).Frame, frame, null);
+                void Wait(double seconds)
+                {
+                    for (var i = 0; i < seconds / frame - 1; i++)
+                    {
+                        Frame(false);
+                    }
+                }
+                Wait(1);
+                Frame(true);
+                Assert.That(flow.Question?.Heading, Does.StartWith("Question 1 of "));
+                var first = flow.Question!.Question;
+                Frame(false);
+                flow.AnswerQuestion(0);
+                Frame(true); // on Continue
+                flow.ContinueQuestion();
+                Assert.That((flow.Dialog, game.StepIndex), Is.EqualTo((Dialog.None, 1)));
+                Wait(after);
+                Frame(true);
+                Assert.That(flow.Dialog, Is.EqualTo(after < XrControls.QuietSeconds ? Dialog.None : Dialog.Question));
+                Wait(1);
+                if (flow.Dialog == Dialog.None)
+                {
+                    Frame(true);
+                }
+                Assert.That(flow.Question?.Heading, Does.StartWith("Question 2 of "));
+                Assert.That(flow.Question!.Question, Is.Not.EqualTo(first));
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
         }
 
         [Test]

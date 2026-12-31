@@ -311,6 +311,24 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void InAHeadsetTheCardSaysWhichOfTheStationsQuestionsItIs([Values] bool headset)
+        {
+            var kase = TestRuns.Pool.Cases.First(c => c.Steps.Count(s => s is ChooseStep) > 1);
+            var all = kase.Steps.OfType<ChooseStep>().ToList();
+            Assert.That(QuestionModel.HeadingOf(all[1], kase), Is.EqualTo($"Question 2 of {all.Count}"));
+            Assert.That(QuestionModel.HeadingOf(all[1], null), Is.EqualTo("Question"), "not the station's");
+            InTheHeadset(TestRuns.Pair(kase.Id), flow =>
+            {
+                while (!(flow.Game.Step is ChooseStep))
+                {
+                    flow.Game.CompleteStep();
+                }
+                flow.Game.Interact(0, 0);
+                Assert.That(flow.Question!.Heading, Is.EqualTo(headset ? $"Question 1 of {all.Count}" : "Question"));
+            }, headset);
+        }
+
+        [Test]
         public void TheLastStationsSuccessIsNotShownAfterItsSummary([Values] bool warned)
         {
             var pool = TestRuns.Pool;

@@ -146,7 +146,8 @@ namespace HvGame.Ui
         public event Action? Started;
 
         /// <summary>The question card now, or null when no question is open.</summary>
-        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer);
+        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer,
+            Wording.InHeadset ? QuestionModel.HeadingOf(_question, _game.Kase) : "Question");
 
         /// <summary>The inventory now.</summary>
         public InventoryModel Inventory => InventoryModel.Of(_game);

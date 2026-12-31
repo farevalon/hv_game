@@ -144,14 +144,18 @@ namespace HvGame.Ui
     /// </summary>
     public sealed class QuestionModel
     {
-        private QuestionModel(string question, IReadOnlyList<QuestionOption> options, bool answered, bool correct, string feedback)
+        private QuestionModel(string question, IReadOnlyList<QuestionOption> options, bool answered, bool correct, string feedback, string heading)
         {
+            Heading = heading;
             Question = question;
             Options = options;
             Answered = answered;
             Correct = correct;
             Feedback = feedback;
         }
+
+        /// <summary>"Question", or "Question 2 of 3".</summary>
+        public string Heading { get; }
 
         /// <summary>The question.</summary>
         public string Question { get; }
@@ -172,7 +176,7 @@ namespace HvGame.Ui
         public string FeedbackClass => !Answered ? "" : Correct ? "question-feedback--ok" : "question-feedback--bad";
 
         /// <summary>The card of <paramref name="step"/>, unanswered, or answered with <paramref name="picked"/> and the rules' <paramref name="result"/>.</summary>
-        public static QuestionModel Of(ChooseStep step, int? picked = null, AnswerResult? result = null)
+        public static QuestionModel Of(ChooseStep step, int? picked = null, AnswerResult? result = null, string heading = "Question")
         {
             if (step == null)
             {
@@ -182,7 +186,18 @@ namespace HvGame.Ui
             var options = step.Options.Select((text, i) => new QuestionOption(i, text,
                 !answered ? "" : i == step.Answer ? "right" : i == picked ? "wrong" : "other")).ToList();
             var feedback = answered ? $"{(result!.Correct ? "✓ Correct." : "✗ Not safe.")} {result.Explanation}" : "";
-            return new QuestionModel(step.Question, options, answered, answered && result!.Correct, feedback);
+            return new QuestionModel(step.Question, options, answered, answered && result!.Correct, feedback, heading);
+        }
+
+        /// <summary>
+        /// "Question 2 of 3": which of the questions of <paramref name="kase"/> <paramref name="step"/> is, as two may follow each other directly (T-545);
+        /// "Question" if it is the only one, or not the station's (in the van).
+        /// </summary>
+        public static string HeadingOf(ChooseStep step, Case? kase)
+        {
+            var all = kase?.Steps.OfType<ChooseStep>().ToList() ?? new List<ChooseStep>();
+            var index = all.IndexOf(step);
+            return index < 0 || all.Count < 2 ? "Question" : $"Question {index + 1} of {all.Count}";
         }
 
         /// <summary>The option index of answer key <paramref name="number"/> (1-4), or null if there is no such option.</summary>

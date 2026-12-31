@@ -76,7 +76,8 @@ namespace HvGame.Xr
     /// <summary>
     /// The Touch controllers' buttons as the game's actions (T-304, T-305; the table is in docs/godot-v3-vr.md). A press
     /// counts once, analog ones with a gap between on and off. While a panel is open the trigger clicks on it and nothing
-    /// reaches the world; a trigger still held when the panel closes does nothing there. Pure.
+    /// reaches the world; a trigger still held when the panel closes does nothing there, and neither does a new pull right after it
+    /// (<see cref="QuietSeconds"/>). Pure.
     /// </summary>
     public sealed class XrControls
     {
@@ -86,15 +87,24 @@ namespace HvGame.Xr
         /// <summary>Physics frames between two scroll steps of a held stick.</summary>
         public const int ScrollFrames = 6;
 
+        /// <summary>
+        /// So long after a panel has closed the trigger, the grip and B do nothing in the world: the second pull of a double one on Continue would
+        /// open the station's next question at once, which looks like the same window again (T-545). Longer than a double-click, shorter than a meant pull.
+        /// </summary>
+        public const double QuietSeconds = 0.5;
+
+        private double _quiet;
         private XrInput _last;
         private bool _trigger, _grip, _aiming, _pressing;
         private int _turned, _scroll;
 
         private static bool Held(bool was, double value) => value > (was ? Off : On);
 
-        /// <summary>Reads this frame's <paramref name="input"/>; <paramref name="panelOpen"/>: a dialog blocks play.</summary>
-        public XrCommands Read(XrInput input, bool panelOpen)
+        /// <summary>Reads this frame's <paramref name="input"/>, <paramref name="dt"/> seconds after the last; <paramref name="panelOpen"/>: a dialog blocks play.</summary>
+        public XrCommands Read(XrInput input, bool panelOpen, double dt = 1 / 72.0)
         {
+            _quiet = panelOpen ? QuietSeconds : Math.Max(0, _quiet - dt);
+            var acts = !panelOpen && _quiet <= 0;
             var last = _last;
             _last = input;
             var (trigger, grip) = (Held(_trigger, input.Trigger), Held(_grip, input.Grip));
@@ -125,10 +135,10 @@ namespace HvGame.Xr
             {
                 Frame = new ActionFrame
                 {
-                    Interact = pulled && !panelOpen,
-                    UseTool = gripped && !panelOpen,
+                    Interact = pulled && acts,
+                    UseTool = gripped && acts,
                     NextTool = input.A && !last.A && !panelOpen,
-                    ClimbDown = b && !panelOpen,
+                    ClimbDown = b && acts, // B has just closed the panel
                     Inventory = input.X && !last.X,
                     TaskPanel = input.Y && !last.Y,
                     Pause = menu || b && panelOpen, // B goes back

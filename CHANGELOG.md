@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve (T-531, T-532, T-534, T-536)
+### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull (T-531, T-532, T-534, T-536, T-545)
 
 Only in the VR app; the desktop game is unchanged.
 
@@ -16,6 +16,7 @@ Only in the VR app; the desktop game is unchanged.
 - The clocks have no pale symbol any more; the words below say which clock it is.
 - With the arc suit or the fleece worn, both hands have its sleeve.
 - A warning that appears beside the prompt is in sight at once.
+- For half a second after a dialog has closed, the trigger, the grip and B do nothing in the world: a double pull on Continue no longer opens the next question at once. Where a station has several questions, the card says which one it is, as "Question 2 of 3".
 - Kept on purpose: the thermographic camera's picture stays while the camera is in the hand, as on the desktop. It shows the heat of the whole site, and taking another tool puts it away.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).

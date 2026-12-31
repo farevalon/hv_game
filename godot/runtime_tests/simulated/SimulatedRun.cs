@@ -256,12 +256,19 @@ namespace HvGame.Simulated
             await Frames(3);
         }
 
+        /// <summary>A pull that a player means in the world: not right after a dialog has closed (T-545).</summary>
+        private async Task PullInTheWorld()
+        {
+            await Frames((int)Math.Ceiling(XrControls.QuietSeconds * Engine.PhysicsTicksPerSecond) + 1); // each has a physics frame
+            await Pull();
+        }
+
         private async Task Answer(ChooseStep choose)
         {
             var before = Flow.Game.StepIndex;
             _point = new Vector3((float)Actions.X, 0, (float)Actions.Z) + Ahead() * 0.9f; // the floor: the trigger means the station's question
             await Frames(6);
-            await Pull();
+            await PullInTheWorld();
             Require(await Until(() => Flow.Dialog == Dialog.Question && Rig.Screen!.Dialogs.Visible), "the trigger did not open the question");
             await Frames(4);
             var row = 0;
@@ -299,7 +306,7 @@ namespace HvGame.Simulated
             Require(aimed, $"the right hand's ray does not find {step.Target}");
             await Frames(6);
             await Shot("step-aimed");
-            await Pull();
+            await PullInTheWorld();
             Require(await Until(() => game.StepIndex > before), $"the trigger on {step.Target} did not do the step");
             Say($"step done: {game.Kase!.Id} {step.Id}, the right hand on {step.Target}");
             await Frames(10);

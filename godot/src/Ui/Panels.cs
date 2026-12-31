@@ -580,7 +580,7 @@ namespace HvGame.Ui
         public void Show(QuestionModel model)
         {
             Clear();
-            InHeader(UiTheme.Bold(UiTheme.Label("Question", UiTheme.FontSmall, "accent-held")));
+            InHeader(UiTheme.Bold(UiTheme.Label(model.Heading, UiTheme.FontSmall, "accent-held")));
             // The question takes the focus, not an option: Space or Enter, still held from play, must not answer.
             FocusLine(model.Question, UiTheme.FontLead);
             foreach (var option in model.Options)

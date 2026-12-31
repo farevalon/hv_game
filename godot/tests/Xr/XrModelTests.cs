@@ -158,6 +158,32 @@ namespace HvGame.GodotTests
             Assert.That(closed.Press || closed.Frame.Interact || closed.TeleportAim || closed.Snap != 0, Is.False, "what is still held does nothing");
         }
 
+        /// <summary>T-545: the second pull of a double one on Continue must not open the next question.</summary>
+        [Test]
+        public void ThePullRightAfterAPanelClosedDoesNothingInTheWorld([Values("trigger", "grip", "B")] string button, [Values(0.3, 0.7)] double after, [Values(72, 90)] int rate)
+        {
+            var press = button switch { "trigger" => Pull, "grip" => new XrInput { Grip = 1 }, _ => new XrInput { B = true } };
+            bool Acts(XrCommands c) => c.Frame.Interact || c.Frame.UseTool || c.Frame.ClimbDown;
+            var controls = new XrControls();
+            controls.Read(default, true, 1.0 / rate);
+            controls.Read(press, true, 1.0 / rate); // on the panel, which closes
+            for (var i = 0; i < 5; i++)
+            {
+                Assert.That(Acts(controls.Read(press, false, 1.0 / rate)), Is.False, "still held");
+            }
+            for (var i = 5; i < after * rate - 1; i++)
+            {
+                Assert.That(Acts(controls.Read(default, false, 1.0 / rate)), Is.False);
+            }
+            Assert.That(Acts(controls.Read(press, false, 1.0 / rate)), Is.EqualTo(after > XrControls.QuietSeconds));
+            for (var i = 0; i < rate; i++)
+            {
+                Assert.That(Acts(controls.Read(press, false, 1.0 / rate)), Is.False, "held until the quiet time is over: no pull of its own");
+            }
+            controls.Read(default, false, 1.0 / rate);
+            Assert.That(Acts(controls.Read(press, false, 1.0 / rate)), Is.True, "the next one counts");
+        }
+
         [Test]
         public void ThePullThatOpenedAPanelIsNoClickOnIt()
         {

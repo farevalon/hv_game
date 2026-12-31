@@ -246,6 +246,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Messages** wait while a dialog hides them, so each has its whole time to be read. What the dialog has settled does not come back (`MessageAge`): "You need: ..." once the item is on, the question once it is answered, a station's success after its
   summary. A warning and the cause of an accident stay. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
   then where the player is (T-536).
+- **After a dialog has closed** the trigger, the grip and B do nothing in the world for half a second (T-545, `XrControls.QuietSeconds`): the second pull of a double one would open the station's next question at once. With several questions the
+  card says which one it is, as "Question 2 of 3".
 - **The SCADA picture** fills its board, and its smallest letters are one degree high (T-531, `ScadaPanel.Enlarge`). The kiosk's own screen in the scene stays as on the desktop.
 - **The thermographic camera's picture** is there as long as the camera is in the hand, at every station, as on the desktop: it shows the heat of the whole site, and another tool puts it away.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
