@@ -247,7 +247,7 @@ than today's code. "Seen": a picture of a later build of 2026-12-30 beside Godot
 | Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476), a third lighter since the first pictures (T-475); seen |
 | Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | a deliberate difference (T-478), as Godot 3.3.0 is frozen; seen |
 | Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | corrected (T-477): the same font, weight and line height; seen |
-| Panels, every state | the symbol is missing: tick at "DONE", "ON", "SAFE" and finished steps, warning sign at "WARNING", "VICINITY ZONE" and "Emergency" | corrected (T-477); clock, no entry and information are now in the colour of their words, Godot shows small coloured pictures; seen alone, not beside Godot's; the sign at "VICINITY ZONE": PENDING |
+| Panels, every state | the symbol is missing: tick at "DONE", "ON", "SAFE" and finished steps, warning sign at "WARNING", "VICINITY ZONE" and "Emergency" | corrected (T-477); clock, no entry and information are now in the colour of their words, Godot shows small coloured pictures; seen alone, not beside Godot's |
 | Start screen | the worker's mood falls into a line of its own | corrected (T-477): beside the weather, as in Godot; release and order of the stations share one line, so that everything is in view; seen |
 | Dialogs | the world behind them is lighter | corrected (T-477): 0.8 in Unity looks like Godot's 0.6; seen alone, not beside Godot's |
 | Prompt | in the middle; Godot begins it at the middle and goes to the right, clear of the worker | corrected (T-477); seen alone, not beside Godot's |
@@ -255,7 +255,7 @@ than today's code. "Seen": a picture of a later build of 2026-12-30 beside Godot
 | Inventory | shows what each item is for under its name; Godot does not | accepted |
 | Viewfinder in the panel | a fifth smaller and lower | corrected (T-482): Godot's size and place; its words are at least 14 high at 1280 x 720, as in every panel, Godot's 9.5 to 13.6; seen |
 | Worker just after he stopped | the shoes are drawn out, up to twice as long | corrected (T-495): the feet return to the stand; seen (`stop-behind-1`, `-2`) |
-| Frame around the aimed part, disc at the next station, cone over the target | dark turquoise, and in the shade darker, instead of light blue | corrected (T-482): Godot's colour without light; frame and disc seen alone, not beside Godot's; the cone: PENDING |
+| Frame around the aimed part, disc at the next station, cone over the target | dark turquoise, and in the shade darker, instead of light blue | corrected (T-482): Godot's colour without light; seen alone, not beside Godot's. Close to the eyes the cone fills much of the view, as in Godot |
 | Worker walks after V, V or the van | glides in one pose | corrected (T-483); seen alone, not beside Godot's |
 | Ground under the shoes and a lying body | no dark contact spot | corrected (T-483): Godot's spots; seen alone, not beside Godot's |
 | Worker's place | 9 cm too far forward | corrected (T-483) |
