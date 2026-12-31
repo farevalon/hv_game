@@ -679,7 +679,6 @@ namespace HvGame.RuntimeTests
             // Seen from the eyes, where is the right edge of the status, and how far right of the hand?
             float Edge() => screen.Hand.At(hud.GetGlobalRect().End).X - hand.Origin.X;
             var (before, at) = (Edge(), screen.Hand.GlobalPosition);
-            AssertThat(before).IsGreater(0.05f);
 
             screen.Throwing = true;
             Place(0.014);
@@ -692,6 +691,7 @@ namespace HvGame.RuntimeTests
                 last = screen.Hand.GlobalPosition;
             }
             AssertThat(Edge()).IsLess(0.03f);
+            AssertThat(Edge()).IsLess(before - 0.05f);
             AssertThat(ui.Tasks.Modulate.A + screen.Belt.Modulate.A).IsEqual(0f);
             AssertThat(hud.IsVisibleInTree() && screen.Hand.Visible && hud.Modulate.A == 1).IsTrue(); // the distance and the zone stay
             var ray = new Transform3D(Basis.Identity, head.Origin).LookingAt(screen.Hand.At(ui.Tasks.GetGlobalRect().GetCenter()), Vector3.Up);
@@ -714,6 +714,7 @@ namespace HvGame.RuntimeTests
             ui.Flow!.Start();
             ui.Refresh(0.016);
             var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            ui.SetProcess(false); // it would show the run's own message and nothing aimed at
             ui.Message.Show(new MessageLog().Add(
                 "Thunderstorm: stop the work. Go to the closed van at the gate now, keep away from masts and wires, and wait there until it is over.", "warning", 5, 1));
             ui.AimHelp.Show(AimModel.Of(ui.Flow.Game, false, null, true, 0, 0));
@@ -736,6 +737,17 @@ namespace HvGame.RuntimeTests
             AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
             AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Hand, "Face")); // and on the way they are in front
             AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Finder, "Face"));
+
+            // The longest text of the pool still leaves the prompt its place.
+            ui.Message.Show(new MessageLog().Add(RuntimeWorld.Pool().Cases.Select(c => $"{c.Title}: {c.Briefing}").MaxBy(t => t.Length)!, "info", 5, 1));
+            await RuntimeWorld.Frames(3);
+            AssertThat(screen.Boxes.Message.GetGlobalRect().Intersects(screen.Boxes.Prompt.GetGlobalRect())).IsFalse();
+            ui.Message.Show(new MessageLog().Add("Equipment complete.", "success", 2, 1));
+            await RuntimeWorld.Frames(3);
+            for (var i = 0; i < 300; i++)
+            {
+                Place(-0.1f, 1.2f);
+            }
 
             var target = screen.View.At(screen.Boxes.Prompt.GetGlobalRect().GetCenter());
             screen.Target = target;

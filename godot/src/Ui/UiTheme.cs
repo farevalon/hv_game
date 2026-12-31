@@ -259,9 +259,12 @@ namespace HvGame.Ui
         /// </summary>
         public static void FitWidth(Label label, float most)
         {
-            var width = label.GetThemeFont("font").GetStringSize(label.Text, Godot.HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X;
-            label.CustomMinimumSize = new Vector2(Math.Min(MathF.Ceiling(width) + 2, Math.Max(1, most)), 0);
+            label.CustomMinimumSize = new Vector2(Math.Min(MathF.Ceiling(TextWidth(label)) + 2, Math.Max(1, most)), 0);
         }
+
+        /// <summary>How wide the text of <paramref name="label"/> is on one line. Only for a label in the tree.</summary>
+        public static float TextWidth(Label label) =>
+            label.GetThemeFont("font").GetStringSize(label.Text, Godot.HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X;
 
         /// <summary>
         /// Gives <paramref name="scroll"/> the height of its content <paramref name="body"/>, but leaves the others of
