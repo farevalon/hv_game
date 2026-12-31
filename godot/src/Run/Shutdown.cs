@@ -32,6 +32,10 @@ namespace HvGame.Run
                 return Task.CompletedTask; // already quitting (Quit and the close button in one frame)
             }
             var tree = scene.GetTree();
+            if (tree.Root.UseXR)
+            {
+                tree.Root.UseXR = false; // the head's camera goes with the scene: Godot would log an error for every picture until the end
+            }
             scene.QueueFree();
             return Finish(tree, exitCode);
         }

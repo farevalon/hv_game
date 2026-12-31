@@ -104,7 +104,6 @@ namespace HvGame.Simulated
                 GD.PrintErr($"[Sim] FAILED: {problem}");
                 TrySave("zz-failed");
             }
-            GetViewport().UseXR = false; // the camera goes with the scene: Godot would log an error for every picture until the end
             _ = Shutdown.Quit(_main, problem == null ? 0 : 1);
         }
 
