@@ -9,7 +9,7 @@ name: Godot Quest simulated
 
 on:
   push:
-    branches: [main, feature/quest-draw-cost]
+    branches: [main]
     paths: &paths
       - "godot/src/Xr/**"
       - "godot/src/Main.cs"

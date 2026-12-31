@@ -6,7 +6,7 @@ name: Godot draw cost
 
 on:
   push:
-    branches: [main, feature/quest-draw-cost]
+    branches: [main]
     paths:
       - "godot/src/**"
       - "godot/textures/**"
