@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: play the Quest view on a Linux PC, without a headset (T-540)
+### Godot VR: play the Quest view on a Linux PC, without a headset (T-540) ([#121](https://github.com/farevalon/hv_game/pull/121))
 
 - The headset's view can now be played in a window. The mouse looks and points, the keys walk and press the controllers' buttons; most keys are those of the desktop game. A narrow window beside the picture lists them.
 - It also works over a remote desktop: the pointer stays free, holding the left button and moving looks around, the right hand points at the pointer, and a short click acts. The start script recognises a remote desktop by itself.
