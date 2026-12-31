@@ -53,10 +53,12 @@ namespace HvGame.Simulated
 
         private async Task Keep(string name, bool bothEyes = false)
         {
+            await Settle();
             PictureSize(small: false);
             await Frames(3);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Save(name, bothEyes);
+            Covered(name);
             PictureSize(small: true);
         }
 

@@ -211,6 +211,7 @@ PROOFS = {
     r"^\[XR\] OpenXR on ": "the game found no OpenXR session",
     r"^\[Sim\] rig XrRig, OpenXR runtime Monado": "the headset rig did not run on Monado's OpenXR",
     r"^\[Sim\] controllers \S*/touch_controller and \S*/touch_controller\b": "the hands are not Touch controllers",
+    r"^\[Sim\] free: ": "no picture shows a message or a prompt that nothing covers",
     r"^\[Sim\] passed": "the run did not come to its end",
     r"^\[Shutdown\] scene freed": "the game did not close cleanly",
 }
@@ -265,7 +266,7 @@ def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = No
     problems += [f"crash in the log: {line.strip()}" for line in CRASHES.findall(log)]
     proofs = PROOFS if tour is not None else PROOFS | PLAYED
     problems += [problem for pattern, problem in proofs.items() if not re.search(pattern, log, re.M)]
-    problems += re.findall(r"^\[Sim\] (out of reach: .*)$", play, re.M)
+    problems += re.findall(r"^\[Sim\] ((?:out of reach|covered): .*)$", play, re.M)
     seen = {match["name"]: match for match in PICTURE.finditer(log)}
     names = [f"{number:02}-{view}" for number, view in enumerate(VIEWS, 1)]
     if tour is not None:

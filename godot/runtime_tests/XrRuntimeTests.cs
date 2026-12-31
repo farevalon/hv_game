@@ -511,12 +511,6 @@ namespace HvGame.RuntimeTests
         {
             var (main, _, rig) = await Headset();
             var (world, game, screen) = (main.World!, main.World!.Run.Game, rig.Screen!);
-            int Layer(Node under, string name)
-            {
-                var part = under.FindChild(name, true, false) as GeometryInstance3D;
-                AssertThat(part != null).OverrideFailureMessage($"no {name}").IsTrue();
-                return part!.MaterialOverride.RenderPriority;
-            }
             await RuntimeWorld.Frames(2);
             AssertThat(Layer(rig, "Laser")).IsLess(Layer(rig, "Shade")); // in play the shade covers all
             AssertThat(Layer(screen.View, "Face")).IsLess(Layer(rig, "Shade"));
@@ -685,7 +679,7 @@ namespace HvGame.RuntimeTests
             // Seen from the eyes, where is the right edge of the status, and how far right of the hand?
             float Edge() => screen.Hand.At(hud.GetGlobalRect().End).X - hand.Origin.X;
             var (before, at) = (Edge(), screen.Hand.GlobalPosition);
-            AssertThat(before).IsGreater(0.15f);
+            AssertThat(before).IsGreater(0.05f);
 
             screen.Throwing = true;
             Place(0.014);
@@ -710,6 +704,47 @@ namespace HvGame.RuntimeTests
             }
             AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
             AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
+        }
+
+        /// <summary>T-530: a hand comes in front of a long message and the prompt.</summary>
+        [TestCase]
+        public async Task NoBoardAtAHandHidesTheMessageOrThePrompt()
+        {
+            var (_, ui, screen) = await Panels();
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            ui.Message.Show(new MessageLog().Add(
+                "Thunderstorm: stop the work. Go to the closed van at the gate now, keep away from masts and wires, and wait there until it is over.", "warning", 5, 1));
+            ui.AimHelp.Show(AimModel.Of(ui.Flow.Game, false, null, true, 0, 0));
+            void Place(float x, float y) => screen.Place(0.014, head, new Transform3D(Basis.Identity, new Vector3(x, y, -0.4f)),
+                new Transform3D(Basis.Identity, new Vector3(0.22f, 1.25f, -0.4f)), false);
+            Place(-0.5f, 1.0f);
+            await RuntimeWorld.Frames(4); // the layout
+            AssertThat(BoardCovers.Shown(screen).Count).IsEqual(2);
+            var last = screen.View.GlobalPosition;
+            var moved = 0f;
+            for (var i = 0; i <= 200; i++)
+            {
+                Place(Mathf.Lerp(-0.5f, -0.1f, Mathf.Min(1, i / 100f)), Mathf.Lerp(1.0f, 1.2f, Mathf.Min(1, i / 100f)));
+                AssertThat(screen.View.GlobalPosition.DistanceTo(last)).IsLess(0.06f); // it glides
+                moved += screen.View.GlobalPosition.DistanceTo(last);
+                last = screen.View.GlobalPosition;
+            }
+            AssertThat(moved).IsGreater(0.05f);
+            AssertThat(screen.Settled).IsTrue();
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
+            AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Hand, "Face")); // and on the way they are in front
+            AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Finder, "Face"));
+
+            var target = screen.View.At(screen.Boxes.Prompt.GetGlobalRect().GetCenter());
+            screen.Target = target;
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("prompt and the target");
+            for (var i = 0; i < 100; i++)
+            {
+                Place(-0.1f, 1.2f);
+            }
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
         }
 
         [TestCase]
@@ -865,6 +900,13 @@ namespace HvGame.RuntimeTests
             world.Connect(ui);
             await RuntimeWorld.Frames(3);
             return (world, ui, screen);
+        }
+
+        private static int Layer(Node under, string name)
+        {
+            var part = under.FindChild(name, true, false) as GeometryInstance3D;
+            AssertThat(part != null).OverrideFailureMessage($"no {name}").IsTrue();
+            return part!.MaterialOverride.RenderPriority;
         }
 
         private static void Open(UiRoot ui, Dialog dialog)

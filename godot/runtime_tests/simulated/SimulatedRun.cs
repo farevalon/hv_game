@@ -9,6 +9,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Run;
+using HvGame.RuntimeTests;
 using HvGame.Ui;
 using HvGame.World;
 using HvGame.Xr;
@@ -401,8 +402,32 @@ namespace HvGame.Simulated
         /// </summary>
         private async Task Shot(string name, bool bothEyes = false)
         {
+            await Settle();
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Save($"{++_shots:00}-{name}", bothEyes);
+            Covered(name);
+        }
+
+        /// <summary>Waits until the message and the prompt have come to their free place.</summary>
+        private async Task Settle()
+        {
+            await Frames(2); // a new text has its size, and the boards have seen it
+            Require(await Until(() => Rig.Screen!.Settled), "the message and the prompt do not come to rest");
+        }
+
+        /// <summary>Says whether a board hides the message or the prompt of the picture <paramref name="name"/> (T-530); the check of the log fails then.</summary>
+        private void Covered(string name)
+        {
+            var screen = Rig.Screen!;
+            var shown = BoardCovers.Shown(screen);
+            if (shown.Count == 0)
+            {
+                return;
+            }
+            var covers = BoardCovers.Of(screen, Rig.Camera.GlobalTransform);
+            var moved = Text($"{Rig.Camera.GlobalPosition.DistanceTo(screen.View.GlobalPosition):0.00} m away");
+            Say(covers.Count == 0 ? $"free: {string.Join(" and ", shown.Select(b => b.Name))} in {name}, {moved}"
+                : $"covered: {string.Join(", ", covers)} in {name}, {moved}");
         }
 
         private void TrySave(string name)
