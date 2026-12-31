@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity desktop 4.0.1: small corrections (T-505 to T-509, T-512 to T-514, T-518)
+
+- The lines of the task panel stay where they are when you reach a station (T-518).
+- The hum and the other sounds go on after a change of the sound device, for example when headphones are plugged in (T-508).
+- F11 gives a window that fits on small screens too, with its title bar and edges, for example on 1366 x 768 (T-512).
+- A misspelled option such as `--wether=snow` is named on the start screen, and Start stays off until it is right (T-509).
+- The automatic sharpness of the 3D picture: a late picture now and then no longer keeps it blurred for long (T-505), a graphics driver that tells its time only now and then no longer confuses it (T-506), and a card near
+  its limit changes the sharpness at most 9 times in 10 minutes in the simulation, before up to 17 (T-507). Still open: panels that are too much for a card whose driver tells no time (T-503).
+- Walking throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Whether the first pictures of a run are shorter still has to be measured on a graphics card.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
 ### All three desktop games are finished (T-517) ([#118](https://github.com/farevalon/hv_game/pull/118))
 
 - Version 5.0.0, the Unreal game for Linux, is frozen, after Godot 3.3.0 and Unity 4.0.0. It stays private and has no download. The pages about the versions, the specification and the guidelines say so.

@@ -141,10 +141,12 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   while materials are being prepared. If the driver tells the graphics card's time, the rules of version 3 take the picture down (`PictureScale`). If it does not, late frames alone prove nothing, as other work
   on the PC delays them too: then `DesktopDisplay` draws one picture at 100 % beside the window, without waiting for the screen. If it needs at most three quarters of a refresh, the card is not the cause and the picture stays
   sharp. Only if it is too slow in three measurements in a row, about a second apart, the picture gets coarser, at once to the step that fits.
-  To get sharp again the same picture is drawn after 2 s without a late frame, then after 3, 5, 10, 20, 40, 80, 160 and every 300 s (`PictureProbe`), and if it fits, the 3D picture goes up at once. On a slow card
+  To get sharp again the same picture is drawn after 2 s of even play, then after 3, 5, 10, 20, 40, 80, 160 and every 300 s (`PictureProbe`; a late frame takes one second from the wait, T-505), and if it fits, the 3D picture goes up at once. On a slow card
   that is a jerk each time, so it is rare; it is also drawn once in each dialog or pause, where nobody sees it, and 2 s after V. If the driver tells the time and that already rules out 100 %, it is not drawn.
-  A step up after a picture that nearly filled the refresh, and too much within 30 s, is not repeated for 60 s, then 120, 240 and 300 s: such a card is near its limit.
-  Known limit: the measured picture has no panels. On a card that manages the scene but not scene and panels together the picture stays sharp and late (T-503); a fixed, coarser choice in the options helps.
+  A step up after a picture that filled more than half the refresh, and too much within 120 s, is not repeated for 60 s, then 120, 240 and 300 s: such a card is near its limit. With the driver's time it is the same rule, the picture
+  goes up at once to the step that fits, and down only after two late seconds: at most 9 changes in 10 minutes in the simulation (T-507). A driver may tell its time only now and then: a second without one says nothing; after
+  3 s of play without one it counts as a driver without a clock until the next (T-506). All this is Unity's own and works only where a picture beside the window can be asked for; the common rules are still version 3's, compared by test.
+  Known limit: the measured picture has no panels. If the driver tells no time, a card that manages the scene but not scene and panels together stays sharp and late (T-503); a fixed, coarser choice in the options helps. If it tells its time, the panels are in it and count.
   Calculated for a fast card with 3 s of other work every 15 s: sharp again within 5 s after each, and always sharp if the work does not delay that picture. A slow card has its picture after about 7 s and keeps it.
   **Different from version 3:** that begins at 720 lines or where the last run ended and goes up one of four steps at a time, each after 8 s of even play (20 s if the driver tells no time). The log says
   `[Display] a frame at 100 % takes ...`, `[Display] 3D picture: ... lines` at each change, and `[Display] graphics card:` whether the driver tells the time (`enableFrameTimingStats`).
@@ -290,13 +292,14 @@ The other stations of the whole pool (T-499), build 52804799002 of 2026-12-30 be
 Known limits of the comparison: Godot has no heat picture of C09 and E02 (nothing wrong seen in Unity's). The worker's gestures in rain and ash and the mood list on the start screen were not compared as pictures; the
 movements are compared as numbers (`MoodTests`).
 
-### Known limits of 4.0.0
+### Known limits of 4.0.1
 
-- **Windows:** started and played by GitHub after every build (T-504): double-click, keys, whole plays. The pictures there are drawn by the processor. No person has tried it on Windows yet.
-- **Automatic 3D resolution** on a card that is too slow or near its limit: the panels do not count (T-503); one late frame begins the wait for full sharpness again (T-505); a driver that tells its time only now and then
-  (T-506); near the limit 17 changes in 10 minutes if the view changes every 35 s and the driver tells its time (T-507). A fixed resolution in the options avoids all four.
-- The hum may be missing after a change of the sound device (T-508). A misspelled option is ignored without a word (T-509). On a screen of 1366 x 768 see T-512 for F11.
+- **Windows:** started and played by GitHub after every build (T-504): double-click, keys, whole plays, F11. The pictures there are drawn by the processor. No person has tried it on Windows yet.
+- **Automatic 3D resolution:** on a graphics card whose driver tells no time and that manages the scene but not scene and panels together, the picture stays sharp and late (T-503). A fixed resolution in the options avoids it.
 - Rows with "new picture" in the table of the comparison were not looked at again beside Godot's pictures after the last corrections (T-515).
+
+Corrected since 4.0.0: the sound after a change of the device (T-508), a misspelled option is named on the start screen (T-509), F11 on a small screen such as 1366 x 768 (T-512; `scripts/unity_window.py` measures the window on
+GitHub's Windows machine), the lines of the task panel stay where they are when a station is reached (T-518), and the automatic 3D resolution (T-505 to T-507).
 
 ### Speed on a graphics card
 
