@@ -76,20 +76,26 @@ jobs:
         run: dotnet build HvGame.sln
       - name: Import the project
         run: godot --headless --path godot --import
-      - name: Count the views and compare them with the renderer
+      - name: Count every view (headless, as in godot.yml)
         working-directory: godot
         run: |
-          mkdir -p build
-          export GODOT_BIN="$(readlink -f "$(command -v godot)")" HVGAME_DRAW_COST="$GITHUB_WORKSPACE/godot/build/draw-cost.txt"
-          xvfb-run -a -s "-screen 0 1280x720x24" timeout 1800 dotnet test HvGame.csproj --settings runtime_tests/rendered.runsettings \
-            --filter "FullyQualifiedName~DrawCostRuntimeTests"
+          mkdir -p build/draw-cost
+          export GODOT_BIN="$(readlink -f "$(command -v godot)")" HVGAME_DRAW_COST="$GITHUB_WORKSPACE/godot/build/draw-cost/counted.txt"
+          timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings --filter "FullyQualifiedName~DrawCostRuntimeTests"
+      - name: Compare with what the renderer draws
+        if: always()
+        working-directory: godot
+        run: |
+          export GODOT_BIN="$(readlink -f "$(command -v godot)")" HVGAME_DRAW_COST="$GITHUB_WORKSPACE/godot/build/draw-cost/compared.txt"
+          xvfb-run -a -s "-screen 0 1280x720x24" timeout 1500 dotnet test HvGame.csproj --settings runtime_tests/rendered.runsettings \
+            --filter "FullyQualifiedName~TheRendererDrawsWhatWasCounted"
       - name: The numbers
         if: always()
-        run: cat godot/build/draw-cost.txt
+        run: cat godot/build/draw-cost/*.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: godot-draw-cost
-          path: godot/build/draw-cost.txt
+          path: godot/build/draw-cost
           retention-days: 30
           if-no-files-found: warn

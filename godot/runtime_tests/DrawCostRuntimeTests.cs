@@ -87,10 +87,10 @@ namespace HvGame.RuntimeTests
                 return scene;
             }
 
-            public async Task Show(QualityLevel level)
+            public async Task Show(QualityLevel level, bool drawn = false)
             {
                 World.SetQuality(level);
-                if (Renders)
+                if (drawn) // the count leaves the warm-up out by itself
                 {
                     AssertThat(await RuntimeWorld.Until(() => RuntimeWorld.All<WarmUp>(World).Count == 0 && RuntimeWorld.All<ToolWarmUp>(World).Count == 0, 3000)).IsTrue();
                 }
@@ -343,7 +343,7 @@ namespace HvGame.RuntimeTests
                     var scene = await Scene.Of(cases, pool.Emergencies[0], weather);
                     foreach (var level in weather == "normal" && views == 0 ? new[] { QualityLevel.Low, QualityLevel.High, QualityLevel.Medium } : new[] { QualityLevel.Medium })
                     {
-                        await scene.Show(level);
+                        await scene.Show(level, drawn: true);
                         foreach (var (name, feet, yaw, _) in scene.Places())
                         {
                             foreach (var (heat, turn) in new[] { (false, 0f), (false, Mathf.Pi), (true, 0f) })
