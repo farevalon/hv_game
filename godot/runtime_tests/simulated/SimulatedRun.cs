@@ -45,6 +45,9 @@ namespace HvGame.Simulated
         // The hands from the head, in the direction it faces: right, up, back.
         private static readonly Vector3 RightAt = new(0.2f, -0.32f, -0.4f), LeftAt = new(-0.24f, -0.42f, -0.38f), Rest = new(0, -0.4f, -1);
 
+        // The right hand drawn back to the body, where an arm stretched out would be in the cabinet.
+        private static readonly Vector3 RightNear = new(0.2f, -0.32f, -0.12f);
+
         private readonly RemoteState _state = new();
         private readonly StreamPeerTcp _monado = new();
         private string _folder = "";
@@ -204,13 +207,13 @@ namespace HvGame.Simulated
                 _state.Head = Pose(back * new Transform3D(Basis.LookingAt(ahead, Vector3.Up), eyes));
                 Transform3D Held(Vector3 at, Vector3? way) =>
                     back * new Transform3D(Basis.LookingAt(way ?? body * Rest, Vector3.Up), eyes + body * at);
-                _state.Right.Pose = Pose(Held(RightAt, _point - (eyes + body * RightAt)));
+                _state.Right.Pose = Pose(Held(_rightAt, _point - (eyes + body * _rightAt)));
                 _state.Left.Pose = Pose(Held(_leftAt, _throw));
             }
             _monado.PutData(_state.ToBytes());
         }
 
-        private Vector3 _leftAt = LeftAt;
+        private Vector3 _leftAt = LeftAt, _rightAt = RightAt;
 
         private static Transform3D ToGodot(RemotePose p) =>
             new(new Basis(new Quaternion(p.Turn.X, p.Turn.Y, p.Turn.Z, p.Turn.W)), new Vector3(p.At.X, p.At.Y, p.At.Z));
