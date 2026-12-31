@@ -495,6 +495,7 @@ def test_prepare_adds_openxr_and_the_input_to_a_copy_only(tmp_path):
     assert not list((ROOT / "godot").glob("*.gd"))
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="play.sh is for Linux")
 def test_the_script_says_what_is_missing(tmp_path):
     def run(*arguments: str) -> subprocess.CompletedProcess:
         return subprocess.run(
