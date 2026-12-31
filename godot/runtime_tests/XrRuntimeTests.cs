@@ -657,6 +657,59 @@ namespace HvGame.RuntimeTests
             AssertThat(screen.OnHand(head.LookingAt(new Vector3(5, 1.6f, -5), Vector3.Up)) == null).IsTrue();
         }
 
+        [TestCase]
+        public async Task TheLeftHandsBoardMakesWayWhileTheArcIsThrown()
+        {
+            var (world, ui, screen) = await Panels();
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            var hand = new Transform3D(Basis.Identity, new Vector3(-0.24f, 1.2f, -0.38f));
+            void Place(double dt) => screen.Place(dt, head, hand, null, false);
+            Place(0.01);
+            await RuntimeWorld.Frames(4); // the layout
+            var hud = ui.LayerOf(UiLayer.Hud);
+            // Seen from the eyes, where is the right edge of the status, and how far right of the hand?
+            float Edge() => screen.Hand.At(hud.GetGlobalRect().End).X - hand.Origin.X;
+            var (before, at) = (Edge(), screen.Hand.GlobalPosition);
+            AssertThat(before).IsGreater(0.15f);
+
+            screen.Throwing = true;
+            Place(0.014);
+            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.01f); // it glides
+            var last = screen.Hand.GlobalPosition;
+            for (var i = 0; i < 30; i++)
+            {
+                Place(0.014);
+                AssertThat(screen.Hand.GlobalPosition.DistanceTo(last)).IsLess(0.03f);
+                last = screen.Hand.GlobalPosition;
+            }
+            AssertThat(Edge()).IsLess(0.03f);
+            AssertThat(ui.Tasks.Modulate.A + screen.Belt.Modulate.A).IsEqual(0f);
+            AssertThat(hud.IsVisibleInTree() && screen.Hand.Visible && hud.Modulate.A == 1).IsTrue(); // the distance and the zone stay
+            var ray = new Transform3D(Basis.Identity, head.Origin).LookingAt(screen.Hand.At(ui.Tasks.GetGlobalRect().GetCenter()), Vector3.Up);
+            AssertThat(screen.OnHand(ray) == null).IsTrue(); // what is not there stops no ray
+
+            screen.Throwing = false;
+            for (var i = 0; i < 30; i++)
+            {
+                Place(0.014);
+            }
+            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
+            AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
+        }
+
+        [TestCase]
+        public async Task TheStickTellsTheBoardToMakeWay()
+        {
+            var (_, _, rig) = await Headset();
+            AssertThat(rig.Screen!.Throwing).IsFalse();
+            rig.Input = () => new XrInput { LeftStick = (0, 1) };
+            AssertThat(await RuntimeWorld.Until(() => rig.Screen.Throwing, 10)).IsTrue();
+            rig.Input = () => default;
+            AssertThat(await RuntimeWorld.Until(() => !rig.Screen.Throwing, 10)).IsTrue();
+        }
+
         /// <summary>T-520: at C01's barrier, which is on the ground right in front of the player.</summary>
         [TestCase]
         public async Task TheConeStaysSmallAndGoesWhenTheHandAimsAtTheTarget()

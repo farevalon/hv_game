@@ -266,6 +266,10 @@ namespace HvGame.Xr
         public override void _Process(double delta)
         {
             var open = _actions.Paused;
+            if (Screen is { } screen)
+            {
+                screen.Throwing = _dotsNode.Visible;
+            }
             Screen?.Place(delta, _camera.GlobalTransform, Tracked(_left) ? _left.GlobalTransform : null,
                 Tracked(_right) ? _right.GlobalTransform : null, open);
             var (press, scroll) = _latch.Take();

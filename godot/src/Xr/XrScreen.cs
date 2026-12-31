@@ -15,6 +15,7 @@ namespace HvGame.Xr
     public partial class XrScreen : Node3D
     {
         private readonly LazyFollow _follow = new();
+        private readonly XrAside _aside = new();
         private UiRoot _ui = null!;
         private Control _hud = null!;
         private Control[] _onHand = null!; // what the left hand's board shows, the belt first
@@ -35,6 +36,9 @@ namespace HvGame.Xr
 
         /// <summary>The tools on the left hand's board.</summary>
         public ToolBelt Belt { get; } = new();
+
+        /// <summary>The left hand throws the teleport's arc: its board makes way (<see cref="XrAside"/>).</summary>
+        public bool Throwing { get; set; }
 
         /// <summary>The flash and the fade, for the whole view.</summary>
         public FlashOverlay Flash => _ui.Flash;
@@ -105,17 +109,24 @@ namespace HvGame.Xr
             {
                 Belt.Show(game, _slot);
             }
-            Over(Hand, XrBoards.Hand, left, _ui.Tasks.Visible || _hud.Visible, eyes);
+            _aside.Tick(dt, Throwing);
+            _ui.Tasks.Modulate = Belt.Modulate = Colors.White with { A = (float)_aside.Rest };
+            Over(Hand, XrBoards.Hand, left, _ui.Tasks.Visible || _hud.Visible, eyes, _aside.Moving, (float)(_aside.Share * XrAside.AsideM));
             Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes);
         }
 
-        /// <summary>Above the hand by half the board and a little air, always with its front to the eyes.</summary>
-        private static void Over(XrBoard board, BoardPlan plan, Transform3D? hand, bool shown, Vector3 eyes)
+        /// <summary>
+        /// Above the hand by half the board and a little air, always with its front to the eyes; <paramref name="aside"/>: metres to
+        /// the left of there, <paramref name="lively"/>: drawn on every frame.
+        /// </summary>
+        private static void Over(XrBoard board, BoardPlan plan, Transform3D? hand, bool shown, Vector3 eyes, bool lively = false, float aside = 0)
         {
-            board.Show(shown && hand != null);
+            board.Show(shown && hand != null, lively);
             if (hand is { } h)
             {
-                board.Face(h.Origin + Vector3.Up * (float)(plan.HeightM / 2 + 0.07), eyes);
+                var at = h.Origin + Vector3.Up * (float)(plan.HeightM / 2 + 0.07);
+                var left = Vector3.Up.Cross(at - eyes);
+                board.Face(aside > 0 && left.LengthSquared() > 1e-4f ? at + left.Normalized() * aside : at, eyes);
             }
         }
 
@@ -135,7 +146,7 @@ namespace HvGame.Xr
             }
             foreach (var part in _onHand)
             {
-                if (part.Visible && part.GetGlobalRect().HasPoint(hit.Unit))
+                if (part.Visible && part.Modulate.A > 0.5f && part.GetGlobalRect().HasPoint(hit.Unit))
                 {
                     _slot = part == Belt ? Belt.SlotAt(hit.Unit) : null;
                     return (hit.Distance, _slot);
