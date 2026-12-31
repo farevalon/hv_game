@@ -36,6 +36,7 @@ namespace HvGame.Game
         private const string FarThunder = "thunder-far", NearThunder = "thunder-near";
 
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private readonly Dictionary<AudioClip, float[]> _samples = new Dictionary<AudioClip, float[]>(); // to write them again on another sound device
         private readonly List<AmbientSource> _ambient = new List<AmbientSource>();
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private readonly List<string> _played = new List<string>();
@@ -44,6 +45,7 @@ namespace HvGame.Game
         private AudioSource? _oneShots;
         private AudioSource? _siren;
         private bool _strain;
+        private bool _alarm; // the siren is due
         private bool _silenced;
         private double? _deathClock;
         private double _thudAt = SoundBank.ThudAtSeconds;
@@ -151,6 +153,40 @@ namespace HvGame.Game
                 _actions.ToggleSound.performed += OnToggleSound;
             }
             _subscriptions.Add(InputSystem.onAnyButtonPress.CallOnce(_ => StartAmbient()));
+            AudioSettings.OnAudioConfigurationChanged += OnAnotherDevice;
+            _subscriptions.Add(new Unsubscribe(() => AudioSettings.OnAudioConfigurationChanged -= OnAnotherDevice));
+        }
+
+        /// <summary>
+        /// Another sound device while the game runs, such as a headset that is plugged in (T-508): Unity starts its sound system again, which ends every
+        /// sound. The loops go on; Unity does not promise that sounds made in memory survive, so their samples are written again. Rain, wind and the
+        /// other sounds of the weather start with their next frame (<see cref="Hear"/>).
+        /// </summary>
+        private void OnAnotherDevice(bool deviceWasChanged)
+        {
+            foreach (var (clip, samples) in _samples)
+            {
+                if (clip != null && !clip.SetData(samples, 0))
+                {
+                    Debug.LogWarning($"[Audio] '{clip.name}' could not be written again");
+                }
+            }
+            foreach (var source in _loops.Values.Concat(new[] { _wind, _rain, _air, _siren }))
+            {
+                if (source != null)
+                {
+                    source.Stop(); // also where Unity still calls it playing
+                }
+            }
+            if (AmbientStarted)
+            {
+                PlayAmbient();
+            }
+            if (_alarm && _siren != null)
+            {
+                _siren.Play();
+            }
+            Debug.Log($"[Audio] another sound device or format ({(deviceWasChanged ? "device" : "settings")}): the sounds go on");
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Threading.Tasks.Task<float[]>> Loops =
@@ -190,10 +226,11 @@ namespace HvGame.Game
             Debug.Log($"[Scene] sounds of the weather and the steps: {clock.ElapsedMilliseconds} ms");
         }
 
-        private static AudioClip MakeClip(string name, float[] samples)
+        private AudioClip MakeClip(string name, float[] samples)
         {
             var clip = AudioClip.Create(name, samples.Length, 1, SoundSynth.SampleRate, false);
             clip.SetData(samples, 0);
+            _samples[clip] = samples;
             return clip;
         }
 
@@ -279,10 +316,12 @@ namespace HvGame.Game
             }
             if (cue.Siren == true)
             {
+                _alarm = true;
                 _siren?.Play();
             }
             else if (cue.Siren == false)
             {
+                _alarm = false;
                 _siren?.Stop();
             }
             _strain = cue.Strain ?? _strain;
@@ -368,6 +407,7 @@ namespace HvGame.Game
         {
             foreach (var clip in _voice)
             {
+                _samples.Remove(clip);
                 Destroy(clip);
             }
             _voice = Array.Empty<AudioClip>();
@@ -477,6 +517,11 @@ namespace HvGame.Game
                 return;
             }
             AmbientStarted = true;
+            PlayAmbient();
+        }
+
+        private void PlayAmbient()
+        {
             foreach (var a in _ambient)
             {
                 a.Source.Play();

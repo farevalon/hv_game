@@ -200,6 +200,44 @@ namespace HvGame.Tests
             Assert.AreEqual("#56B4E9", $"#{ColorUtility.ToHtmlStringRGB(ui.Signs.MarkPaint.GetColor("_EmissionColor"))}", "the edges around the aimed part");
         }
 
+        /// <summary>
+        /// T-508: after a change of the sound device the hum, the buzz, the weather and the siren go on, and every sound still has its samples.
+        /// <c>AudioSettings.Reset</c> starts the sound system again as a change of the device does.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheSoundsGoOnAfterAChangeOfTheDevice()
+        {
+            yield return LoadBoot("?seed=42&weather=heavy_rain");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var sound = runner.GetComponent<AudioDirector>();
+            sound.StartAmbient();
+            yield return Until(() => sound.WeatherLevels.Any());
+            var hum = sound.Ambient.First(a => a.Kind == "transformer").Source;
+            Assert.IsTrue(hum.isPlaying);
+            float Loudest(AudioClip clip)
+            {
+                var samples = new float[clip.samples];
+                clip.GetData(samples, 0);
+                return samples.Max(Mathf.Abs);
+            }
+            var before = Loudest(hum.clip);
+            Assert.Greater(before, 0.01f);
+
+            Assert.IsTrue(AudioSettings.Reset(AudioSettings.GetConfiguration()));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(sound.Ambient.All(a => a.Source.isPlaying), "hum and buzz");
+            Assert.AreEqual(before, Loudest(hum.clip), 1e-3f, "the hum still has its samples");
+            Assert.Greater(Loudest(sound.Clip("warning")), 0.01f);
+            Assert.IsNotEmpty(sound.WeatherLevels.ToList());
+            Assert.IsFalse(sound.SirenOn, "no alarm, no siren");
+            foreach (var source in runner.GetComponentsInChildren<AudioSource>().Where(s => s.loop && s.volume > 0.001f && !s.name.Contains("Siren")))
+            {
+                Assert.IsTrue(source.isPlaying, source.name);
+            }
+        }
+
         /// <summary>T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture.</summary>
         [UnityTest]
         public IEnumerator NothingInTheTaskPanelMovesOnArrival()
