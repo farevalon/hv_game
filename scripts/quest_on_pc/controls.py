@@ -104,9 +104,6 @@ HAND_PER_PIXEL, HAND_PER_NOTCH, HAND_REACH_M = 0.001, 0.04, 0.5
 SHORTEST_PRESS_S = 0.12
 """A tap lasts at least this long, else it could fall between two pictures."""
 NOTCH_S, SCROLL_AT_MOST_S = 0.1, 0.5
-AGAIN_S, AGAIN_PX = 0.5, 10
-"""A double click: the second click on the same place of a dialog does not count, nor does any trigger so soon after a
-dialog closed. The app takes a trigger anywhere at a station for "open the next question"."""
 LOST_S = 0.3
 """So long the hands count as lost after a release that the player did not mean: a stick let go would jump, a trigger
 choose.
@@ -135,7 +132,6 @@ class Controls:
     """The mouse is a free pointer (T-377, T-392): dragging looks, the hand points at it, a click is the trigger."""
     settle_s: float = SETTLE_S
     tap_s: float = SHORTEST_PRESS_S
-    again_s: float = AGAIN_S
     now: float = 0.0
     active: bool = False
     yaw: float = 0.0
@@ -151,10 +147,6 @@ class Controls:
     _drag: tuple[int, int] | None = None  # the held pointer's last place
     _click: bool = False  # it has not moved since the press
     _inside: bool = True
-    _dialog: bool = False
-    _closed: float = -math.inf  # when the last dialog closed
-    _last: tuple[float, float, float] = (-math.inf, 0, 0)  # the last click: when, where
-    _muted: set[str] = field(default_factory=set)  # pressed too soon, until they are let go
     depth: float = MEET_M  # how far ahead the thing is that is seen there
     _scroll: tuple[int, float] = (0, 0.0)
     _lost: float = -1.0
@@ -162,7 +154,7 @@ class Controls:
 
     def take(self, news: dict) -> None:
         """One report of the game's window: ``active``, ``keys`` (down now or since the last report), ``dx``, ``dy``,
-        ``wheel``, ``dialog`` (one is open), ``depth`` (how far ahead the thing in the middle or under the pointer is,
+        ``wheel``, ``depth`` (how far ahead the thing in the middle or under the pointer is,
         0: nothing); of a free pointer ``pointer`` (what it did, in order) and the window's ``size``.
         """
         if not news.get("active"):
@@ -171,15 +163,6 @@ class Controls:
         self.active = True
         keys = set(news.get("keys", ()))
         self.depth = _depth(news.get("depth", 0))
-        if self._dialog and not news.get("dialog"):
-            self._closed = self.now
-            if self._from.get("MouseLeft", 0) > self.now:
-                self._until.pop("MouseLeft", None)  # a click that has not begun was meant for the dialog
-        self._dialog = bool(news.get("dialog"))
-        if self._soon():
-            self._muted |= (keys - self.held) & set(TRIGGER)
-        self._muted &= keys
-        keys -= self._muted
         if self.remote:
             self._point(news.get("pointer", ()), news.get("size", (1, 1)), keys)
             if not self._inside:
@@ -213,21 +196,11 @@ class Controls:
                     if far <= max(JUMP_LEAST_PX, JUMP_SHARE * size[0]):
                         self._mouse(dx, dy, 0, keys)
             if what in ("release", "hover"):  # hover: the release was missed
-                if what == "release" and self._drag and self._click and self._counts(x, y):
+                if what == "release" and self._drag and self._click:
                     self._from["MouseLeft"] = self.now + self.settle_s
                     self._until["MouseLeft"] = self.now + self.settle_s + self.tap_s
                     self._goal = self._ahead(_depth(ahead[0]) if ahead else self.depth)
                 self._drag = None
-
-    def _soon(self) -> bool:
-        return self.now < self._closed + self.again_s
-
-    def _counts(self, x: float, y: float) -> bool:
-        """A click, not the second one of a double click."""
-        when, *where = self._last
-        self._last = (self.now, x, y)
-        twice = self._dialog and self.now < when + self.again_s and math.dist(where, (x, y)) <= AGAIN_PX
-        return not twice and not self._soon()
 
     def _mouse(self, dx: float, dy: float, wheel: int, keys: set[str]) -> None:
         """The view turns, or with Ctrl a hand moves."""

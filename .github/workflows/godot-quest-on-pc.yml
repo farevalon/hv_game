@@ -6,6 +6,9 @@ name: Godot Quest on a PC
 # By hand only.
 
 on:
+  push:
+    branches: [feature/quest-on-pc]
+    paths: ["scripts/quest_on_pc/window_input.gd"]
   workflow_dispatch:
 
 permissions:

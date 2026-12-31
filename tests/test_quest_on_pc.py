@@ -1,6 +1,7 @@
 """The Quest view on a Linux PC without a headset (T-540): ``scripts/quest_on_pc/`` and its workflow."""
 
 import math
+import re
 import shutil
 import struct
 import subprocess
@@ -315,55 +316,43 @@ def test_a_click_means_what_was_under_the_pointer_then():
     assert player.right_hand().trigger == 0 and player.right_hand().turn != hand.turn
 
 
-def _click(player, x=700, y=500, dialog=False) -> list[float]:
-    """A click, and the trigger in the 0.25 s after it."""
-    _remote(("press", x, y), ("release", x, y, 1.5), player=player, dialog=dialog)
-    pulls = []
-    for _ in range(25):
-        player.step(0.01)
-        pulls.append(player.right_hand().trigger)
-    return pulls
+@pytest.mark.parametrize("apart", [0.4, 0.2, 0.1])
+def test_each_of_many_fast_clicks_is_a_pull_of_its_own(apart):
+    """The game ignores a pull for half a second after a dialog has changed (T-546, ``XrControls.QuietSeconds``). So an
+    impatient player's next click must be a new pull, never the rest of an ignored one."""
+    player, pulls, before = controls.Controls(remote=True), 0, 0
+    for _ in range(8):
+        _remote(("press", 700, 500), ("release", 700, 500, 1.5), player=player)
+        for _ in range(round(apart / 0.01)):
+            player.step(0.01)
+            now = player.right_hand().trigger
+            pulls, before = pulls + (now > before), now
+    assert pulls == 8
 
 
-def test_a_double_click_on_a_dialog_is_one_click():
-    player = controls.Controls(remote=True)
-    assert 1 in _click(player, dialog=True)
-    assert 1 not in _click(player, x=705, dialog=True)
-    assert 1 in _click(player, x=900, dialog=True)  # another button at once
-    _wait(player, controls.AGAIN_S)
-    assert 1 in _click(player, x=900, dialog=True)
-
-
-def test_a_click_right_after_a_dialog_does_nothing_in_the_world():
-    player = controls.Controls(remote=True)
-    assert 1 in _click(player, dialog=True)
-    assert 1 not in _click(player)  # the dialog has just closed
-    assert 1 not in _click(player, x=100)
-    _wait(player, controls.AGAIN_S)
-    assert 1 in _click(player)
-
-
-def test_a_click_that_has_not_begun_ends_with_the_dialog():
-    player = _remote(("press", 700, 500), ("release", 700, 500), dialog=True)
-    _remote(dialog=False, player=player)
-    _wait(player, controls.SETTLE_S + 0.02)
-    assert player.right_hand().trigger == 0
-
-
-@pytest.mark.parametrize("key", controls.TRIGGER)
-def test_a_key_pressed_right_after_a_dialog_waits_for_the_next_press(key):
-    player = _playing(keys=[key], dialog=True)
-    _wait(player, 0.2)
-    player.take({"active": True, "keys": [], "dialog": False})
-    _wait(player, 0.2)
-    player.take({"active": True, "keys": [key, "W"]})
-    assert player.right_hand().trigger == 0 and player.down("W")
-    _wait(player, controls.AGAIN_S)
-    player.take({"active": True, "keys": [key]})
-    assert player.right_hand().trigger == 0  # still the same press
-    player.take({"active": True, "keys": []})
-    player.take({"active": True, "keys": [key]})
-    assert player.right_hand().trigger == 1
+def test_the_game_has_the_names_that_the_input_looks_for():
+    """``window_input.gd`` finds the game's nodes by name; one that is not there would only leave a dialog unreachable."""
+    script = (SCRIPTS / "window_input.gd").read_text(encoding="utf-8")
+    code = {
+        name: (ROOT / "godot" / "src" / name).read_text(encoding="utf-8")
+        for name in ("Xr/XrScreen.cs", "Xr/XrBoard.cs", "Xr/Models/XrBoards.cs", "Run/WorldCues.cs", "Ui/Panels.cs")
+    }
+    paths = set(re.findall(r'get_node(?:_or_null)?\("([^"]+)"', script)) | set(
+        re.findall(r'else "([^"]+)"\) as', script)
+    )
+    assert paths == {"Dialogs", "Dialogs/Face", "Dialogs/View", "Hand/Face"}
+    for board, *part in (path.split("/") for path in paths):
+        assert f'Board("{board}"' in code["Xr/XrScreen.cs"]
+        assert not part or f'Name = "{part[0]}"' in code["Xr/XrBoard.cs"]
+    assert set(re.findall(r'find_child\("([^"]+)"', script)) == {"XrScreen", "Cues"}
+    assert 'Name = "XrScreen"' in code["Xr/XrScreen.cs"] and 'Name = "Cues"' in code["Run/WorldCues.cs"]
+    assert re.findall(r'\.call\("([^"]+)"', script) == ["Face"]
+    assert "public void Face(Vector3 at, Vector3 eyes)" in code["Xr/XrBoard.cs"]
+    panels = set(re.findall(r'"(\w+)"', script.split("const PANELS := ")[1].splitlines()[0]))
+    assert panels == set(re.findall(r"class (\w+) : DialogPanel", code["Ui/Panels.cs"]))
+    assert "Name = GetType().Name;" in code["Ui/Panels.cs"]
+    distance = re.search(r"BoardPlan Dialog = new\(.*, ([\d.]+)\);", code["Xr/Models/XrBoards.cs"])[1]
+    assert f"const DIALOG_M := {distance} " in script
 
 
 def test_a_far_jump_of_the_held_pointer_is_no_movement():

@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from controls import AGAIN_S, FREE_KEY, KEYS, SETTLE_S, SHORTEST_PRESS_S, Controls
+from controls import FREE_KEY, KEYS, SETTLE_S, SHORTEST_PRESS_S, Controls
 from headset import PORT
 
 RATE = 90
@@ -132,7 +132,7 @@ def main() -> int:
     slow = float(
         os.environ.get("HVGAME_SLOW", "1")
     )  # so many times slower than on a graphics card are a test's pictures
-    waits = {"settle_s": SETTLE_S * slow, "tap_s": SHORTEST_PRESS_S * slow, "again_s": AGAIN_S * slow}
+    waits = {"settle_s": SETTLE_S * slow, "tap_s": SHORTEST_PRESS_S * slow}
     controls = Controls(view=view, remote=os.environ.get("HVGAME_MOUSE") == "remote", **waits)
     window = KeyList(size, os.environ.get("HVGAME_CLICK", "picture"))
     print("connected to Monado", flush=True)

@@ -73,7 +73,6 @@ func _process(_delta: float) -> void:
 	var news := {
 		"active": _active, "keys": keys.keys(), "dx": _move.x, "dy": _move.y, "wheel": _wheel,
 		"pointer": _pointer, "size": [size.x, size.y], "depth": _depth,
-		"dialog": _dialog,
 	}
 	if _tested:
 		news["test"] = _seen()
