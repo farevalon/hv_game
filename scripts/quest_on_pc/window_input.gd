@@ -33,7 +33,7 @@ func _ready() -> void:
 	_remote = OS.get_environment(MOUSE) == "remote"
 	get_window().focus_exited.connect(_free)
 	if _remote:
-		get_window().mouse_exited.connect(func() -> void: _pointer.append(["leave", -1, -1]))
+		Input.use_accumulated_input = false  # each place by itself, so that a jump can be told from a movement
 	print("[Bridge] input goes to port ", port, ", mouse: ", "remote" if _remote else "capture")
 
 
@@ -102,7 +102,9 @@ func _button(event: InputEventMouseButton) -> void:
 
 
 func _point(what: String, event: InputEventMouse) -> void:
-	var at := event.position / get_viewport().get_visible_rect().size * Vector2(get_window().size)
+	# The window's pixels. Neither the visible rectangle nor the window's mouse_exited helps: with OpenXR both mean the
+	# headset's picture. While a button is held, places outside the window come too.
+	var at := get_viewport().get_final_transform() * event.position
 	if what == "hover" and not _pointer.is_empty() and _pointer[-1][0] == "hover":
 		_pointer.pop_back()  # only the last place counts
 	_pointer.append([what, roundi(at.x), roundi(at.y)])
