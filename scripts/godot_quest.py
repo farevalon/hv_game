@@ -219,6 +219,7 @@ PLAYED = {
     r"^\[Sim\] Start pressed": "Start was not pressed",
     r"^\[Sim\] teleported in [1-9]": "no teleport",
     r"^\[Sim\] step done: .* the right hand on ": "no step was done by a hand",
+    r"^\[Sim\] in view: status in \d+-teleport": "the status is not in view while the teleport is aimed",
 }
 """What the log of the run that the hands play must hold as well."""
 ERRORS = re.compile(
@@ -237,6 +238,8 @@ PICTURE = re.compile(
     r"right (?P<right>\d+) colours, most common (?P<right_most>[\d.]+) %, the eyes differ in (?P<differ>[\d.]+) %",
     re.M,
 )
+PROMPTED = ("-approach", "-step-aimed")
+"""Pictures that show a prompt: without one the check that nothing covers it would say nothing."""
 MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
 """For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
@@ -265,7 +268,7 @@ def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = No
     problems += [f"crash in the log: {line.strip()}" for line in CRASHES.findall(log)]
     proofs = PROOFS if tour is not None else PROOFS | PLAYED
     problems += [problem for pattern, problem in proofs.items() if not re.search(pattern, log, re.M)]
-    problems += re.findall(r"^\[Sim\] (out of reach: .*)$", play, re.M)
+    problems += re.findall(r"^\[Sim\] ((?:out of reach|covered|out of view): .*)$", play, re.M)
     seen = {match["name"]: match for match in PICTURE.finditer(log)}
     names = [f"{number:02}-{view}" for number, view in enumerate(VIEWS, 1)]
     if tour is not None:
@@ -279,6 +282,8 @@ def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = No
             colours, common = int(seen[name][eye]), float(seen[name][f"{eye}_most"])
             if colours < MIN_COLOURS or common > MAX_COMMON:
                 problems.append(f"picture {name}, {eye} eye, is (nearly) empty: {colours} colours, one on {common} %")
+        if name.endswith(PROMPTED) and not re.search(rf"^\[Sim\] free: .*\bprompt in {name}$", play, re.M):
+            problems.append(f"picture {name}: no prompt that nothing covers")
         if float(seen[name]["differ"]) < MIN_DIFFER:
             problems.append(f"picture {name}: both eyes see the same")
     return problems

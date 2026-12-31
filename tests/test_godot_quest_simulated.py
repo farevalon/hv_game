@@ -27,6 +27,8 @@ PICTURE = (
     "[Sim] picture {}: 1440 x 1080, left 5000 colours, most common 12.5 %, "
     "right 4000 colours, most common 14.5 %, the eyes differ in 30.0 %"
 )
+FREE = "[Sim] free: message and prompt in {}"
+STATUS = "[Sim] in view: status in 03-teleport, its edges up to 40 degrees beside and 19 above or below the gaze"
 LOG = "\n".join(
     [
         "[XR] OpenXR on GenericDevice (made for the Quest 3)",
@@ -37,6 +39,8 @@ LOG = "\n".join(
         "[Sim] step done: C01 c01-reach, answered on the board",
         "[Sim] step done: C01 c01-barrier, the right hand on barrier",
         *(PICTURE.format(name) for name in NAMES),
+        STATUS,
+        FREE.format("06-step-aimed"),
         "[Sim] passed",
         "[Shutdown] scene freed, 2 nodes and 21 resources left",
         "ERROR: 2 RID allocations of type 'N5GLES37TextureE' were leaked at exit.",
@@ -58,6 +62,8 @@ def test_a_good_run_passes_and_the_engines_own_leftovers_do_not_count():
         ("[Sim] Start pressed", "Start was not pressed"),
         ("[Sim] teleported", "no teleport"),
         ("[Sim] step done: C01 c01-barrier", "no step was done by a hand"),
+        ("[Sim] free", "06-step-aimed: no prompt that nothing covers"),
+        ("[Sim] in view: status", "the status is not in view"),
         ("[Sim] passed", "did not come to its end"),
         ("[Shutdown]", "did not close cleanly"),
         ("[Sim] picture 03-teleport", "no picture 03-teleport"),
@@ -134,6 +140,7 @@ TOUR = "\n".join(
         *LOG.splitlines()[:3],
         "[Sim] hand on C08 c08-prove proving_unit, 0.61 m away, with lv_tester",
         *(PICTURE.format(name) for name in ("C08-approach", "C08-lv_tester")),
+        FREE.format("C08-approach"),
         "[Sim] passed",
         "[Shutdown] scene freed, 2 nodes and 21 resources left",
     ]
@@ -150,6 +157,13 @@ def test_a_tour_needs_its_views_and_every_target_in_reach():
     assert quest.simulated_problems(TOUR, {"C08-approach.png"}, views) == ["no picture C08-lv_tester"]
     missed = f"[Sim] out of reach: C08 c08-prove proving_unit\n{TOUR}"
     assert quest.simulated_problems(missed, SEEN, views) == ["out of reach: C08 c08-prove proving_unit"]
+    for problem in (
+        "covered: message and Tasks of the left hand in C08-lv_tester",
+        "out of view: prompt in C08-lv_tester, its edges",
+    ):
+        assert quest.simulated_problems(f"[Sim] {problem}\n{TOUR}", SEEN, views) == [problem]
+    alone = TOUR.replace("message and prompt", "message")
+    assert quest.simulated_problems(alone, SEEN, views) == ["picture C08-approach: no prompt that nothing covers"]
     assert any("Start was not pressed" in problem for problem in quest.simulated_problems(TOUR, SEEN))
 
 

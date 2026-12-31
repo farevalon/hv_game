@@ -41,11 +41,12 @@ namespace HvGame.Xr
         public static readonly BoardPlan Finder = new(480, 360, 0.0006, 0.5);
 
         /// <summary>
-        /// What lies over what (render priorities, at most 127; none of these heeds the depth): the shade covers the boards of play and
+        /// What lies over what (render priorities, at most 127; none of these heeds the depth): the message and the prompt are over the
+        /// boards at the hands, whatever these do (T-530), although they make room for each other (<see cref="FreePlace"/>). The shade covers the boards of play and
         /// their laser, but an open dialog and its laser stay above it: after a game over the view is black and the report is
         /// read in it, and a player may pause in the death fade.
         /// </summary>
-        public const int MessageLayer = 102, HandLayer = 103, FinderLayer = 104, PlayLaserLayer = 105, ShadeLayer = 110,
+        public const int HandLayer = 102, FinderLayer = 103, MessageLayer = 104, PlayLaserLayer = 105, ShadeLayer = 110,
             DialogLayer = 120, DialogLaserLayer = 121;
 
         /// <summary>
@@ -93,6 +94,9 @@ namespace HvGame.Xr
 
         /// <summary>The point the board stands around: the head, a little behind it.</summary>
         public (double X, double Y, double Z) At { get; private set; }
+
+        /// <summary>It does not glide just now.</summary>
+        public bool Resting => !_yawing && !_pitching;
 
         /// <summary>The next frame puts the board into its place at once.</summary>
         public void Reset() => _placed = false;
