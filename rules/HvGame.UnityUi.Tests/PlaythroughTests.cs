@@ -314,7 +314,7 @@ namespace HvGame.UnityUi.Tests
             Assert.That(bot.AimedSteps, Is.GreaterThan(5), lines);
             Assert.That(bot.Walked, Is.GreaterThan(1.0), "W held 1.5 s walks about 3.3 m unless something is in the way");
             Assert.That(driver.Lines, Has.Some.StartsWith("[Play] reached station 1"), "on foot");
-            var shots = new[] { "01-start", "02-walk", "03-station", "03a-question", "03b-inventory", "04-summary", "05-emergency", "06-scada", "99-report" };
+            var shots = new[] { "01-start", "02-walk", "03-station", "03a-question", "03b-inventory", "03c-target", "04-summary", "05-emergency", "06-scada", "99-report" };
             Assert.That(driver.Shots, Is.SupersetOf(shots).And.Unique, lines);
             Assert.That(report.Weather, Is.EqualTo(weather));
             Assert.That(bot.Sheltered, Is.EqualTo(weather == "thunderstorm"), lines);
@@ -354,6 +354,27 @@ namespace HvGame.UnityUi.Tests
             });
             new PlaythroughBot().Play(driver).GetAwaiter().GetResult();
             Assert.That(driver.Shots, Is.SupersetOf(new[] { "09-storm", "10-van", "11-in-the-van", "12-after-the-storm" }));
+        }
+
+        /// <summary>T-515: the picture has the cone over the target and the words of the vicinity zone.</summary>
+        [Test]
+        public void OnePictureShowsTheConeAndTheVicinityZone()
+        {
+            PureDriver? driver = null;
+            var step = "";
+            driver = Driver(42, "v2.0", seen: (name, flow) =>
+            {
+                if (name == "03c-target")
+                {
+                    var (game, feet) = (flow.Game, driver!.Feet);
+                    step = $"{game.Kase!.Id} {game.Step!.Id}";
+                    Assert.That(RouteCues.Cone(game, feet.X, feet.Z, 0), Is.Not.Null);
+                    Assert.That(HudModel.Of(game, game.Update(0, feet.X, feet.Z), "").Zone.Text, Does.Contain("⚠").And.Contain("VICINITY ZONE"));
+                }
+            });
+            new PlaythroughBot().Play(driver).GetAwaiter().GetResult();
+            Assert.That(step, Is.Not.Empty);
+            TestContext.Out.WriteLine(step);
         }
 
         /// <summary>In the van nothing sends the player there again or offers a station.</summary>

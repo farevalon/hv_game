@@ -130,7 +130,7 @@ jobs:
         working-directory: godot
         run: |
           export GODOT_BIN="$(readlink -f "$(command -v godot)")"
-          timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
+          uv run --project .. python ../scripts/runtime_tests.py -- dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
 
   # The pictures of the rendered game (Compatibility renderer on Mesa's software OpenGL under Xvfb), as the artifacts godot-screenshots-<part>.
   # Slow, so they are split into parts of about 10 minutes that run beside godot-test. Each line of `runs` is one run of the game: the picture's name, the
@@ -151,7 +151,7 @@ jobs:
               site 1280x720 --sign-views --look-views --fall-views --connection-views
             files: >-
               site-kiosk site-tool-change-third site-surroundings-station site-connect-C07 site-outage site-fallen-first-person
-              site-sign-fence-east
+              site-sign-fence-east site-worker-back site-kiosk-smoke
           # T-297: the stations outside release v2.0, each the first case of its seed of the whole pool: C08, C12, C09, C03, C04 and C10.
           # T-372: C09's ladder, C10's casualty; T-378: C11's fire; T-386: C02, C10 and C12; T-444: the thermographic camera at C12, C11, C10 and C02.
           - part: stations-1
@@ -168,7 +168,7 @@ jobs:
             runs: |
               pool-12 1280x720 --release= --seed=12
               pool-20 1280x720 --release= --seed=20 --look-views --connection-views --heat-views
-            files: pool-20-casualty-recovery pool-20-connect-C02-open pool-20-connect-C10 pool-20-heat-C10 pool-20-heat-C02
+            files: pool-20-casualty-recovery pool-20-casualty-back pool-20-connect-C02-open pool-20-connect-C10 pool-20-heat-C10 pool-20-heat-C02
           # T-434, T-451: the same view of the site, the first station and the volcano in each weather. T-444: the camera's picture only where the weather
           # changes it: behind the veil of heavy rain, and with the erupting volcano. T-456: the ash. T-470: the worker's mood, only for its own pictures, in
           # the runs that have the weather already; the list on the start screen.

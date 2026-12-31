@@ -53,6 +53,33 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>T-514: walking, sliding along the walls of a whole run and stopping at them leaves no garbage, and ends where version 3's does.</summary>
+        [Test]
+        public void WalkingLeavesNoGarbage()
+        {
+            var pool = SceneFixtures.GamePool;
+            var run = RunPlan.For(pool, pool.Cases.Take(5).ToList(), pool.Emergencies[0], 1, SceneFixtures.Scene);
+            var walls = run.Scene!.Obstacles();
+            var limit = PlayerMotion.Limit(pool.Layout.AreaM);
+            var ours = new FootprintMover(limit) { X = run.Spawn.X, Z = run.Spawn.Z, Obstacles = walls };
+            var theirs = new Player.FootprintMover(limit) { X = run.Spawn.X, Z = run.Spawn.Z, Obstacles = walls };
+            var (bumps, garbage) = (0, 0L);
+            for (var i = 0; i < 20000; i++)
+            {
+                var heading = 0.7 * Math.Sin(i / 90.0) + i / 400.0;
+                var (dx, dz) = (0.05 * Math.Sin(heading), 0.05 * Math.Cos(heading));
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                ours.Move(dx, dz);
+                var free = ours.IsFree(ours.X, ours.Z);
+                garbage += i > 0 ? GC.GetAllocatedBytesForCurrentThread() - before : 0;
+                theirs.Move(dx, dz);
+                Assert.That((ours.X, ours.Z, ours.Bumped, free), Is.EqualTo((theirs.X, theirs.Z, theirs.Bumped, theirs.IsFree(theirs.X, theirs.Z))));
+                bumps += ours.Bumped ? 1 : 0;
+            }
+            Assert.That(bumps, Is.GreaterThan(100), "walls were met");
+            Assert.That(garbage, Is.Zero);
+        }
+
         [Test]
         public void TheBodyAndTheCameraMoveAsInVersion3([Values(0, 1.5)] double elevation, [Values] bool reduced, [Values] bool firstPerson)
         {

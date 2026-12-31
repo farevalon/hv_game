@@ -16,6 +16,40 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
 
+### Unity desktop 4.0.1: small corrections (T-505, T-506, T-508, T-509, T-512 to T-514, T-518) ([#120](https://github.com/farevalon/hv_game/pull/120))
+
+- The lines of the task panel stay where they are when you reach a station; a line that gets longer, as after an unsuitable item, moves them once and not back. Where the panel scrolls, in a low window, a new step no longer shows its lines at the old place for one picture (T-518).
+- The hum and the other sounds go on after a change of the sound device, for example when headphones are plugged in (T-508).
+- F11 and the option "Full screen" give a window that fits on small screens too, with its title bar and edges, for example on 1366 x 768 (T-512).
+- A misspelled option such as `--wether=snow` is named on the start screen, and Start stays off until it is right (T-509).
+- The automatic sharpness of the 3D picture: a late picture now and then no longer keeps it blurred for long (T-505), and a graphics driver that tells its time only
+  now and then no longer confuses it (T-506). Still open: a card near its limit changes the sharpness often when the view changes (T-507), and panels that are too much for a card whose driver tells no time (T-503).
+- The check whether the player can walk on throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Measured on a graphics card: after the first picture of a run, which ends the loading, none of the first two seconds took longer than 8 ms, before up to 173 ms in haze.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
+### Godot desktop 3.3.1: small corrections (T-480, T-488, T-518, T-528, T-545) ([#120](https://github.com/farevalon/hv_game/pull/120))
+
+- **The game could freeze on the way to a station**, most often in extreme heat, on the desktop and in the VR app. When a text of the task panel only just fitted, its scroll bar went on and off without end. The room of the bar is now always kept free, in every panel that scrolls (T-545).
+  A test on GitHub that does not end is now stopped after its time, and the log says which one it was.
+- The start screen offers **Release v2.0** or **All 12 cases**, beside the heading of the stations. Release v2.0 stays the default, the choice is kept, and `--release=` still wins (T-488). The VR app always has all 12 cases
+  and does not show the choice: its start board has no room for one more button.
+- No painted mouth on the back of the neck any more, on the worker and on the casualty (T-480).
+- The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back. The pictures of the needed items now stand above the words "Needs: ..." (T-518). The panel above the hand in the VR app does the same.
+- The smoke over the kiosk's panel is soft, not dark squares (T-528).
+- The frozen builds up to 3.3.0 keep these faults, the freeze too; a build of 3.3.1 comes with its release.
+
+**Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
+
+### Godot VR: the prompt never stays below the view (T-541, T-526) ([#120](https://github.com/farevalon/hv_game/pull/120))
+
+- Corrected in the VR app: the prompt could stay 49 degrees below the gaze, just under the edge of a Quest 3's view, if its free place had been chosen while the player still looked elsewhere. A place more than 42 degrees from the gaze is no longer
+  chosen, and one that has come further out than 46 is left after half a second.
+- The simulated headset on GitHub takes a picture only when the message and the prompt have not moved for about a second. Before, the check depended on the timing and failed on main once.
+- While the app closes, OpenXR is switched off first. Before, Godot wrote a line for every picture that the headset asked for and did not get. Four kinds of message at the very end remain; they come from Godot's own OpenXR module.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: the view in a simulated headset on GitHub, and how much the app has to draw (T-308, T-425, T-519, T-520, T-525 to T-530, T-533) ([#119](https://github.com/farevalon/hv_game/pull/119))
 
 The view:

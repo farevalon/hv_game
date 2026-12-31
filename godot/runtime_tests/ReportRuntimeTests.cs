@@ -24,10 +24,7 @@ namespace HvGame.RuntimeTests
             view.AddChild(panel);
             await RuntimeWorld.Add(view);
             panel.Show(model);
-            for (var i = 0; i < 3; i++) // the containers lay out, then the labels wrap at their width
-            {
-                await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
-            }
+            await RuntimeWorld.Drawn(3); // the containers lay out, then the labels wrap at their width
             var labels = RuntimeWorld.All<Label>(panel);
             foreach (var row in model.Rows)
             {

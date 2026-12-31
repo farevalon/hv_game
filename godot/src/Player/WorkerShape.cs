@@ -10,7 +10,7 @@ namespace HvGame.Player
     /// <summary>
     /// What <see cref="WorkerMesh"/> makes of the parts of Worker.glb (T-384): the hands become a part of their own (gloves),
     /// parts that always look the same are joined (fewer draw calls), and the blocks for eyes and eyebrows make way for the
-    /// painted face (<see cref="WorkerPaint.Face"/>). Pure (no Godot types).
+    /// painted face (<see cref="WorkerPaint.Head"/>). Pure (no Godot types).
     /// </summary>
     public static class WorkerShape
     {
@@ -19,6 +19,9 @@ namespace HvGame.Player
 
         /// <summary>Hair wholly above this height of the model is inside the helmet, metres.</summary>
         private const float UnderHelmetM = 1.67f;
+
+        /// <summary>What looks backwards belongs to the back of the head from here on, metres behind the model's axis (in front of it are chin and nose).</summary>
+        private const float BehindM = -0.02f;
 
         /// <summary>The material names of the glb.</summary>
         public const string Helmet = "Worker_Yellow", Bands = "Worker_Yellow", Vest = "Worker_Vest", Shirt = "LightBrown", Skin = "Skin",
@@ -43,6 +46,52 @@ namespace HvGame.Player
         /// <summary>The rounded parts of one mesh; <paramref name="isHand"/> tells the hands' joints, <paramref name="unit"/> is metres per unit.</summary>
         public static List<WorkerMesh.Refined> Refine(IReadOnlyList<WorkerMesh.Part> parts, bool onHead, Func<int, bool> isHand, float unit) =>
             WorkerMesh.Refine(Prepare(parts, onHead, isHand, unit), name => Style(name, onHead), Levels(onHead), unit, WeldM / unit);
+
+        /// <summary>
+        /// The head's skin with its back on the other half of <see cref="WorkerPaint.Head"/> (T-480): the face is laid on from the front, right through the head, and its mouth
+        /// would show on the neck. Points on the border get a second one, so that no triangle spans both halves.
+        /// </summary>
+        public static WorkerMesh.Refined Turned(WorkerMesh.Refined skin, float unit)
+        {
+            var from = Enumerable.Range(0, skin.Points.Length).ToList();
+            var behind = new Dictionary<int, int>();
+            int[] Of(int[] index)
+            {
+                var turned = index.ToArray();
+                for (var t = 0; t + 2 < turned.Length; t += 3)
+                {
+                    if (IsBehind(skin, turned[t], turned[t + 1], turned[t + 2], unit))
+                    {
+                        for (var i = t; i < t + 3; i++)
+                        {
+                            if (!behind.TryGetValue(turned[i], out var own))
+                            {
+                                own = behind[turned[i]] = from.Count;
+                                from.Add(turned[i]);
+                            }
+                            turned[i] = own;
+                        }
+                    }
+                }
+                return turned;
+            }
+            var (all, coarser) = (Of(skin.Index), skin.Coarser.Select(c => c with { Index = Of(c.Index) }).ToList());
+            T[] Each<T>(T[] values, int per = 1) => from.SelectMany(v => Enumerable.Range(v * per, per)).Select(i => values[i]).ToArray();
+            var four = skin.Joints.Length / skin.Points.Length;
+            var uv = Each(skin.Uv);
+            foreach (var v in behind.Values)
+            {
+                uv[v] += new Vector2((float)WorkerPaint.FaceM, 0);
+            }
+            return new WorkerMesh.Refined(skin.Name, Each(skin.Points), Each(skin.Normals), Each(skin.Right), uv, Each(skin.Shade), Each(skin.Joints, four), Each(skin.Weights, four), all, coarser)
+            {
+                Colours = skin.Colours != null ? Each(skin.Colours) : null,
+            };
+        }
+
+        // In the file's frame, where the face looks along -y.
+        private static bool IsBehind(WorkerMesh.Refined skin, int a, int b, int c, float unit) =>
+            skin.Normals[a].Y + skin.Normals[b].Y + skin.Normals[c].Y > 0 && (skin.Points[a].Y + skin.Points[b].Y + skin.Points[c].Y) / 3 * unit > BehindM;
 
         /// <summary>The parts as they are rounded.</summary>
         public static List<WorkerMesh.Part> Prepare(IReadOnlyList<WorkerMesh.Part> parts, bool onHead, Func<int, bool> isHand, float unit)

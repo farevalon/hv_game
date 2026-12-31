@@ -33,7 +33,7 @@ namespace HvGame.GodotTests
             ("low", new(-0.2f, -0.6f, -0.3f), new(0.25f, -0.5f, -0.3f)),
         };
 
-        private static (Pane View, List<Area> Blocked, (double X, double Y) Gaze) Scene(double pitch, double lag, Vector3 leftHand, Vector3 rightHand, bool camera, bool aims)
+        private static (Sight Sight, List<Area> Blocked) Scene(double pitch, double lag, Vector3 leftHand, Vector3 rightHand, bool camera, bool aims)
         {
             var head = new Vector3(0, 1.6f, 0);
             Vector3 Way(double p) => new(0, (float)Math.Sin(p), (float)-Math.Cos(p));
@@ -46,13 +46,27 @@ namespace HvGame.GodotTests
             {
                 blocked.Add(view.Hidden(l, r, Pane.Facing(XrBoards.Finder, XrPlaces.OverHand(XrBoards.Finder, head + rightHand, head, -XrPlaces.RightOutM), head), Camera));
             }
-            var gaze = view.Behind(head, head + Way(pitch));
+            var sight = new Sight(view, head, Vector3.UnitX, new(0, (float)Math.Cos(pitch), (float)Math.Sin(pitch)), Way(pitch));
+            var gaze = sight.Gaze;
             if (aims)
             {
                 blocked.Add(new Area(gaze.X, gaze.Y, gaze.X, gaze.Y).Grown(XrPlaces.AimFree));
             }
-            return (view, blocked, gaze);
+            return (sight, blocked);
         }
+
+        /// <summary>The board at its distance, seen straight on by a player who looks at a point of it.</summary>
+        private static Sight LooksAt(double x, double y)
+        {
+            var board = new Pane(XrBoards.View, new(0, 0, (float)-XrBoards.View.DistanceM), Vector3.UnitX, Vector3.UnitY);
+            var ahead = Vector3.Normalize(board.At(x, y));
+            var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY));
+            return new(board, Vector3.Zero, right, Vector3.Cross(right, ahead), ahead);
+        }
+
+        /// <summary>The farthest corner of the boxes from the gaze, degrees.</summary>
+        private static double Degrees(Sight sight, Area[] boxes, (double X, double Y) at) =>
+            boxes.Max(b => Math.Atan(sight.Out(b.Moved(at.X, at.Y)) / Sight.OutOf(45)) * 180 / Math.PI);
 
         [Test]
         public void ThereIsAFreePlaceInSightWithTheHandsUpWhereverThePlayerLooks([Values(false, true)] bool camera, [Values(-0.2, 0, 0.2)] double lag)
@@ -64,17 +78,17 @@ namespace HvGame.GodotTests
                 {
                     foreach (var (message, lines, prompt) in new[] { (200.0, 1.0, 300.0), (380, 2, 380), (430, 5, 430) })
                     {
-                        var (_, blocked, gaze) = Scene(deg * Math.PI / 180, lag, hands.Left, hands.Right, camera, true);
+                        var (sight, blocked) = Scene(deg * Math.PI / 180, lag, hands.Left, hands.Right, camera, true);
                         var place = new FreePlace();
                         var boxes = Boxes(message, lines, prompt);
-                        place.Tick(Frame, boxes, blocked.ToArray(), gaze);
+                        place.Tick(Frame, boxes, blocked.ToArray(), sight);
                         Assert.That(place.Settled, "it is there at once when it appears");
-                        var seen = boxes.All(b => Math.Abs(b.Moved(place.Offset.X - gaze.X, 0).Left) < 620 && b.Moved(0, place.Offset.Y - gaze.Y).Bottom < 700);
+                        var far = Degrees(sight, boxes, place.Offset);
                         // With the camera in one hand and the other one in the middle of the view, only the left hand's board stays free.
                         var must = camera && hands.Name is ("low" or "read from near") ? 3 : blocked.Count;
-                        if (place.Kept < must || !seen)
+                        if (place.Kept < must || far > FreePlace.LostDeg)
                         {
-                            bad.Add($"{hands.Name} {deg} deg, message {message}: {place.Kept} of {blocked.Count} free, at {place.Offset}, gaze {gaze.Item1:0} {gaze.Item2:0}");
+                            bad.Add($"{hands.Name} {deg} deg, message {message}: {place.Kept} of {blocked.Count} free, at {place.Offset}, {far:0} degrees out");
                         }
                         else
                         {
@@ -92,7 +106,7 @@ namespace HvGame.GodotTests
         {
             var boxes = Boxes(300, 2, 300);
             var place = new FreePlace();
-            var gaze = (350.0, 0.0);
+            var gaze = LooksAt(350, 0);
             place.Tick(Frame, boxes, new[] { new Area(-300, -200, 100, 400) }, gaze);
             Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "it is free");
             // The hand comes in: they go to the right, never far in one frame, and the way is over in half a second.
@@ -133,14 +147,14 @@ namespace HvGame.GodotTests
         {
             var place = new FreePlace();
             var boxes = new[] { new Area(0, 0, 100, 100) };
-            place.Tick(dt, boxes, default, (0, 0));
+            place.Tick(dt, boxes, default, LooksAt(0, 0));
             // Only the lower right corner of all places is free.
             var hands = new[] { new Area(-900, -900, 460, 900), new Area(-900, -900, 1200, 300) };
             var (speed, seconds) = (0.0, 0.0);
             for (var i = 0; i < 4 / dt && (i == 0 || !place.Settled); i++)
             {
                 var (x, y) = place.Offset;
-                place.Tick(dt, boxes, hands, (600, 400));
+                place.Tick(dt, boxes, hands, LooksAt(600, 400));
                 var now = Math.Sqrt(Math.Pow(place.Offset.X - x, 2) + Math.Pow(place.Offset.Y - y, 2)) * XrBoards.View.UnitM / dt;
                 Assert.That(now, Is.LessThan(1.05), "metres a second");
                 Assert.That(now - speed, Is.LessThan(18 * dt), "metres a second more than in the frame before");
@@ -177,7 +191,7 @@ namespace HvGame.GodotTests
             var sides = new[] { new Area(-800, -900, 163, 1200), new Area(576, -900, 1500, 1200) }; // 413 between them
             for (var i = 0; i < 72; i++)
             {
-                place.Tick(Frame, boxes, sides, (350, 0));
+                place.Tick(Frame, boxes, sides, LooksAt(350, 0));
                 Assert.That(place.Kept, Is.EqualTo(2));
                 Assert.That(place.Offset.X, Is.EqualTo(20));
             }
@@ -189,14 +203,61 @@ namespace HvGame.GodotTests
             var boxes = Boxes(300, 2, 300);
             var place = new FreePlace();
             var hand = new[] { new Area(60, -200, 330, 400) };
-            place.Tick(Frame, boxes, hand, (350, 0));
+            place.Tick(Frame, boxes, hand, LooksAt(350, 0));
             Assert.That(place.Offset.X, Is.GreaterThan(0));
             for (var i = 0; i < 144; i++)
             {
-                place.Tick(Frame, boxes, hand, (-300, 0));
+                place.Tick(Frame, boxes, hand, LooksAt(-300, 0));
             }
             Assert.That(place.Offset.X, Is.LessThan(-400), "to the other side of the hand's board");
             Assert.That(FreePlace.Clear(boxes, hand, place.Offset, 0));
+        }
+
+        /// <summary>
+        /// T-541, the simulated headset's C11: the place was chosen while the player still looked elsewhere, stayed free, and was
+        /// 49 degrees below the new gaze, under the lower edge of the view.
+        /// </summary>
+        [Test]
+        public void APlaceThatTheNewGazeHardlySeesIsLeftAlthoughItIsFree()
+        {
+            var boxes = Boxes(300, 2, 300)[1..];
+            var place = new FreePlace();
+            var over = new[] { new Area(-900, -900, 1600, 420) };
+            place.Tick(Frame, boxes, over, LooksAt(350, 260));
+            var low = place.Goal;
+            Assert.That(low.Y, Is.GreaterThan(100));
+            var up = LooksAt(350, -250);
+            Assert.That(Degrees(up, boxes, low), Is.GreaterThan(48), "out of a Quest 3's view");
+            for (var i = 0; i < 30; i++)
+            {
+                place.Tick(Frame, boxes, default, up);
+                Assert.That(place.Goal, Is.EqualTo(low), "a quick look away moves nothing");
+            }
+            for (var i = 0; i < 216; i++) // 3 seconds
+            {
+                place.Tick(Frame, boxes, default, up);
+            }
+            Assert.That(place.Settled);
+            Assert.That(Degrees(up, boxes, place.Goal), Is.LessThanOrEqualTo(Sight.MostDeg));
+        }
+
+        /// <summary>The board follows the view freely by 0.3 rad to the side and 0.22 up or down: in the first place nothing is lost then.</summary>
+        [Test]
+        public void InTheFirstPlaceTheyStayWhileTheBoardNeedNotFollow([Values(-0.21, 0, 0.21)] double lag, [Values(-0.5, 0, 0.5)] double pitch)
+        {
+            var (sight, _) = Scene(pitch, lag, Hands[0].Left, Hands[0].Right, false, false);
+            foreach (var yaw in new[] { -0.29f, 0, 0.29f })
+            {
+                var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
+                var turned = sight with { Right = Vector3.Transform(sight.Right, turn), Up = Vector3.Transform(sight.Up, turn), Ahead = Vector3.Transform(sight.Ahead, turn) };
+                var place = new FreePlace();
+                for (var i = 0; i < 72; i++)
+                {
+                    place.Tick(Frame, Boxes(300, 2, 300), default, turned);
+                }
+                TestContext.Out.WriteLine($"{lag} {pitch} {yaw}: {Degrees(turned, Boxes(300, 2, 300), (0, 0)):0.0} degrees, at {place.Goal}");
+                Assert.That(Degrees(turned, Boxes(300, 2, 300), place.Goal), Is.LessThanOrEqualTo(FreePlace.LostDeg));
+            }
         }
 
         [Test]
@@ -208,7 +269,7 @@ namespace HvGame.GodotTests
             for (var i = 0; i < 300; i++)
             {
                 var hand = new Area(-300, -200, 255 + 8 * Math.Sin(i / 3.0), 400);
-                place.Tick(Frame, boxes, new[] { hand, new Area(-2000, -2000, 2000, 2000) }, (350, 0));
+                place.Tick(Frame, boxes, new[] { hand, new Area(-2000, -2000, 2000, 2000) }, LooksAt(350, 0));
                 goals.Add(place.Goal);
             }
             Assert.That(goals, Has.Count.EqualTo(1));
@@ -219,10 +280,10 @@ namespace HvGame.GodotTests
         {
             var place = new FreePlace();
             var everywhere = new Area(-2000, -2000, 2000, 2000);
-            place.Tick(Frame, Boxes(300, 2, 300), new[] { new Area(-300, -200, 260, 400), everywhere }, (350, 0));
+            place.Tick(Frame, Boxes(300, 2, 300), new[] { new Area(-300, -200, 260, 400), everywhere }, LooksAt(350, 0));
             Assert.That(place.Kept, Is.EqualTo(1));
             Assert.That(place.Offset.X, Is.GreaterThan(0));
-            place.Tick(Frame, default, default, (350, 0));
+            place.Tick(Frame, default, default, LooksAt(350, 0));
             Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "nothing is shown: the next one begins in the first place");
         }
 

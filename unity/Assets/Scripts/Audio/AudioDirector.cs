@@ -36,6 +36,8 @@ namespace HvGame.Game
         private const string FarThunder = "thunder-far", NearThunder = "thunder-near";
 
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private readonly Dictionary<AudioClip, float[]> _samples = new Dictionary<AudioClip, float[]>(); // to make them again on another sound device
+        private readonly List<AudioSource> _sources = new List<AudioSource>();
         private readonly List<AmbientSource> _ambient = new List<AmbientSource>();
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private readonly List<string> _played = new List<string>();
@@ -44,6 +46,7 @@ namespace HvGame.Game
         private AudioSource? _oneShots;
         private AudioSource? _siren;
         private bool _strain;
+        private bool _alarm; // the siren is due
         private bool _silenced;
         private double? _deathClock;
         private double _thudAt = SoundBank.ThudAtSeconds;
@@ -151,6 +154,53 @@ namespace HvGame.Game
                 _actions.ToggleSound.performed += OnToggleSound;
             }
             _subscriptions.Add(InputSystem.onAnyButtonPress.CallOnce(_ => StartAmbient()));
+            AudioSettings.OnAudioConfigurationChanged += OnAnotherDevice;
+            _subscriptions.Add(new Unsubscribe(() => AudioSettings.OnAudioConfigurationChanged -= OnAnotherDevice));
+        }
+
+        /// <summary>
+        /// Another sound device while the game runs, such as a headset that is plugged in (T-508): Unity starts its sound system again, which ends every
+        /// sound and empties all that were made in memory; such a clip cannot be filled again. So every clip is made anew from its samples, and the loops go on. Rain,
+        /// wind and the other sounds of the weather start with their next frame (<see cref="Hear"/>). What sounded once is over.
+        /// </summary>
+        private void OnAnotherDevice(bool deviceWasChanged)
+        {
+            var again = new Dictionary<AudioClip, AudioClip>();
+            foreach (var (clip, samples) in _samples.ToList())
+            {
+                _samples.Remove(clip);
+                again[clip] = MakeClip(clip.name, samples);
+            }
+            foreach (var name in _clips.Keys.ToList())
+            {
+                _clips[name] = again[_clips[name]];
+            }
+            foreach (var ground in _steps.Keys.ToList())
+            {
+                _steps[ground] = _steps[ground].Select(c => again[c]).ToArray();
+            }
+            _voice = _voice.Select(c => again[c]).ToArray();
+            foreach (var source in _sources)
+            {
+                source.Stop(); // also where Unity still calls it playing
+                if (source.clip is { } old && again.TryGetValue(old, out var made))
+                {
+                    source.clip = made;
+                }
+            }
+            foreach (var clip in again.Keys)
+            {
+                Destroy(clip);
+            }
+            if (AmbientStarted)
+            {
+                PlayAmbient();
+            }
+            if (_alarm && _siren != null)
+            {
+                _siren.Play();
+            }
+            Debug.Log($"[Audio] another sound device or format ({(deviceWasChanged ? "device" : "settings")}): {again.Count} sounds made again");
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Threading.Tasks.Task<float[]>> Loops =
@@ -167,6 +217,9 @@ namespace HvGame.Game
                 LoopOf(name);
             }
         }
+
+        /// <summary>Whether sounds begun with <see cref="Ahead"/> are still being made.</summary>
+        internal static bool AheadRuns => Loops.Values.Any(l => !l.IsCompleted);
 
         // Everything is made at the start, so that no sound is computed during play; several at a time, as the loops are long.
         private void AddWeather(SceneRun run)
@@ -190,10 +243,11 @@ namespace HvGame.Game
             Debug.Log($"[Scene] sounds of the weather and the steps: {clock.ElapsedMilliseconds} ms");
         }
 
-        private static AudioClip MakeClip(string name, float[] samples)
+        private AudioClip MakeClip(string name, float[] samples)
         {
             var clip = AudioClip.Create(name, samples.Length, 1, SoundSynth.SampleRate, false);
             clip.SetData(samples, 0);
+            _samples[clip] = samples;
             return clip;
         }
 
@@ -202,6 +256,7 @@ namespace HvGame.Game
             var go = new GameObject($"Audio {name}");
             go.transform.SetParent(transform, false);
             var source = go.AddComponent<AudioSource>();
+            _sources.Add(source);
             source.playOnAwake = false;
             source.spatialBlend = 0f; // 2D: volume and pan are set here, like audio.js's gain and StereoPanner
             return source;
@@ -279,10 +334,12 @@ namespace HvGame.Game
             }
             if (cue.Siren == true)
             {
+                _alarm = true;
                 _siren?.Play();
             }
             else if (cue.Siren == false)
             {
+                _alarm = false;
                 _siren?.Stop();
             }
             _strain = cue.Strain ?? _strain;
@@ -368,6 +425,7 @@ namespace HvGame.Game
         {
             foreach (var clip in _voice)
             {
+                _samples.Remove(clip);
                 Destroy(clip);
             }
             _voice = Array.Empty<AudioClip>();
@@ -477,6 +535,11 @@ namespace HvGame.Game
                 return;
             }
             AmbientStarted = true;
+            PlayAmbient();
+        }
+
+        private void PlayAmbient()
+        {
             foreach (var a in _ambient)
             {
                 a.Source.Play();

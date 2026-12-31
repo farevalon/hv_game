@@ -52,6 +52,34 @@ namespace HvGame.GodotTests
             Assert.That(new UserSettings(store).FreeOrder, Is.True, "read back");
         }
 
+        /// <summary>T-488: release v2.0 by default; the start screen's choice is kept, and the command line wins until the player chooses.</summary>
+        [Test]
+        public void TheReleaseIsChosenAndKept()
+        {
+            var pool = TestRuns.Pool;
+            var choices = StartModel.Releases(pool);
+            Assert.That(choices[0], Is.EqualTo(("v2.0", "Release v2.0")));
+            Assert.That(choices[^1], Is.EqualTo(("", $"All {pool.Cases.Count} cases")));
+            var store = new MemorySettingsStore();
+            var settings = new UserSettings(store);
+            Assert.That(settings.ReleaseOf(pool), Is.EqualTo("v2.0"), "the default draw stays");
+            settings.ReleaseAsked = "";
+            Assert.That(settings.ReleaseOf(pool), Is.EqualTo(""), "--release=");
+            Assert.That(store.Get(UserSettings.ReleaseKey), Is.Null, "an argument is not stored");
+            foreach (var (name, _) in choices)
+            {
+                settings.ChooseRelease(name);
+                Assert.That(new UserSettings(store).ReleaseOf(pool), Is.EqualTo(name), "read back");
+                var model = StartModel.Of(pool, 35, name.Length == 0 ? null : name);
+                Assert.That(model.ReleaseChoices.Select(c => c.Name), Has.Member(model.Release ?? ""));
+                Assert.That(model.Cases, Has.Count.EqualTo(5));
+            }
+            store.Set(UserSettings.ReleaseKey, "v9");
+            Assert.That(settings.ReleaseOf(pool), Is.EqualTo("v2.0"), "a release that is gone");
+            settings.ReleaseAsked = "v9";
+            Assert.That(settings.ReleaseOf(pool), Is.EqualTo("v9"), "an unknown one on the command line stays an error");
+        }
+
         [Test]
         public void EveryWeatherIsNamedOnEveryPanel([ValueSource(nameof(Weathers))] string id)
         {

@@ -109,6 +109,14 @@ def test_what_openxr_reports_while_it_closes_does_not_count():
     assert quest.simulated_problems(f"{LOG}\n{late}", FILES) == []
 
 
+def test_a_line_for_every_picture_while_the_game_closes_is_a_failure():
+    line = "OpenXR: No viewport was marked with use_xr, there is no rendered output!\n"
+    head, tail = LOG.split("[Shutdown]")
+    assert quest.simulated_problems(f"{head}{line * 2}[Shutdown]{tail}", FILES) == []
+    problems = quest.simulated_problems(f"{head}{line * 16}[Shutdown]{tail}", FILES)
+    assert problems == ["the headset asked 16 times for a picture and got none"]
+
+
 def test_empty_equal_and_missing_pictures_are_failures(tmp_path, capsys):
     first = PICTURE.format(NAMES[0])
     for old, new, eye in (
@@ -223,7 +231,9 @@ def test_workflow_runs_only_for_the_vr_part_without_secrets():
     desktop = yaml.safe_load((WORKFLOWS / "godot.yml").read_text(encoding="utf-8"))
     assert flow["env"]["GODOT_VERSION"] == desktop["env"]["GODOT_VERSION"]
     job = flow["jobs"]["godot-quest-simulated"]
-    assert job["timeout-minutes"] <= 20
+    assert job["timeout-minutes"] <= 30  # room for a slow mirror
+    play = next(step for step in job["steps"] if step.get("name") == "Play in the simulated headset")
+    assert play["timeout-minutes"] <= 15  # a game that hangs ends early
     known = "".join(
         file.read_text(encoding="utf-8") for file in WORKFLOWS.glob("godot*.yml") if "simulated" not in file.name
     )
