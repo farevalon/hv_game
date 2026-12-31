@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### All three desktop games are finished (T-517)
+
+- Version 5.0.0, the Unreal game for Linux, is frozen, after Godot 3.3.0 and Unity 4.0.0. It stays private and has no download. The pages about the versions, the specification and the guidelines say so.
+- Next is the app for the Quest 3. Small faults of the desktop games are collected for 3.3.1, 4.0.1 and 5.0.1.
+
 ### Guide for a second person: the Quest app from Windows, a sheet for checking (T-516)
 
 - [The VR app](https://farevalon.github.io/hv_game/godot-v3-vr/) can now be installed with a Windows PC by following the page: developer mode, two ways to install (Meta VR Developer Hub or adb), where the app appears, how to remove

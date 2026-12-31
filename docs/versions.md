@@ -15,7 +15,7 @@ The same HV safety trainer, built with different engines, so they can later be c
 | 3.3.0 | Godot | desktop | 3.2.0 with the sounds of the weather and the steps, snow on the equipment, shimmering air and the worker's mood (2026-12-30), tag `v3.3.0`; playable on Windows from `builds/v3.3.0/` (double-click launcher) and from [CI builds](user-guide.md#version-3-godot-desktop) |
 | 3.1.0 | Godot | VR: Meta Quest 3 | in development since 2026-12-28 (T-304 to T-309), one app that runs on the headset; test build 1 is in `builds/v3.1.0-test1/` ([download, 58 MB](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip), not tried on a headset yet; [install](godot-v3-vr.md#install-from-linux-over-usb)) ([plan](godot-v3-plan.md); [research](godot-v3-research.md), [VR MVP](godot-v3-vr-mvp.md), [RAG assistant](godot-v3-assistant.md)) |
 | 4 | Unity 6 (native) | desktop, then Meta Quest 3 | 4.0.0 (2026-12-30), tag `v4.0.0`: the desktop game with all stations, cases, emergencies and weathers of Godot 3.3.0 (T-284, T-423); playable on Windows from `builds/v4.0.0/` (double-click launcher); VR comes later; [how to download and start it](user-guide.md#version-4-unity-desktop), [how it is made](unity-desktop.md), [desktop target](desktop-target.md) |
-| 5 | Unreal Engine | desktop, then VR | developed in parallel with version 4 in its own repository (T-285): [guidelines](desktop-guidelines.md), [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
+| 5 | Unreal Engine | desktop, then Meta Quest 3 | 5.0.0 (2026-12-30), frozen: the desktop game for Linux with all stations, cases, emergencies and weathers of Godot 3.3.0 (T-285). Private: it is made in a repository of its own that is not public, and there is no download. No Windows version is planned; VR comes last: [guidelines](desktop-guidelines.md), [desktop target](desktop-target.md), [research](unreal-v5-research.md) |
 
 **VR (maintainer decision, 2026-12-30):** one app for the Meta Quest 3, running on the headset itself. No other headset is supported or tested; this replaces the
 decision of 2026-12-28 (Quest 2 and newer). VR starts with Godot (3.1.0); Unity and Unreal follow after their desktop versions.
@@ -35,7 +35,7 @@ not in game code. A folder is created when its version's work starts; frozen ver
 | 2 (Unity WebGL) | browser, desktop | `unity/`; frozen build in `builds/v2.0.0/` | `unity.yml` (frozen) |
 | 3 (Godot) | Windows and Linux desktop, then Meta Quest 3 | `godot/` | `godot.yml` |
 | 4 (Unity native) | desktop and Meta Quest 3 | `unity/`, the same project as version 2; frozen build in `builds/v4.0.0/` | `unity-desktop.yml` |
-| 5 (Unreal) | desktop and VR | `unreal/` (later) | its own workflow |
+| 5 (Unreal) | Linux desktop, then Meta Quest 3 | not in this repository; a private one, with copies of the pool, the recorded runs and the scene data from here | built on the maintainer's PC |
 
 Shared by all: `cases/pool.yaml` and the schema in `src/hv_game/` (the content), `rules/HvGame.Rules` (the C# rules,
 used by v2, v3 and v4), `tests/parity/` (the fixtures every client must match).
