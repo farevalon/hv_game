@@ -1,0 +1,95 @@
+name: Godot draw cost
+
+# What the Quest 3 app has to draw (T-308, docs/godot-v3-vr.md, "The picture"): godot/runtime_tests/DrawCostRuntimeTests counts the draw calls and
+# triangles of every view from the scene. godot.yml runs the count headless with the other runtime tests; here it runs once more with a renderer
+# (Compatibility on Mesa's software OpenGL), whose own numbers must agree. The table is the artifact godot-draw-cost (30 days). Counted, never timed.
+
+on:
+  push:
+    branches: [main, feature/quest-draw-cost]
+    paths:
+      - "godot/src/**"
+      - "godot/runtime_tests/DrawCost*"
+      - "godot/runtime_tests/rendered.runsettings"
+      - "godot/project.godot"
+      - "cases/**"
+      - ".github/workflows/godot-draw-cost.yml"
+  pull_request:
+    paths:
+      - "godot/src/**"
+      - "godot/runtime_tests/DrawCost*"
+      - "godot/runtime_tests/rendered.runsettings"
+      - "godot/project.godot"
+      - "cases/**"
+      - ".github/workflows/godot-draw-cost.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-draw-cost-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8.0 # equal to godot.yml's (tests/test_godot_draw_cost.py)
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  godot-draw-cost:
+    name: godot-draw-cost
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: .nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('godot/**/*.csproj', 'godot/global.json', 'rules/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: uv sync --locked
+      - run: uv run hv-game export --godot # godot/data/cases.json (res://data/cases.json)
+      - run: uv run python scripts/godot_assets.py # web/assets -> godot/assets
+      - name: Set up Godot (.NET)
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: false
+          cache: true
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - name: Set up the software OpenGL screen
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+      - name: Build the game assembly
+        working-directory: godot
+        run: dotnet build HvGame.sln
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Count the views and compare them with the renderer
+        working-directory: godot
+        run: |
+          mkdir -p build
+          export GODOT_BIN="$(readlink -f "$(command -v godot)")" HVGAME_DRAW_COST="$GITHUB_WORKSPACE/godot/build/draw-cost.txt"
+          xvfb-run -a -s "-screen 0 1280x720x24" timeout 1800 dotnet test HvGame.csproj --settings runtime_tests/rendered.runsettings \
+            --filter "FullyQualifiedName~DrawCostRuntimeTests"
+      - name: The numbers
+        if: always()
+        run: cat godot/build/draw-cost.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: godot-draw-cost
+          path: godot/build/draw-cost.txt
+          retention-days: 30
+          if-no-files-found: warn
