@@ -1,0 +1,73 @@
+name: Godot Quest on a PC
+
+# The Quest app's view for a Linux PC with a simulated headset (T-540, docs/godot-v3-vr.md): the game of the desktop's
+# preset "Linux" with OpenXR switched on in the job's checkout, as the Quest build has it. Artifact godot-quest-on-pc
+# (7 days); scripts/quest_on_pc/ plays it on Monado. The desktop game, its presets and the Quest's package stay as they are.
+# By hand only.
+
+on:
+  push:
+    branches: [feature/quest-on-pc]
+    paths: ["scripts/quest_on_pc/window_input.gd"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-quest-on-pc-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.8.0 # equal to godot.yml's (tests/test_quest_on_pc.py)
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+jobs:
+  godot-quest-on-pc:
+    name: godot-quest-on-pc
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: godot/global.json
+      - name: NuGet cache
+        uses: actions/cache@v4
+        with:
+          path: .nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('godot/**/*.csproj', 'godot/global.json', 'rules/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: uv sync --locked
+      - run: uv run hv-game export --godot # godot/data/cases.json (res://data/cases.json)
+      - run: uv run python scripts/godot_assets.py # web/assets -> godot/assets
+      - name: OpenXR on, and the window's mouse and keys for the simulated hands
+        run: uv run python scripts/quest_on_pc/prepare.py
+      - name: Set up Godot (.NET) with the export templates
+        uses: chickensoft-games/setup-godot@v2.5.0
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: true
+          include-templates: true
+          cache: true
+          path: .godot-engine
+          downloads-path: .godot-downloads
+          bin-path: .godot-bin
+      - name: Import the project
+        run: godot --headless --path godot --import
+      - name: Export
+        run: |
+          mkdir -p godot/build/quest-on-pc
+          godot --headless --path godot --export-release "Linux" "$GITHUB_WORKSPACE/godot/build/quest-on-pc/HvGameQuest.x86_64"
+          test -f godot/build/quest-on-pc/HvGameQuest.x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-quest-on-pc
+          path: godot/build/quest-on-pc
+          retention-days: 7
+          if-no-files-found: error

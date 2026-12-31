@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: play the Quest view on a Linux PC, without a headset (T-540)
+
+- The headset's view can now be played in a window. The mouse looks and points, the keys walk and press the controllers' buttons; most keys are those of the desktop game. A narrow window beside the picture lists them.
+- It also works over a remote desktop: the pointer stays free, holding the left button and moving looks around, the right hand points at the pointer, and a short click acts. The start script recognises a remote desktop by itself.
+- A question or a summary opens in the middle of the window and, with the free pointer, comes round when you look away, so its button stays in reach.
+- It runs on Monado, an open OpenXR runtime with a simulated headset, in a folder of its own: no administrator rights, nothing installed on the system. One script fills the folder from Ubuntu's servers, another one starts and ends everything.
+- GitHub builds the game for it by hand (*Godot Quest on a PC*, kept for 7 days). The desktop game and the Quest's package are unchanged.
+- [How to use it, and what it cannot show](https://farevalon.github.io/hv_game/godot-v3-vr/#play-it-on-a-linux-pc-without-a-headset): speed, comfort and sharpness still need a Quest 3.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull, a smaller app (T-391, T-531, T-532, T-534 to T-536, T-542, T-543, T-546) ([#121](https://github.com/farevalon/hv_game/pull/121))
 
 In the VR app:
