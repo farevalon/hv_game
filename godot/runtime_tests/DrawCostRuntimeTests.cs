@@ -19,7 +19,7 @@ using static GdUnit4.Assertions;
 namespace HvGame.RuntimeTests
 {
     /// <summary>
-    /// T-308: how much the Quest 3 app draws at every station and in the weathers that cost most, counted from the scene
+    /// T-308: how much the Quest 3 app draws at every station and in every weather that adds something, counted from the scene
     /// (<see cref="DrawCost"/>), and that it stays inside Meta's limits (docs/godot-v3-vr.md, The picture). Where CI has a renderer
     /// (godot-draw-cost.yml) the counts are compared with the renderer's own. Nothing here measures time: only the headset can.
     /// </summary>
@@ -29,8 +29,8 @@ namespace HvGame.RuntimeTests
     {
         /// <summary>
         /// Draw calls of one picture, all included. Meta's ranges for the Quest 3 are 700-1000 for a light, 400-600 for a medium and 200-300 for a
-        /// busy simulation (developers.meta.com/horizon/documentation/unity/unity-perf). Two rays, the rules and no physics bodies that move are a
-        /// medium one at most; its lower end leaves room for what a count cannot see.
+        /// busy simulation (developers.meta.com/horizon/documentation/unity/unity-perf). This game has rules, a few rays and no moving bodies: a medium
+        /// one at most. The lower end of that range leaves room for what a count cannot see.
         /// </summary>
         private const int MostDraws = 400;
 
@@ -49,7 +49,7 @@ namespace HvGame.RuntimeTests
 
         private const int Directions = 16;
         private const float EyesM = 1.65f, HandsM = 1.2f, Down = -0.17f; // a glance 10 degrees down
-        private static readonly string[] Weathers = { "normal", "heavy_rain", "snow", "volcanic_ash" };
+        private static readonly string[] Weathers = { "normal", "heavy_rain", "thunderstorm", "snow", "volcanic_ash" }; // haze and extreme heat draw no more than normal weather
 
         private static bool Renders => DisplayServer.GetName() != "headless";
 
@@ -79,6 +79,10 @@ namespace HvGame.RuntimeTests
                 scene.World.Connect(scene.Ui);
                 await RuntimeWorld.Add(scene.World);
                 scene.Ui.Flow!.Start();
+                if (scene.World.Storm != null)
+                {
+                    scene.Ui.ShowStorm("near", 90); // rain, dark clouds and the van
+                }
                 run.Game.Equipped.Add(ViewfinderModel.Tool);
                 run.Game.Held = ViewfinderModel.Tool;
                 scene.Eyes = DrawCost.Probe(scene.World);
@@ -187,7 +191,7 @@ namespace HvGame.RuntimeTests
         public async Task EveryViewStaysInsideMetasLimits()
         {
             var pool = RuntimeWorld.Pool();
-            var (weight, tooMuch) = (new Dictionary<string, int>(), new List<string>());
+            var (weight, tooMuch, judged, highest) = (new Dictionary<string, int>(), new List<string>(), 0, 0);
             List<string>? heavy = null;
             foreach (var weather in Weathers)
             {
@@ -231,6 +235,8 @@ namespace HvGame.RuntimeTests
                                 var all = worst + added + heat;
                                 var (draws, triangles) = (all.Draws + BoardDraws, all.Triangles);
                                 var (most, mostTriangles) = level == QualityLevel.High ? (MostDrawsOnHigh, MostTrianglesOnHigh) : (MostDraws, MostTriangles);
+                                judged++;
+                                highest = level == QualityLevel.High ? highest : Math.Max(highest, draws);
                                 if (draws > most || triangles > mostTriangles)
                                 {
                                     tooMuch.Add($"{weather} {level} {name}: {draws} draw calls, {triangles} triangles");
@@ -255,6 +261,8 @@ namespace HvGame.RuntimeTests
                 }
             }
             Tell($"the heaviest five: {string.Join(" ", heavy!)}");
+            AssertThat(judged).IsEqual(Weathers.Length * 3 * 4 * 7); // three qualities, four routes, the start and six stations
+            AssertThat(highest).IsGreater(MostDraws / 2); // something was counted
             AssertThat(tooMuch.Count).OverrideFailureMessage($"{tooMuch.Count} views above the limit: {string.Join("; ", tooMuch.Take(12))}").IsEqual(0);
         }
 
@@ -431,8 +439,8 @@ namespace HvGame.RuntimeTests
             {
                 AssertThat(most[name]).OverrideFailureMessage($"{name}: {most[name]}").IsLessEqual(BoardDraws);
             }
-            // An open dialog is drawn in every picture, but then nobody plays: the hands' boards and the camera's picture are not due with it.
-            AssertThat(most.Values.Max()).IsLess(MostDraws / 3);
+            // An open dialog comes on top, in every picture. The rules stand still then, so both together may reach the upper end of Meta's medium range.
+            AssertThat(most.Where(m => m.Key.StartsWith("Dialog ", StringComparison.Ordinal)).Max(m => m.Value)).IsLessEqual(MostDrawsOnHigh - MostDraws);
         }
     }
 }
