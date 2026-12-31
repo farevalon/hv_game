@@ -96,6 +96,7 @@ namespace HvGame.RuntimeTests
                 scene.Ui.Attach(run.Game, 42, null, settings);
                 scene.World.Connect(scene.Ui);
                 await RuntimeWorld.Add(scene.World);
+                scene.World.Film?.SetProcess(false); // PlayTo wipes: never between a count and its picture
                 scene.Ui.Flow!.Start();
                 if (scene.World.Storm != null)
                 {
@@ -561,10 +562,10 @@ namespace HvGame.RuntimeTests
         }
 
         /// <summary>
-        /// In the running game, asked at the renderer's own list (it works without a renderer too): the left hand's board and the camera's picture are never
-        /// drawn in one frame, each comes every fourth, and a new warning is on the board at once, whatever was due.
+        /// In the running game, asked at the rendering server: the left hand's board and the camera's picture are never drawn in one frame, each comes
+        /// every fourth, and a new warning is on the board at once, whatever was due. godot-draw-cost.yml runs it with a renderer too.
         /// </summary>
-        [TestCase]
+        [TestCase(Timeout = 120000)]
         public async Task TheHandsBoardAndTheCamerasPictureTakeTurns()
         {
             var pool = RuntimeWorld.Pool();
@@ -583,6 +584,12 @@ namespace HvGame.RuntimeTests
                 screen.Place(1 / 72.0, rig.Camera.GlobalTransform, left, left, false);
                 scene.World.Heat._Process(1 / 72.0);
                 var due = (Due(hand), Due(picture));
+                if (!Renders) // without a screen Godot never draws, so the server does not do this itself
+                {
+                    RenderingServer.ViewportSetUpdateMode(hand.GetViewportRid(), RenderingServer.ViewportUpdateMode.Disabled);
+                    RenderingServer.ViewportSetUpdateMode(picture.GetViewportRid(), RenderingServer.ViewportUpdateMode.Disabled);
+                    return due;
+                }
                 await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
                 AssertThat(Due(hand) || Due(picture)).IsFalse(); // once is once
                 return due;
@@ -593,6 +600,15 @@ namespace HvGame.RuntimeTests
             {
                 await Next();
             }
+            if (Renders) // why XrBoard.Show never reads the mode back: the node still says "once", and to set it again draws the board again
+            {
+                hand.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+                await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                AssertThat((Due(hand), hand.RenderTargetUpdateMode)).IsEqual((false, SubViewport.UpdateMode.Once));
+                hand.RenderTargetUpdateMode = hand.RenderTargetUpdateMode;
+                AssertThat(Due(hand)).IsTrue();
+                Tell("turns | a mode that is read back and set again draws the board again");
+            }
             var (hands, pictures) = (0, 0);
             for (var i = 0; i < 40; i++)
             {
@@ -600,6 +616,7 @@ namespace HvGame.RuntimeTests
                 AssertThat(h && p).IsFalse();
                 (hands, pictures) = (hands + (h ? 1 : 0), pictures + (p ? 1 : 0));
             }
+            Tell($"turns | of 40 frames: the hand's board in {hands}, the camera's picture in {pictures}, never both");
             AssertThat((hands, pictures)).IsEqual((10, 10));
             for (var wait = 0; wait < 8; wait++) // a warning in every phase of the turns
             {
@@ -627,8 +644,8 @@ namespace HvGame.RuntimeTests
         /// The film of ash and snow in the headset: gone from a station that is wiped clean, still there until then, and back when the rules want it
         /// again; the desktop's stays as it was.
         /// </summary>
-        [TestCase("volcanic_ash")]
-        [TestCase("snow")]
+        [TestCase("volcanic_ash", Timeout = 120000)]
+        [TestCase("snow", Timeout = 120000)]
         public async Task TheFilmIsNotDrawnWhereNothingIsLeftOfIt(string weather)
         {
             var pool = RuntimeWorld.Pool();

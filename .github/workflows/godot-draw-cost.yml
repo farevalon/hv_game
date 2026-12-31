@@ -94,7 +94,8 @@ jobs:
         run: |
           export GODOT_BIN="$(readlink -f "$(command -v godot)")" HVGAME_DRAW_COST="$GITHUB_WORKSPACE/godot/build/draw-cost/compared.txt"
           xvfb-run -a -s "-screen 0 1280x720x24" timeout 1500 dotnet test HvGame.csproj --settings runtime_tests/rendered.runsettings \
-            --filter "FullyQualifiedName~TheRendererDrawsWhatWasCounted"
+            --filter "FullyQualifiedName~TheRendererDrawsWhatWasCounted|FullyQualifiedName~TakeTurns"
+          grep "^turns" build/draw-cost/compared.txt
           grep "^compared with the renderer" build/draw-cost/compared.txt # a comparison that was skipped is an error
       - name: The numbers
         if: always()
