@@ -2,8 +2,8 @@
 
 uv run python scripts/unity_window.py <HvSafetyTrainer.exe>
 
-Starts the game in full screen, presses F11 and measures. Exit 0: the whole window is on the screen without the task bar;
-1: it is not; 2: the game did not come so far.
+Starts the game in full screen, presses F11 and measures. Exit 0: the whole window is on the screen without the task
+bar; 1: it is not; 2: the game did not come so far.
 """
 
 from __future__ import annotations

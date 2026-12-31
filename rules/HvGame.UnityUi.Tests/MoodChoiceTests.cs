@@ -51,10 +51,29 @@ namespace HvGame.UnityUi.Tests
         [TestCase("--quality=High", "unknown quality")]
         [TestCase("--quality", "unknown quality")]
         [TestCase("--mood=angry", "unknown mood")]
+        [TestCase("--wether=snow", "unknown option '--wether=snow' (known: --seed, --release, --weather, --order, --mood, --quality)")]
+        [TestCase("--Weather=snow", "unknown option")]
+        [TestCase("--sead 7", "unknown option")]
+        [TestCase("-mood=grumpy", "unknown option '-mood=grumpy'")]
+        [TestCase("--seed=7 --playthrough=C:\\shots --off=all --pool-views", null)]
+        [TestCase("-seed 7 -weather=snow -logFile play.log -screen-fullscreen 0 -force-d3d11 -batchmode -nographics", null)]
+        [TestCase("--library-path /opt/glibc HvSafetyTrainer.x86_64 --burst-disable-compilation -", null)]
         public void AWrongOptionIsSaidOnTheStartScreen(string options, string? message)
         {
             var wrong = RunChoice.Wrong(("HvSafetyTrainer " + options).Split(' '));
             Assert.That(wrong, message == null ? (NUnit.Framework.Constraints.IResolveConstraint)Is.Null : Does.Contain(message));
+        }
+
+        /// <summary>An option that the code reads and the list does not know would stop the game.</summary>
+        [Test]
+        public void EveryOptionOfTheCodeIsKnown()
+        {
+            var scripts = Path.Combine(HvGame.Rules.Tests.RepoData.Root, "unity", "Assets", "Scripts");
+            var read = Directory.EnumerateFiles(scripts, "*.cs", SearchOption.AllDirectories)
+                .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "\"--([a-z][a-z-]*)[=\"]"))
+                .Select(m => m.Groups[1].Value).Where(o => o != "burst-" && o != "library-path").Distinct().ToList();
+            Assert.That(read, Does.Contain("mood").And.Contain("pool-views"));
+            Assert.That(read, Is.SubsetOf(RunChoice.Options.Concat(RunChoice.ScriptOptions)));
         }
 
         [Test]

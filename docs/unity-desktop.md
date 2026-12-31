@@ -21,7 +21,7 @@ Linux needs glibc 2.34 or newer, for example Ubuntu 22.04. The programs are not 
 
 | Option or key | Effect |
 |---|---|
-| `--seed=42` | the run of this seed, 0 to 4294967295; without it a random one. A wrong seed, quality, mood, weather, order or release is named on the start screen, and Start stays off |
+| `--seed=42` | the run of this seed, 0 to 4294967295; without it a random one. A wrong seed, quality, mood, weather, order or release, or an option that does not exist (`--wether=snow`), is named on the start screen, and Start stays off |
 | `--release=v2.0` | the stations of a release; `v2.0` is the default, an empty `--release=` draws from the whole pool |
 | `--weather=snow` | the weather (`normal`, `haze`, `heavy_rain`, `thunderstorm`, `extreme_heat`, `snow`, `volcanic_ash`); without it, or empty, the one the seed draws; `--shots` and `--benchmark` without it have `normal` |
 | `--mood=grumpy` | the worker's mood for this start: `random`, `quiet`, `cheerful`, `grumpy`; without it the one of the start screen; `--shots` and `--benchmark` without it have none |
