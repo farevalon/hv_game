@@ -217,6 +217,8 @@ jobs:
           path: unity-windows
       - name: Smoke test of the Windows game
         run: uv run python scripts/unity.py smoke unity-windows/HvSafetyTrainer.exe --seed 42
+      - name: F11 makes a window that is on the screen with its title bar
+        run: uv run python scripts/unity_window.py unity-windows/HvSafetyTrainer.exe
       - name: Play-through of the Windows game (whole pool)
         run: uv run python scripts/unity.py playthrough unity-windows/HvSafetyTrainer.exe --seed 1 --release=
       - name: Play-through of the Windows game with pictures

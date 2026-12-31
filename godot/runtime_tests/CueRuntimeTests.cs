@@ -32,8 +32,7 @@ namespace HvGame.RuntimeTests
         private static async Task Frames()
         {
             await RuntimeWorld.PhysicsFrames(4);
-            await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
-            await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
+            await RuntimeWorld.Drawn(2);
         }
 
         [TestCase]

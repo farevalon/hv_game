@@ -30,7 +30,7 @@ namespace HvGame.Ui
         /// <summary>The scrolling part of the card.</summary>
         public ScrollContainer Scroll { get; } = new ScrollContainer
         {
-            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = UiTheme.ScrollBar,
             SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true, // Tab scrolls to the focused control
         };
 
@@ -235,6 +235,9 @@ namespace HvGame.Ui
         /// <summary>The order of the stations was chosen: true for free choice (T-442).</summary>
         public event Action<bool>? OrderChosen;
 
+        /// <summary>What the route is drawn from was chosen: a release, or "" for all cases (T-488).</summary>
+        public event Action<string>? ReleaseChosen;
+
         /// <summary>A weather was chosen: its id, or null for the one the seed draws (T-434).</summary>
         public event Action<string?>? WeatherChosen;
 
@@ -274,7 +277,17 @@ namespace HvGame.Ui
             var run = new PanelContainer { Name = "Run" };
             run.AddThemeStyleboxOverride("panel", UiTheme.Card("accent-current"));
             var stations = UiTheme.Column(1);
-            stations.AddChild(UiTheme.Bold(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-current")));
+            Control heading = UiTheme.Bold(UiTheme.Label($"{StartModel.CasesHeading} ({model.Run})", UiTheme.FontBody, "accent-current"));
+            if (comfort == null && model.ReleaseChoices.Count > 1) // the headset always has all cases, and its board has no room for one more button
+            {
+                var row = new HBoxContainer { Name = "Heading" }; // beside the heading: no row is left at 1280 x 720
+                heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                row.AddChild(heading);
+                var now = Math.Max(0, model.ReleaseChoices.ToList().FindIndex(r => r.Name == (model.Release ?? "")));
+                row.AddChild(OptionsBox.List("Release", "", model.ReleaseChoices.Select(r => r.Text), now, i => ReleaseChosen?.Invoke(model.ReleaseChoices[i].Name)));
+                heading = row;
+            }
+            stations.AddChild(heading);
             for (var i = 0; i < model.Cases.Count; i++)
             {
                 stations.AddChild(UiTheme.Label(KeyedText.KeepUnits($"{i + 1}. {model.Cases[i]}"), UiTheme.FontRead));

@@ -142,6 +142,31 @@ namespace HvGame.RuntimeTests
         }
 
         [TestCase]
+        public async Task TheStartScreenOffersAllCases() // T-488
+        {
+            var main = AutoFree(await LoadMain())!;
+            string Drawn() => string.Join(" ", main.World!.Run.Game.Cases.Select(c => c.Id));
+            string Expected(string? release)
+            {
+                var (cases, emergency) = Selection.SelectRun(main.World!.Run.Game.Pool, Main.Seed, release);
+                return string.Join(" ", cases.Select(c => c.Id).Append(emergency!.Id).OrderBy(id => id));
+            }
+            string Sorted() => string.Join(" ", main.World!.Run.Game.Cases.Select(c => c.Id).OrderBy(id => id));
+            OptionButton List() => RuntimeWorld.All<OptionButton>(main.Ui.PanelOf(Dialog.Start)).First(o => o.Name == "Release");
+            var first = Drawn();
+            AssertThat(Sorted()).IsEqual(Expected("v2.0"));
+            List().EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
+            AssertThat(await RuntimeWorld.Until(() => Drawn() != first)).IsTrue();
+            AssertThat(Sorted()).IsEqual(Expected(null));
+            AssertThat(await RuntimeWorld.Until(() => List().Selected == 1)).IsTrue();
+            AssertThat(main.World!.Run.Game.Seed).IsEqual(Main.Seed);
+            main.StartRun(Main.Seed); // a restart or a new route draws from the same cases
+            AssertThat(Sorted()).IsEqual(Expected(null));
+            List().EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
+            AssertThat(await RuntimeWorld.Until(() => Drawn() == first)).IsTrue();
+        }
+
+        [TestCase]
         public async Task FreeChoiceIsAskedOnTheStartScreenAndHidesTheWay() // T-442
         {
             var main = AutoFree(await LoadMain())!;

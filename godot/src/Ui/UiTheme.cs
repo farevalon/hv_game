@@ -267,8 +267,16 @@ namespace HvGame.Ui
             label.GetThemeFont("font").GetStringSize(label.Text, Godot.HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X;
 
         /// <summary>
+        /// Every scrolling part keeps the room of its bar free, whether the bar shows or not. With <c>Auto</c> the bar makes the texts narrower: a text that fits without it but
+        /// not with it then switches it on and off without end, and because Godot measures a wrapped text only when it draws it, within one frame, so that the game stands
+        /// still (T-545).
+        /// </summary>
+        public const ScrollContainer.ScrollMode ScrollBar = ScrollContainer.ScrollMode.Reserve;
+
+        /// <summary>
         /// Gives <paramref name="scroll"/> the height of its content <paramref name="body"/>, but leaves the others of
-        /// <paramref name="column"/> their place within <paramref name="most"/>: only what does not fit scrolls.
+        /// <paramref name="column"/> their place within <paramref name="most"/>: only what does not fit scrolls. The height must not
+        /// change the width of what it was measured from (<see cref="ScrollBar"/>).
         /// </summary>
         public static void FitHeight(ScrollContainer scroll, Control body, Control column, float most)
         {

@@ -15,10 +15,12 @@ namespace HvGame.Game
     internal sealed class TaskSidebar : VisualElement
     {
         private readonly VisualElement _card;
-        private readonly Label _progress, _countdown, _now, _needs, _title, _voltage, _briefing, _weather, _next, _free, _head, _clock;
-        private readonly VisualElement _items, _view, _body, _steps, _strip;
-        private readonly KeyLine _action = new KeyLine(Dt.Read, false);
-        private string _key = "", _shownItems = "", _route = "";
+        private readonly Label _progress, _countdown, _now, _title, _voltage, _briefing, _weather, _next, _free, _head, _clock;
+        private readonly VisualElement _view, _body, _steps, _strip;
+        private readonly HelpLines _help = new HelpLines();
+        private readonly VisualElement _ways;
+        private readonly TaskRoom _room = new TaskRoom();
+        private string _key = "", _route = "";
         private int _current = -1;
 
         /// <summary>The panel, empty.</summary>
@@ -35,10 +37,8 @@ namespace HvGame.Game
             _countdown = Dt.Text("", Dt.Small, "zone-live", bold: true, wrap: false).In(top, "dt-gap");
             _now = Dt.Text("", Dt.Lead, bold: true).In(_card, "dt-gap");
             _now.name = "task-now";
-            _needs = Dt.Text("", Dt.Read, "zone-vicinity").In(_card, "dt-gap");
-            _items = Dt.Box("dt-flow", "task-items").In(_card);
-            _action.In(_card);
-            _action.name = "task-action";
+            _ways = Dt.Box("dt-ways", "task-help").In(_card);
+            _help.In(_ways);
 
             _view = Dt.Box("dt-task-view", "task-view").In(this);
             _body = Dt.Box("dt-task-body", "task-body").In(_view);
@@ -50,6 +50,10 @@ namespace HvGame.Game
             _weather = Dt.Text("", Dt.Small, "text-muted").In(_body, "dt-gap");
             _weather.name = "task-weather";
             _steps = Dt.Box(name: "task-steps").In(_body);
+            foreach (var part in new[] { _view, _body, _steps })
+            {
+                part.RegisterCallback<GeometryChangedEvent>(_ => Follow()); // in the same picture, else a new step's lines jump one picture later (T-518)
+            }
 
             var foot = Dt.Box("dt-fixed", "task-foot").In(this);
             _strip = Dt.Box("dt-flow", "task-route").In(foot);
@@ -71,19 +75,19 @@ namespace HvGame.Game
         /// <summary>The current step's text in the card.</summary>
         public string Now => _now.text;
 
-        /// <summary>Shows <paramref name="view"/> (only what changed) and keeps the steps in view.</summary>
-        public void Show(TaskPanelView view)
+        /// <summary>Shows <paramref name="view"/> of <paramref name="flow"/> (only what changed) and keeps the steps in view.</summary>
+        public void Show(TaskPanelView view, UiFlow flow)
         {
             var key = view.Key;
             if (key != _key)
             {
                 _key = key;
-                Redraw(view);
+                Redraw(view, flow);
             }
-            Follow(); // every frame: the lines have their places only after the layout
+            Follow(); // another current step alone moves nothing in the layout
         }
 
-        private void Redraw(TaskPanelView view)
+        private void Redraw(TaskPanelView view, UiFlow flow)
         {
             var accent = view.Alarm ? "zone-live" : "accent-current";
             Dt.Edge(_card, accent);
@@ -91,10 +95,11 @@ namespace HvGame.Game
             Dt.Set(_progress, view.Alarm ? $"⚠ {view.Progress}" : view.Progress, view.Alarm ? "now--emergency" : "now--task");
             Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
             Dt.Set(_now, view.Now);
-            Dt.Set(_needs, view.NeedsBesideHint);
-            ShowItems(view.NeedIds);
-            _action.Show(view.Action);
-            Dt.Show(_action, view.Hint.Length > 0);
+            _help.Show(TaskHelp.Of(view));
+            if (_room.See(view, flow))
+            {
+                KeepRoom();
+            }
             Dt.Set(_title, view.Title);
             Dt.Set(_voltage, view.Voltage);
             Dt.Set(_briefing, view.Briefing);
@@ -106,19 +111,20 @@ namespace HvGame.Game
             Dt.Set(_clock, view.Clock == null ? "" : $"{view.Clock.Text}  {view.Clock.Caption}", view.Clock?.ClassName);
         }
 
-        /// <summary>The pictures of the items that the texts name, to find them in the inventory.</summary>
-        private void ShowItems(IReadOnlyList<string> ids)
+        // Behind the lines shown lie, unseen, all that this step has shown.
+        private void KeepRoom()
         {
-            var items = string.Join("|", ids);
-            if (items == _shownItems)
+            while (_ways.childCount > _room.Kept.Count + 1)
             {
-                return;
+                _ways.RemoveAt(_ways.childCount - 1);
             }
-            _shownItems = items;
-            _items.Clear();
-            foreach (var id in ids)
+            for (var i = 0; i < _room.Kept.Count; i++)
             {
-                new PictogramView(34).Show(id).In(_items, "dt-gap");
+                if (i + 1 == _ways.childCount)
+                {
+                    new HelpLines().In(_ways, "dt-way--room");
+                }
+                ((HelpLines)_ways[i + 1]).Show(_room.Kept[i]);
             }
         }
 
@@ -183,6 +189,52 @@ namespace HvGame.Game
             if (_body.style.top != place)
             {
                 _body.style.top = place;
+            }
+        }
+    }
+
+    /// <summary>The lines below the current step (<see cref="TaskHelp"/>). The card has several of them in one place: the one shown and, unseen, those that keep the room (<see cref="TaskRoom"/>).</summary>
+    internal sealed class HelpLines : VisualElement
+    {
+        private readonly VisualElement _items;
+        private readonly Label _needs;
+        private readonly KeyLine _action = new KeyLine(Dt.Read, false);
+        private string _shown = "", _shownItems = "";
+
+        /// <summary>Empty lines.</summary>
+        public HelpLines()
+        {
+            pickingMode = PickingMode.Ignore;
+            AddToClassList("dt-way");
+            _items = Dt.Box("dt-flow").In(this); // first: the words below differ on the way and at the station
+            _needs = Dt.Text("", Dt.Read, "zone-vicinity").In(this, "dt-gap");
+            _action.In(this);
+            Dt.Show(_needs, false);
+            Dt.Show(_action, false);
+        }
+
+        /// <summary>Shows <paramref name="help"/>.</summary>
+        public void Show(TaskHelp help)
+        {
+            var shown = help.ToString();
+            if (shown == _shown)
+            {
+                return;
+            }
+            _shown = shown;
+            Dt.Set(_needs, help.Needs);
+            _action.Show(help.Action);
+            Dt.Show(_action, help.Hint.Length > 0);
+            var items = string.Join("|", help.NeedIds);
+            if (items == _shownItems)
+            {
+                return;
+            }
+            _shownItems = items;
+            _items.Clear();
+            foreach (var id in help.NeedIds)
+            {
+                new PictogramView(34).Show(id).In(_items, "dt-gap");
             }
         }
     }

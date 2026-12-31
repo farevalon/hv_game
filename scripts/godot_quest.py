@@ -238,6 +238,9 @@ PICTURE = re.compile(
     r"right (?P<right>\d+) colours, most common (?P<right_most>[\d.]+) %, the eyes differ in (?P<differ>[\d.]+) %",
     re.M,
 )
+NO_PICTURE = "OpenXR: No viewport was marked with use_xr"
+"""Godot's line for every picture that the headset asks for and does not get, e.g. while the game closes (T-526)."""
+MOST_NO_PICTURE = 3
 PROMPTED = ("-approach", "-step-aimed")
 """Pictures that show a prompt: without one the check that nothing covers it would say nothing."""
 MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
@@ -269,6 +272,8 @@ def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = No
     proofs = PROOFS if tour is not None else PROOFS | PLAYED
     problems += [problem for pattern, problem in proofs.items() if not re.search(pattern, log, re.M)]
     problems += re.findall(r"^\[Sim\] ((?:out of reach|covered|out of view): .*)$", play, re.M)
+    if (missing := log.count(NO_PICTURE)) > MOST_NO_PICTURE:
+        problems.append(f"the headset asked {missing} times for a picture and got none")
     seen = {match["name"]: match for match in PICTURE.finditer(log)}
     names = [f"{number:02}-{view}" for number, view in enumerate(VIEWS, 1)]
     if tour is not None:

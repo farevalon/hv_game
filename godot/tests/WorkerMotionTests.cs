@@ -118,7 +118,33 @@ namespace HvGame.GodotTests
             {
                 foreach (var edge in new[] { i, i * WorkerPaint.Size, i * WorkerPaint.Size + WorkerPaint.Size - 1, (WorkerPaint.Size - 1) * WorkerPaint.Size + i })
                 {
-                    Assert.That(open[4 * edge + 3], Is.EqualTo(0), "clear at the edge, which repeats over the back of the head");
+                    Assert.That(open[4 * edge + 3], Is.EqualTo(0), "clear at the edge, where the back of the head begins");
+                }
+            }
+        }
+
+        /// <summary>T-480: the face went right through the head, and its mouth showed on the back of the neck. The back has a picture of its own now: skin with the neck's shade.</summary>
+        [Test]
+        public void TheBackOfTheHeadHasNoFace([Values(false, true)] bool closed)
+        {
+            const int n = WorkerPaint.Size;
+            var (face, head) = (WorkerPaint.Face(closed), WorkerPaint.Head(closed));
+            Assert.That(head, Has.Length.EqualTo(2 * face.Length));
+            for (var i = 0; i < n * n; i++)
+            {
+                var (x, y) = (i % n, i / n);
+                int Left(int channel) => head[4 * (y * 2 * n + x) + channel];
+                int Right(int channel) => head[4 * (y * 2 * n + n + x) + channel];
+                for (var channel = 0; channel < 4; channel++)
+                {
+                    if (Left(channel) != face[4 * i + channel])
+                    {
+                        Assert.Fail($"the face in front has changed at {x}, {y}");
+                    }
+                }
+                if (Right(3) > 90 || (Right(3) > 0 && Right(0) > 0x60))
+                {
+                    Assert.Fail($"more than a shade at the back, at {x}, {y}: {Right(0)} {Right(1)} {Right(2)}, {Right(3)}");
                 }
             }
         }

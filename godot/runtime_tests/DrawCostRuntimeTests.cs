@@ -144,6 +144,7 @@ namespace HvGame.RuntimeTests
             public async Task PlayTo(int index, Action<int>? each = null)
             {
                 var game = Run.Game;
+                var left = 400; // steps, far more than a route has
                 while (game.CaseIndex < index)
                 {
                     var i = game.CaseIndex;
@@ -151,6 +152,10 @@ namespace HvGame.RuntimeTests
                     World.Film?._Process(AshPlan.WipeS);
                     while (!game.Results[i].Completed)
                     {
+                        if (--left < 0)
+                        {
+                            throw new InvalidOperationException($"{game.Cases[i].Id} does not end: step {game.StepIndex + 1}, storm {game.StormPhase}, paused {game.Paused}, finished {game.Finished}");
+                        }
                         if (game.StormPhase == "near") // into the van first; its question is the step then
                         {
                             game.InteractWith(new Hit(null, Game.ShelterTarget, game.Shelter!.Label, game.Shelter.Info), game.Shelter.Approach.X, game.Shelter.Approach.Z);
@@ -299,7 +304,7 @@ namespace HvGame.RuntimeTests
             }
         }
 
-        [TestCase(Timeout = 540000)]
+        [TestCase(Timeout = 360000)]
         public async Task EveryViewStaysInsideTheBudget()
         {
             var pool = RuntimeWorld.Pool();
@@ -483,7 +488,7 @@ namespace HvGame.RuntimeTests
             {
                 var view = (SubViewport)camera.GetViewport();
                 view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-                await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                await RuntimeWorld.PostDraw();
                 var rid = view.GetViewportRid();
                 int Info(RenderingServer.ViewportRenderInfoType type, RenderingServer.ViewportRenderInfo what) => RenderingServer.ViewportGetRenderInfo(rid, type, what);
                 return (Info(RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.DrawCallsInFrame)
@@ -593,7 +598,7 @@ namespace HvGame.RuntimeTests
                     RenderingServer.ViewportSetUpdateMode(picture.GetViewportRid(), RenderingServer.ViewportUpdateMode.Disabled);
                     return due;
                 }
-                await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                await RuntimeWorld.PostDraw();
                 AssertThat(Due(hand) || Due(picture)).IsFalse(); // once is once
                 return due;
             }
@@ -606,7 +611,7 @@ namespace HvGame.RuntimeTests
             if (Renders) // why XrBoard.Show never reads the mode back: the node still says "once", and to set it again draws the board again
             {
                 hand.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-                await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                await RuntimeWorld.PostDraw();
                 AssertThat((Due(hand), hand.RenderTargetUpdateMode)).IsEqual((false, SubViewport.UpdateMode.Once));
                 hand.RenderTargetUpdateMode = hand.RenderTargetUpdateMode;
                 AssertThat(Due(hand)).IsTrue();
@@ -741,7 +746,7 @@ namespace HvGame.RuntimeTests
                 for (var i = 0; i < 24; i++)
                 {
                     screen.Place(1 / 72.0, head, head.Translated(new Vector3(-0.3f, -0.4f, -0.4f)), head.Translated(new Vector3(0.3f, -0.4f, -0.4f)), open);
-                    await RuntimeWorld.Tree.ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                    await RuntimeWorld.PostDraw();
                     foreach (var board in new[] { screen.Dialogs, screen.View, screen.Hand, screen.Finder })
                     {
                         var calls = RenderingServer.ViewportGetRenderInfo(board.GetNode<SubViewport>("View").GetViewportRid(),
@@ -749,7 +754,7 @@ namespace HvGame.RuntimeTests
                         var name = open && board == screen.Dialogs ? $"Dialog {scene.Ui.Flow.Dialog}" : board.Name.ToString();
                         most[name] = Math.Max(most.GetValueOrDefault(name), calls);
                     }
-                    await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
+                    await RuntimeWorld.Drawn(1);
                 }
             }
             scene.Count();

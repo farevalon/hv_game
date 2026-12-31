@@ -220,10 +220,9 @@ namespace HvGame.Ui
         private readonly Label _progress = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "text", false));
         private readonly Label _countdown = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "zone-live", false));
         private readonly Label _now = UiTheme.Bold(UiTheme.Label("", UiTheme.FontLead));
-        private readonly Label _needs = UiTheme.Label("", UiTheme.FontRead, "zone-vicinity");
-        private readonly HFlowContainer _items = new HFlowContainer { Name = "Items", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        private string _shownItems = "";
-        private readonly KeyLine _action = new KeyLine(UiTheme.FontRead + 1, false);
+        private readonly HelpLines _help = new HelpLines();
+        private readonly MarginContainer _ways = new MarginContainer { Name = "Help", MouseFilter = MouseFilterEnum.Ignore }; // all in one place, as high as the highest
+        private readonly TaskRoom _room = new TaskRoom();
         private readonly VBoxContainer _body = UiTheme.Column(UiTheme.SpaceS);
         private readonly Label _title = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody - 1));
         private readonly Label _voltage = UiTheme.Badge("");
@@ -254,9 +253,8 @@ namespace HvGame.Ui
             var now = UiTheme.Column(UiTheme.SpaceS);
             now.AddChild(Flow(_progress, _countdown));
             now.AddChild(_now);
-            now.AddChild(_needs);
-            now.AddChild(_items);
-            now.AddChild(_action);
+            _ways.AddChild(_help);
+            now.AddChild(_ways);
             _card.AddChild(now);
             _column.AddChild(_card);
 
@@ -283,7 +281,7 @@ namespace HvGame.Ui
             _foot.AddChild(_toggle);
             _column.AddChild(_foot);
             AddChild(_column);
-            foreach (var label in new[] { _progress, _countdown, _now, _needs, _title, _briefing, _weather, _next, _free, _head, _clock })
+            foreach (var label in new[] { _progress, _countdown, _now, _title, _briefing, _weather, _next, _free, _head, _clock })
             {
                 label.MouseFilter = MouseFilterEnum.Ignore;
             }
@@ -306,7 +304,7 @@ namespace HvGame.Ui
         /// <summary>The middle part: the station, its briefing and the steps.</summary>
         public ScrollContainer Scroll { get; } = new ScrollContainer
         {
-            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Ignore,
+            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = UiTheme.ScrollBar, MouseFilter = MouseFilterEnum.Ignore,
         };
 
         /// <summary>The current step's line in the list, or null when no step is current.</summary>
@@ -324,19 +322,19 @@ namespace HvGame.Ui
         /// <summary>The part below the steps: route, next station, score and clocks.</summary>
         public Control Foot => _foot;
 
-        /// <summary>Show <paramref name="view"/> (only what changed) and keep the steps in view.</summary>
-        public void Show(TaskPanelView view)
+        /// <summary>Show <paramref name="view"/> of <paramref name="flow"/> (only what changed) and keep the steps in view.</summary>
+        public void Show(TaskPanelView view, UiFlow flow)
         {
             if (view.Key != _key)
             {
                 _key = view.Key;
-                Redraw(view);
+                Redraw(view, flow);
             }
             Fit(); // the window may have changed
             Follow(); // every frame: the lines get their places only after the containers' layout
         }
 
-        private void Redraw(TaskPanelView view)
+        private void Redraw(TaskPanelView view, UiFlow flow)
         {
             if (view.Alarm != _emergency)
             {
@@ -348,10 +346,11 @@ namespace HvGame.Ui
             Text(_progress, view.Alarm ? $"⚠ {view.Progress}" : view.Progress);
             Text(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
             Text(_now, Wording.Of(view.Now));
-            Text(_needs, view.NeedsBesideHint);
-            ShowItems(view.NeedIds);
-            _action.Show(view.Action);
-            _action.Visible = view.Hint.Length > 0;
+            _help.Show(TaskHelp.Of(view));
+            if (_room.See(view, flow))
+            {
+                KeepRoom();
+            }
             Text(_title, view.Title);
             Text(_voltage, view.Voltage);
             Text(_briefing, Wording.Of(view.Briefing));
@@ -363,23 +362,23 @@ namespace HvGame.Ui
             UiTheme.Show(_clock, view.Clock == null ? "" : $"{view.Clock.Text}  {view.Clock.Caption}", view.Clock?.ClassName);
         }
 
-        /// <summary>The pictures of the items the text above or below names, to find them in the inventory.</summary>
-        private void ShowItems(System.Collections.Generic.IReadOnlyList<string> ids)
+        // Behind the lines shown lie, too clear to be drawn, all that this step has shown.
+        private void KeepRoom()
         {
-            var items = string.Join("|", ids);
-            if (items == _shownItems)
+            while (_ways.GetChildCount() > _room.Kept.Count + 1)
             {
-                return;
+                var last = _ways.GetChild(-1);
+                _ways.RemoveChild(last);
+                last.QueueFree();
             }
-            _shownItems = items;
-            UiTheme.Clear(_items);
-            foreach (var id in ids)
+            for (var i = 0; i < _room.Kept.Count; i++)
             {
-                var picture = new PictogramView(34) { MouseFilter = MouseFilterEnum.Ignore };
-                picture.Set(id);
-                _items.AddChild(picture);
+                if (i + 1 == _ways.GetChildCount())
+                {
+                    _ways.AddChild(HelpLines.Room());
+                }
+                _ways.GetChild<HelpLines>(i + 1).Show(_room.Kept[i]);
             }
-            _items.Visible = ids.Count > 0;
         }
 
         /// <summary>One row per step, used again: new labels would lose the layout the scrolling needs.</summary>
@@ -484,7 +483,7 @@ namespace HvGame.Ui
         }
 
         /// <summary>The text with its units kept together; an empty label takes no place.</summary>
-        private static void Text(Label label, string text)
+        internal static void Text(Label label, string text)
         {
             text = KeyedText.KeepUnits(text);
             if (label.Text != text)
@@ -495,6 +494,59 @@ namespace HvGame.Ui
             {
                 label.Visible = text.Length > 0;
             }
+        }
+    }
+
+    /// <summary>
+    /// The lines below the current step (<see cref="TaskHelp"/>). The card has several of them in one place: the one shown and those that keep the room (<see cref="TaskRoom"/>), too clear to be drawn (T-518).
+    /// </summary>
+    public partial class HelpLines : VBoxContainer
+    {
+        private readonly HFlowContainer _items = new HFlowContainer { Name = "Items", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        private readonly Label _needs = UiTheme.Label("", UiTheme.FontRead, "zone-vicinity");
+        private readonly KeyLine _action = new KeyLine(UiTheme.FontRead + 1, false);
+        private string _shownItems = "";
+
+        /// <summary>Empty lines.</summary>
+        public HelpLines()
+        {
+            MouseFilter = _needs.MouseFilter = MouseFilterEnum.Ignore;
+            AddThemeConstantOverride("separation", UiTheme.SpaceS);
+            SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            AddChild(_items); // first: the words below differ on the way and at the station
+            AddChild(_needs);
+            AddChild(_action);
+            _needs.Visible = _action.Visible = false;
+        }
+
+        /// <summary>Lines that only keep the room.</summary>
+        public static HelpLines Room()
+        {
+            var room = new HelpLines();
+            room.Modulate = room.Modulate with { A = 0 };
+            return room;
+        }
+
+        /// <summary>Shows <paramref name="help"/>.</summary>
+        public void Show(TaskHelp help)
+        {
+            TaskSidebar.Text(_needs, help.Needs);
+            _action.Show(help.Action);
+            _action.Visible = help.Hint.Length > 0;
+            var items = string.Join("|", help.NeedIds);
+            if (items == _shownItems)
+            {
+                return;
+            }
+            _shownItems = items;
+            UiTheme.Clear(_items);
+            foreach (var id in help.NeedIds)
+            {
+                var picture = new PictogramView(34) { MouseFilter = MouseFilterEnum.Ignore };
+                picture.Set(id);
+                _items.AddChild(picture);
+            }
+            _items.Visible = help.NeedIds.Count > 0;
         }
     }
 
