@@ -418,16 +418,25 @@ namespace HvGame.Simulated
                 right.SavePng(System.IO.Path.Combine(_folder, name + "-right-eye.png"));
             }
             var (a, b) = (left.GetData(), right.GetData());
-            var colours = new Dictionary<int, int>();
             var differ = 0;
             for (var i = 0; i + 2 < a.Length; i += 3)
             {
-                var colour = a[i] << 16 | a[i + 1] << 8 | a[i + 2];
-                colours[colour] = colours.GetValueOrDefault(colour) + 1;
                 differ += Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]) > 24 ? 1 : 0;
             }
-            var pixels = a.Length / 3.0;
-            Say(Text($"picture {name}: {left.GetWidth()} x {left.GetHeight()}, {colours.Count} colours, most common {100 * colours.Values.Max() / pixels:0.0} %, right eye differs in {100 * differ / pixels:0.0} %"));
+            var ((ca, ma), (cb, mb)) = (Colours(a), Colours(b));
+            Say(Text($"picture {name}: {left.GetWidth()} x {left.GetHeight()}, left {ca} colours, most common {ma:0.0} %, right {cb} colours, most common {mb:0.0} %, the eyes differ in {300.0 * differ / a.Length:0.0} %"));
+        }
+
+        /// <summary>How many colours an RGB picture has, and the share of the most common one, percent.</summary>
+        private static (int Count, double Most) Colours(byte[] rgb)
+        {
+            var seen = new Dictionary<int, int>();
+            for (var i = 0; i + 2 < rgb.Length; i += 3)
+            {
+                var colour = rgb[i] << 16 | rgb[i + 1] << 8 | rgb[i + 2];
+                seen[colour] = seen.GetValueOrDefault(colour) + 1;
+            }
+            return (seen.Count, 300.0 * seen.Values.Max() / rgb.Length);
         }
 
         private static Image Eye(Rid texture, int layer)

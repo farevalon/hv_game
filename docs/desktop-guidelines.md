@@ -108,7 +108,7 @@ From the play tests of December 2026, some quotes shortened. These points were w
 
 1. **Unity desktop:** done, 4.0.0 (2026-12-30).
 2. **Unreal desktop:** done, 5.0.0 for Linux (2026-12-30), private.
-3. **Godot VR (3.1.0):** first try on a headset (T-461), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). The simulated headset on GitHub (T-425) comes last.
+3. **Godot VR (3.1.0):** first try on a headset (T-461), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). A simulated headset on GitHub shows the view without a headset (T-425); it does not replace the try.
 4. **Unity VR, then Unreal VR:** same controls, boards and comfort rules as Godot's app. No work before Godot's app has passed on a headset.
 5. **Godot 3.3.1, Unity 4.0.1, Unreal 5.0.1:** small corrections, collected, only when the maintainer asks for them (Godot: T-480, T-488; Godot and Unity: T-518; Unity: T-515).
 

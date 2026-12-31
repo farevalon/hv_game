@@ -269,7 +269,7 @@ referenced unchanged (checked 2026-12-28).
 
 ## The view without a headset
 
-`.github/workflows/godot-quest-simulated.yml` (T-425) plays the beginning of a run in a simulated headset, on GitHub only. It starts when the VR part changes, or by hand, and takes about 6 minutes. Its pictures
+`.github/workflows/godot-quest-simulated.yml` (T-425) plays the beginning of a run in a simulated headset, on GitHub only. It starts when the VR part or the game's code that it uses changes, or by hand, and takes about 6 minutes. Its pictures
 are the artifact `godot-quest-views` (kept for 7 days).
 
 - **OpenXR** runs for real, on [Monado][monado] 25.0, the open OpenXR runtime, from the packages of Ubuntu 26.04. `XR_RUNTIME_JSON` names it for the OpenXR loader ([Monado: getting started][monado-start]); Godot passes it its OpenGL
@@ -281,8 +281,10 @@ are the artifact `godot-quest-views` (kept for 7 days).
 - **The script** is `godot/runtime_tests/simulated/SimulatedRun.cs`. The app does not contain it: only the Debug build of the project compiles that folder, and its scene is written in the job (`scripts/godot_quest.py prepare --simulated`).
   It presses Start with the right hand's ray, teleports to the first station (seed 7, C01), answers the question on the board, sets up the barrier with the trigger, looks at the board above the left hand and opens the pause
   screen with the menu button.
-- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line or exception, if Start, teleport or step did not happen, and if a picture is missing, nearly of one colour, or the same for
-  both eyes (`check-simulated`). Error lines after the game has closed its scene do not count: Godot's OpenXR module reports what it leaves behind.
+- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, and if a picture is missing, nearly of one colour
+  for one of the eyes, or the same for both (`check-simulated`). Error lines after the game has closed its scene do not count, since Godot's OpenXR module reports what it leaves behind; a crash always counts.
+
+It runs the **Debug project on Linux with desktop OpenGL**. The Android package, OpenGL ES and the vendors plugin are not tested by it: `godot-quest.yml` checks what is in the package, and only a headset shows that it runs.
 
 What it does **not** show: speed (about one picture a second here), comfort, vibration, the Quest's own system (boundary, taking the headset off), foveation, smooth edges (the software driver has none for two eyes at once), the
 sharpness of text (1440 x 1080 pixels for each eye instead of up to 2016 x 2112), and how the hands lie in the controllers. Monado gives one pose for grip and aim, while the Touch controllers' grip is tilted against the aim. That is why the wrists point

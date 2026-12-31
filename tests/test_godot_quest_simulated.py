@@ -20,7 +20,10 @@ _SPEC.loader.exec_module(quest)
 
 NAMES = [f"{number:02}-{view}" for number, view in enumerate(quest.VIEWS, 1)]
 TOUCH = "/interaction_profiles/oculus/touch_controller"
-PICTURE = "[Sim] picture {}: 1440 x 1080, 5000 colours, most common 12.5 %, right eye differs in 30.0 %"
+PICTURE = (
+    "[Sim] picture {}: 1440 x 1080, left 5000 colours, most common 12.5 %, "
+    "right 4000 colours, most common 14.5 %, the eyes differ in 30.0 %"
+)
 LOG = "\n".join(
     [
         "[XR] OpenXR on GenericDevice (made for the Quest 3)",
@@ -73,7 +76,12 @@ def test_the_desktop_rig_is_a_failure():
         "ERROR: Something is null.",
         "SCRIPT ERROR: x",
         "SHADER ERROR: x",
-        "ERROR in xrLocateSpace: y",
+        "XR_ERROR_VALIDATION_FAILURE in xrEndFrame: (frameEndInfo->layers[0]->subImage) is bad",
+        "XR_ERROR_VALIDATION_FAILURE: xrEndFrame(frameEndInfo->displayTime == 0) zero is not a valid XrTime",
+        "OpenXR: failed to end frame [XR_ERROR_VALIDATION_FAILURE]. Repeats are only printed with --verbose.",
+        "OpenXR: xrWaitFrame() was not successful [XR_ERROR_SESSION_LOST]. Repeats are only printed with --verbose.",
+        "OpenXR: Couldn't locate views [XR_ERROR_POSE_INVALID]",
+        "OpenXR: No swapchain could be acquired to render to!",
         "Unhandled exception. System.Exception",
         "[Sim] FAILED: OpenXR did not start: the game fell back to the desktop rig",
     ],
@@ -82,11 +90,26 @@ def test_errors_during_the_run_are_failures(line):
     assert any(line in problem for problem in quest.simulated_problems(f"{line}\n{LOG}", FILES))
 
 
+@pytest.mark.parametrize("line", ["Fatal error. System.AccessViolationException", "Program crashed with signal 11"])
+def test_a_crash_while_the_game_closes_is_a_failure(line):
+    assert quest.simulated_problems(f"{LOG}\n{line}", FILES) == [f"crash in the log: {line}"]
+
+
+def test_what_openxr_reports_while_it_closes_does_not_count():
+    late = "XR_ERROR_SESSION_NOT_STOPPING in xrEndSession: Session is not stopping"
+    assert quest.simulated_problems(f"{LOG}\n{late}", FILES) == []
+
+
 def test_empty_equal_and_missing_pictures_are_failures(tmp_path, capsys):
     first = PICTURE.format(NAMES[0])
-    for old, new in (("5000 colours", "1 colours"), ("12.5 %", "99.0 %"), ("30.0 %", "0.0 %")):
+    for old, new, eye in (
+        ("5000 colours", "1 colours", "left eye"),
+        ("12.5 %", "99.0 %", "left eye"),
+        ("4000 colours, most common 14.5 %", "1 colours, most common 100.0 %", "right eye"),  # a black right eye
+        ("30.0 %", "0.0 %", "both eyes"),
+    ):
         problems = quest.simulated_problems(LOG.replace(first, first.replace(old, new)), FILES)
-        assert len(problems) == 1 and NAMES[0] in problems[0]
+        assert len(problems) == 1 and NAMES[0] in problems[0] and eye in problems[0]
     for name in FILES:
         (tmp_path / name).write_bytes(b"png")
     (tmp_path / "log.txt").write_text(LOG, encoding="utf-8")
@@ -129,7 +152,16 @@ def test_workflow_runs_only_for_the_vr_part_without_secrets():
     on = flow.pop(True, flow.get("on"))  # YAML 1.1 reads the key `on` as True
     assert set(on) == {"push", "pull_request", "workflow_dispatch"}
     assert on["push"]["paths"] == on["pull_request"]["paths"]
-    assert "godot/src/Xr/**" in on["push"]["paths"] and "godot/**" not in on["push"]["paths"]
+    paths = on["push"]["paths"]
+    assert "godot/**" not in paths
+    for path in paths:
+        assert any(ROOT.glob(path.removesuffix("/**"))), f"{path} does not exist"
+    # every folder of the game that the VR part names, and what it is built with
+    used = {"Xr"}
+    for file in (GODOT / "src" / "Xr").rglob("*.cs"):
+        used |= set(re.findall(r"^using HvGame\.(\w+);", file.read_text(encoding="utf-8"), re.M)) - {"Rules"}
+    assert {f"godot/src/{folder}/**" for folder in used} <= set(paths)
+    assert {"godot/src/Main.cs", "godot/project.godot", "godot/HvGame.csproj", "godot/global.json"} <= set(paths)
     assert flow["permissions"] == {"contents": "read"} and "secrets." not in FLOW
     desktop = yaml.safe_load((WORKFLOWS / "godot.yml").read_text(encoding="utf-8"))
     assert flow["env"]["GODOT_VERSION"] == desktop["env"]["GODOT_VERSION"]

@@ -4,13 +4,24 @@ name: Godot Quest simulated
 # OpenXR runtime with a simulated headset and simulated controllers, drawn by Mesa's software drivers. A script moves
 # head and hands (godot/runtime_tests/simulated/), presses Start, teleports, does a step and saves what the left eye sees
 # (artifact godot-quest-views, 7 days). It shows whether the VR view works, not how fast or how comfortable it is on a
-# Quest 3. Only for changes of the VR part; everything else can start it by hand.
+# Quest 3. Only for changes of the VR part and of the game's code that it uses; everything else can start it by hand.
 
 on:
   push:
     branches: [main]
     paths: &paths
       - "godot/src/Xr/**"
+      - "godot/src/Main.cs"
+      - "godot/src/Player/**"
+      - "godot/src/Run/**"
+      - "godot/src/Stations/**"
+      - "godot/src/Ui/**"
+      - "godot/src/World/**"
+      - "godot/scenes/**"
+      - "godot/project.godot"
+      - "godot/HvGame.csproj"
+      - "godot/PureCode.props"
+      - "godot/global.json"
       - "godot/quest/**"
       - "godot/runtime_tests/simulated/**"
       - "scripts/godot_quest.py"
@@ -89,6 +100,8 @@ jobs:
           mkdir -m 700 "$XDG_RUNTIME_DIR"
           XR_RUNTIME_JSON="$(dpkg -L libopenxr1-monado | grep -m1 'openxr_monado.*\.json$')"
           export XR_RUNTIME_JSON
+          # Monado's remote driver listens on port 4242 of every network interface (r_hub.c: INADDR_ANY) and obeys anyone:
+          # acceptable only on a runner that is thrown away after the job.
           # The remote driver is the headset and both controllers; the null compositor takes the pictures and shows none.
           P_OVERRIDE_ACTIVE_CONFIG=remote XRT_COMPOSITOR_NULL=1 XRT_NO_STDIN=1 XRT_PRINT_OPTIONS=1 \
             monado-service > "$views/monado.txt" 2>&1 &

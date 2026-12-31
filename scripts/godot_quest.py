@@ -210,23 +210,30 @@ PROOFS = {
 }
 """What the log must hold, and what its absence means."""
 ERRORS = re.compile(
-    r"^(?:(?:SHADER |SCRIPT |USER )?ERROR\b.*|.*\[Sim\] FAILED.*"
-    r"|.*(?:Unhandled exception|Fatal error\.|Program crashed).*)$",
+    r"^(?:(?:SHADER |SCRIPT |USER )?ERROR\b.*|.*\[Sim\] FAILED.*|XR_ERROR_\w+.*"
+    r"|OpenXR: .*(?:[Ff]ailed|[Cc]ouldn't|not successful|No swapchain).*)$",
     re.M,
 )
+"""Errors of the run. Without "ERROR:" come Monado's (``oxr_logger.c``: ``XR_ERROR_... in xrEndFrame: ...``) and those
+of Godot's OpenXR module (4.8, ``openxr_api.cpp``: ``OpenXR: failed to end frame [...]``), such as a refused picture."""
+CRASHES = re.compile(
+    r"^.*(?:Unhandled exception|Fatal error\.|Program crashed|Process terminated\.|Stack overflow\.).*$", re.M
+)
+"""A crash of .NET or of Godot, as in ``godot.py``: it counts in the whole log, also while the game closes (T-367)."""
 PICTURE = re.compile(
-    r"^\[Sim\] picture (?P<name>\S+): \d+ x \d+, (?P<colours>\d+) colours, most common (?P<common>[\d.]+) %, "
-    r"right eye differs in (?P<differs>[\d.]+) %",
+    r"^\[Sim\] picture (?P<name>\S+): \d+ x \d+, left (?P<left>\d+) colours, most common (?P<left_most>[\d.]+) %, "
+    r"right (?P<right>\d+) colours, most common (?P<right_most>[\d.]+) %, the eyes differ in (?P<differ>[\d.]+) %",
     re.M,
 )
-MIN_COLOURS, MAX_COMMON, MIN_DIFFERS = 500, 60.0, 1.0
-"""A view has at least so many colours, no colour covers more of it, and the two eyes do not see the same, percent."""
+MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
+"""For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
 
 def simulated_problems(log: str, pictures: set[str]) -> list[str]:
     """What is wrong with a run's ``log`` and the names of its ``pictures``; empty when it passed."""
     play = log.split("[Shutdown] scene freed")[0]  # after it, Godot's own OpenXR module reports what it leaves behind
     problems = [f"error in the log: {line.strip()}" for line in ERRORS.findall(play)]
+    problems += [f"crash in the log: {line.strip()}" for line in CRASHES.findall(log)]
     problems += [problem for pattern, problem in PROOFS.items() if not re.search(pattern, log, re.M)]
     seen = {match["name"]: match for match in PICTURE.finditer(log)}
     for number, view in enumerate(VIEWS, 1):
@@ -234,10 +241,13 @@ def simulated_problems(log: str, pictures: set[str]) -> list[str]:
         if name not in seen or f"{name}.png" not in pictures:
             problems.append(f"no picture {name}")
             continue
-        colours, common = int(seen[name]["colours"]), float(seen[name]["common"])
-        if colours < MIN_COLOURS or common > MAX_COMMON:
-            problems.append(f"picture {name} is (nearly) empty: {colours} colours, one covers {common} %")
-        if float(seen[name]["differs"]) < MIN_DIFFERS:
+        for eye in ("left", "right"):
+            colours, common = int(seen[name][eye]), float(seen[name][f"{eye}_most"])
+            if colours < MIN_COLOURS or common > MAX_COMMON:
+                problems.append(
+                    f"picture {name}, {eye} eye, is (nearly) empty: {colours} colours, one on {common} %"
+                )
+        if float(seen[name]["differ"]) < MIN_DIFFER:
             problems.append(f"picture {name}: both eyes see the same")
     return problems
 
