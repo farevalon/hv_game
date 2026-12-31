@@ -11,7 +11,6 @@ const PORT := "HVGAME_BRIDGE_PORT"
 const SCALE := "HVGAME_XR_SCALE"
 const MOUSE := "HVGAME_MOUSE"
 const VIEW := "HVGAME_XR_VIEW"
-const BOARDS := ["Dialogs", "Hand"]  # what the right hand can press (XrScreen.cs)
 const THINGS := 3  # PhysicsLayers.AimRay
 const LEFT_EYE_M := -0.0315
 const FAR_M := 7.0
@@ -163,14 +162,13 @@ func _ahead() -> float:
 	var eye := camera.global_transform * Vector3(LEFT_EYE_M, 0, 0)
 	var way := camera.global_basis * Vector3(from_middle.x / scale, -from_middle.y / scale, -1)
 	var nearest := 0.0
-	for board: String in BOARDS:
-		var face: MeshInstance3D = null
-		if is_instance_valid(_boards):
-			face = _boards.get_node_or_null(board + "/Face") as MeshInstance3D
-		if face != null and face.is_visible_in_tree():
-			var depth := _on_board(face, eye, way)
-			if depth > 0 and (nearest == 0 or depth < nearest):
-				nearest = depth
+	var face: MeshInstance3D = null
+	if is_instance_valid(_boards):  # an open dialog is drawn and pressed over the board at the left hand, though that is nearer
+		face = _boards.get_node_or_null("Dialogs/Face" if _dialog else "Hand/Face") as MeshInstance3D
+	if face != null and face.is_visible_in_tree():
+		nearest = _on_board(face, eye, way)
+	if _dialog:
+		return nearest if nearest > 0 else DIALOG_M
 	if nearest == 0:
 		var ray := PhysicsRayQueryParameters3D.create(eye, eye + way * FAR_M, THINGS)
 		ray.collide_with_areas = true
