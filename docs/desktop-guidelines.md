@@ -28,8 +28,8 @@ If two pages disagree: the safety basis first, then the frozen Godot game, then 
 
 **Not included:** the safety assistant, web versions, any other headset than the Quest 3, a realistic model of a person, and anything Godot 3.3.0 does not have.
 
-**New wishes.** A wish for one desktop game counts for all of them, with the same values and texts. Unity and Unreal get it directly. The frozen Godot game changes only
-if the maintainer says so, as a new version (3.3.1 for a correction); its folder in `builds/` never changes.
+**New wishes.** A wish for one desktop game counts for all of them, with the same values and texts. All three are frozen: they change only
+if the maintainer says so, as a new version (3.3.1, 4.0.1 or 5.0.1 for a correction). Tags, folders in `builds/` and finished games never change.
 
 ## 2. How we develop
 
@@ -110,7 +110,7 @@ From the play tests of December 2026, some quotes shortened. These points were w
 2. **Unreal desktop:** done, 5.0.0 for Linux (2026-12-30), private.
 3. **Godot VR (3.1.0):** first try on a headset (T-461), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). The simulated headset on GitHub (T-425) comes last.
 4. **Unity VR, then Unreal VR:** same controls, boards and comfort rules as Godot's app. No work before Godot's app has passed on a headset.
-5. **Godot 3.3.1, Unity 4.0.1, Unreal 5.0.1:** small corrections, collected, only when the maintainer asks for them (Godot: T-480, T-488, T-518).
+5. **Godot 3.3.1, Unity 4.0.1, Unreal 5.0.1:** small corrections, collected, only when the maintainer asks for them (Godot: T-480, T-488; Godot and Unity: T-518; Unity: T-515).
 
 A version is finished when section 13 of the [specification](desktop-spec.md#13-when-a-feature-is-finished) holds for each feature and the maintainer has accepted it. Then it gets
 a tag and, if wished, a folder in `builds/`, and is frozen.

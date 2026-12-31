@@ -33,7 +33,8 @@ You need a PC with 64-bit Windows, a mouse and a keyboard. Nothing is installed,
 
 The app has never run on a headset before. If it does not start, that is a useful answer too.
 
-1. **Install it:** [from Windows](godot-v3-vr.md#install-from-windows-over-usb) or [from Linux](godot-v3-vr.md#install-from-linux-over-usb). Then pull the cable out.
+1. **Install it:** [from Windows](godot-v3-vr.md#install-from-windows-over-usb) or [from Linux](godot-v3-vr.md#install-from-linux-over-usb). If the maintainer wants the log, do *Before playing* in
+   [section 6 of the guide](godot-v3-vr.md#6-fetch-the-log) now, while the cable is still in. Then pull the cable out.
 2. **Make room:** 2 m x 2 m without furniture, lamps, pets or children, and set the headset's boundary around it. Have a second person in the room if you can.
 3. **Start** *HV Safety Trainer VR* under *Unknown Sources* and stand still for a moment. Can you read the start screen? Is **Reduce flashing** on?
 4. Choose **Normal weather**. Point with the right hand at **Start** and pull the trigger.

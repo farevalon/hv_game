@@ -1,7 +1,7 @@
 # Scene data for other engines
 
 `tests/parity/scene.json` holds the scene of version 3 (Godot) as data: the site, the 13 station types, what every step changes, shapes and
-looks. The Unreal version (5) and later the native Unity version (4) build their scene from it, so that a seed looks and plays the same without
+looks. The Unreal version (5) and the native Unity version (4) build their scene from it, so that a seed looks and plays the same without
 copying positions by hand (task T-409). The rules themselves have their own fixtures ([development](development.md)).
 
 ```bash

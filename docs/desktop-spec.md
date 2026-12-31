@@ -16,10 +16,10 @@ Nobody retypes a value. Each engine reads or ports it from one place, and a test
 | Cases, texts, distances, clocks, weather | `cases/pool.yaml`, exported as `cases.json` | reads the export | reads the export |
 | Rules, points, order, zones | `rules/HvGame.Rules` (C#) | the same library | C++ twin, checked with every recorded run in `tests/parity` |
 | Places, sizes, equipment, signs | `tests/parity/scene.json` ([scene data](scene-data.md)) | `Scripts/SceneData` | C++ scene library |
-| Look of each weather | `godot/src/World/WeatherLook.cs` | `Atmosphere`, compared by test | to be ported the same way |
-| Colours of panels and zones | `godot/src/Ui/Models/Palette.cs` (`Tokens`, `Light`) | `Palette`, compared by test | to be ported the same way |
-| Drawings of PPE and tools | `godot/src/Ui/Models/Pictograms.cs` | `Pictograms`, compared by test | to be ported the same way |
-| Sounds | `godot/src/Audio/Synth` (made by code, no sound files) | ported, compared by test | to be ported the same way |
+| Look of each weather | `godot/src/World/WeatherLook.cs` | `Atmosphere`, compared by test | ported, compared by test |
+| Colours of panels and zones | `godot/src/Ui/Models/Palette.cs` (`Tokens`, `Light`) | `Palette`, compared by test | ported |
+| Drawings of PPE and tools | `godot/src/Ui/Models/Pictograms.cs` | `Pictograms`, compared by test | ported |
+| Sounds | `godot/src/Audio/Synth` (made by code, no sound files) | ported, compared by test | ported, compared by test |
 | Safety facts | [Safety basis](safety-basis.md), [Weather](weather.md) | texts come from the pool | texts come from the pool |
 
 ## 2. Content
@@ -187,6 +187,7 @@ still near danger. It is for the eye and the ear only and never comes from the s
 
 All three desktop games are frozen since 2026-12-30. Small faults that were found later are collected for 3.3.1, 4.0.1 and 5.0.1. For Unreal the pictures of C02, C03, C04, C08,
 C09, C10, C12, E01, E02 and E03 have not been compared with Godot's yet; their rules, places and values are equal by test, and scripted runs finish them.
+The maintainer froze 5.0.0 with this open. The same holds for the last corrections of Unity, which were tested as numbers but not looked at again (T-515), among them the camera's picture in the panel.
 
 ## 12. Order of work
 

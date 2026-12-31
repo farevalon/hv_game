@@ -111,7 +111,7 @@ only from the maintainer or this repository: developer mode installs whatever it
 
 ### 3b. Way B: adb
 
-1. On [Google's page][ptools] click **Download SDK Platform-Tools for Windows** and accept the terms. Unzip the file into a new folder `quest` in your user folder, so that there is `quest\platform-tools\adb.exe`.
+1. On [Google's page][ptools] click **Download SDK Platform-Tools for Windows** and accept the terms. Unzip the file into a new folder `quest` in your user folder (to open it, type `%USERPROFILE%` in the address bar of the Explorer), so that there is `quest\platform-tools\adb.exe`. Windows may hide the endings `.exe` and `.apk`; the file is then called `adb`.
 2. Put `HvGameVR.apk` into the same folder `platform-tools`.
 3. Open the Start menu, type `cmd`, and open **Command Prompt** (not PowerShell: there the lines below need other spelling). Type these lines, each with Enter:
 
@@ -133,8 +133,11 @@ only from the maintainer or this repository: developer mode installs whatever it
     It must end with `Success`. An error with the words `UPDATE_INCOMPATIBLE` should mean that an older build is still there *(not confirmed)*.
 
 To check that the file is the right one, compare the long number of `certutil -hashfile HvGameVR.apk SHA256` ([Microsoft][certutil]) with the one in the `README.txt` of the build.
+For test build 1 it is `f684941090d7f0002abfe128bb521b6a11b86af9af8261a49ba68cc3986417cb`.
 
 ### 4. Start the app
+
+**Before the first start:** read [flashing light, and how to stop](check-sheet.md#first-flashing-light-and-how-to-stop), clear a space of 2 m x 2 m and set the headset's boundary around it.
 
 In the headset open the **Library**, then **Unknown Sources**, then **HV Safety Trainer VR**. The app is not among the other apps, and the entry *Unknown Sources* exists only after the first app was installed this way ([Meta][testdev]).
 Pull the cable out before you walk.
@@ -329,7 +332,7 @@ Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 a
    ([Meta: boundary][boundary]). The names may differ in your headset. What counts is that a boundary you drew around the cleared space is active before you start. It may not notice people or pets.
 3. **No cable on the floor while you walk and turn.** Use Wi-Fi as below, or a cable of at least 3 m, led from the headset behind your back, with a second person who watches it.
 4. Start the recording on the PC as below.
-5. Leave **Reduce flashing** on for this first try, as it is when the app is new. If flashing light has ever made you unwell, do not try the app without it.
+5. Leave **Reduce flashing** on for this first try, as it is when the app is new. **If you have ever had a seizure, or flashing light has ever made you unwell, do not try the app, not even with Reduce flashing.**
 
 Over Wi-Fi ([Meta: adb][adb]): PC and headset are in the same network and the cable is still in. Do this **only in your own home network**: until the headset restarts, others in the network could try to connect to it too.
 Replace `<address>` by the headset's address, for example `192.168.1.23`.

@@ -8,7 +8,7 @@ now, on desktop first** (maintainer, 2026-12-28). Reference since 2026-12-30: th
 | | Decision |
 |---|---|
 | Order | Unity native desktop (T-284) and Unreal desktop (T-285) at the same time, Unity first (maintainer, 2026-12-28); then VR for the Meta Quest 3 (2026-12-30) |
-| Platform | Windows desktop, keyboard and mouse, gamepad. No VR, web or Quest work before the desktop version is finished |
+| Platform | Unity: Windows. Unreal: Linux only, private (maintainer, 2026-12-30). Keyboard and mouse, gamepad. No VR, web or Quest work before the desktop version is finished |
 | Replaces | the smaller scope "C01, then E04" recommended in the [Unreal research](unreal-v5-research.md#5-realistic-scope-for-5-days); it stays as the first milestone |
 
 ## Scope
@@ -53,15 +53,12 @@ The speed is measured on a PC with a middle-class graphics card, and again on a 
 | | Unreal (5) | Unity native (4) |
 |---|---|---|
 | A. Rules | C++ twin passes seeds, zones, traces and view models (needs no engine) | done: the C# library |
-| B. Gate | an empty Unreal project is packaged for Windows and started by the maintainer; if this fails, stop and decide again | a native Windows build of the existing Unity project in CI |
+| B. Gate | an empty Unreal project is packaged and started by the maintainer: done on Linux; the Windows part was dropped on 2026-12-30 | a native Windows build of the existing Unity project in CI |
 | C. First playable | C01, then E04, with panels and sound | the same, already in version 2's project |
 | D. Whole scope | all stations, cases and emergencies | the same |
 | E. Detail and resolution | the two tables above, compared picture by picture with version 3 | the same |
 | F. Release | full play-through of every case, maintainer's play test | the same |
 
-**Reached (2026-12-30):** Unity A to D, with E being compared (T-463). Unreal A and C; B on Linux only; D is built and being reviewed.
+**Reached:** both games are accepted and frozen since 2026-12-30, Unity as 4.0.0 and Unreal as 5.0.0. In milestone E the last pictures are still to be compared: a few of Unity (T-515) and those of ten
+cases and emergencies of Unreal ([specification](desktop-spec.md#11-where-each-game-stands)).
 What is left: [guidelines](desktop-guidelines.md#5-order-and-what-is-left).
-
-## Open decision (Unreal)
-
-Where the Windows version is built: Epic's normal tools do not build it on Linux.
