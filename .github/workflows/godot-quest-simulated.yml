@@ -19,6 +19,8 @@ on:
       - "godot/src/Ui/**"
       - "godot/src/World/**"
       - "godot/scenes/**"
+      - "godot/textures/**"
+      - "web/assets/**" # scripts/godot_assets.py
       - "godot/project.godot"
       - "godot/HvGame.csproj"
       - "godot/PureCode.props"
@@ -26,6 +28,7 @@ on:
       - "godot/quest/**"
       - "godot/runtime_tests/simulated/**"
       - "scripts/godot_quest.py"
+      - "scripts/godot_assets.py"
       - ".github/workflows/godot-quest-simulated.yml"
   pull_request:
     paths: *paths

@@ -13,7 +13,7 @@ Usage::
 plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``godot/quest/settings.cfg`` into
 ``project.godot`` and appends ``godot/quest/preset.cfg`` to ``export_presets.cfg``. It changes tracked files, so it is
 for the CI job's checkout; the committed desktop project (version 3.0.0, frozen) has neither OpenXR nor the preset.
-It also has the pictures of :data:`COMPRESSED` compressed for the headset's chip (T-535).
+It also has the pictures of :data:`COMPRESSED` compressed for the headset's chip (T-542).
 
 ``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
 the OpenXR loader and the plugin, the game's and the rules' assemblies, the pool equal to ``godot/data/cases.json``,
