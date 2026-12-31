@@ -120,7 +120,7 @@ namespace HvGame.Stations
                     s.Add("Side", Detail, Look.Cabinet, t, 2.0, 0.5, x + side * (width / 2 - t / 2), 0, -0.25);
                 }
                 s.Add("Top", Detail, Look.Cabinet, width, t, 0.5, x, 2.0 - t, -0.25);
-                s.Add("Plinth", Detail, Look.CabinetDark, width - 2 * t, 0.1, 0.5, x, 0, -0.25);
+                s.Add("Plinth", Detail, Look.CabinetDark, width - 2 * t, 0.1, 0.5 - t, x, 0, (t - 0.5) / 2); // in front of the back wall, not in its face (T-543)
                 s.Add("Mounting plate", Detail, Look.CabinetDark, width - 0.1, 1.8, 0.02, x, 0.12, -0.14);
                 var bar = width - 0.3;
                 foreach (var y in new[] { 1.45, 1.6, 1.75 })
@@ -206,7 +206,7 @@ namespace HvGame.Stations
             s.Add("Handle", Detail, Look.Steel, 0.04, 0.12, 0.03, 0.12, 1.0, 0.215);
             s.HvSign("240 V\nAUX", -0.3, 1.35, 0.21);
             // Seat of the fire: charred, glowing material at the base of the front (the use step's target).
-            s.Add("Scorch", Detail, Look.Scorch, 0.9, 0.7, 0.01, 0, 0.2, 0.205);
+            s.Add("Scorch", Detail, Look.Scorch, 0.9, 0.7, 0.012, 0, 0.2, 0.206); // 2 mm in front of the door gap (T-543)
             s.Add("Embers", Detail, Look.Embers, 0.7, 0.12, 0.04, 0, 0.18, 0.22);
             var seat = s.TargetPoint("fire_base", 0, 0.3, 0.3);
             seat.Label = "seat of the fire (base of the cabinet)";

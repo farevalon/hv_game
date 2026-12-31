@@ -132,7 +132,22 @@ def _files() -> dict[str, bytes]:
     names = [f"lib/{quest.ABI}/{lib}" for lib in quest.LIBRARIES]
     names += [quest.ASSEMBLY_FOLDER + dll for dll in quest.ASSEMBLIES]
     built = {quest.ASSEMBLY_FOLDER + dll: bytes(least * 1000) for dll, least in quest.MIN_KB.items()}
-    return dict.fromkeys(names, b"x") | built | {quest.POOL: b"{}"}
+    return dict.fromkeys(names, b"x") | built | {quest.POOL: b"{}"} | _pictures()
+
+
+def _pictures() -> dict[str, bytes]:
+    """The models and pictures of a good package, as Godot stores them."""
+    files: dict[str, bytes] = {}
+    for file in quest.game_files():
+        if quest.is_left_out(file, quest.left_out()):
+            continue
+        kind, end = ("", "scn") if file.endswith(".glb") else (".etc2", "etc2.ctex")
+        stored = f".godot/imported/{file.replace('/', '-')}.{end}"
+        files |= {
+            f"assets/{file}.import": f'[remap]\n\npath{kind}="res://{stored}"\n'.encode(),
+            f"assets/{stored}": b"x",
+        }
+    return files
 
 
 def _problems(files: dict[str, bytes]) -> list[str]:
@@ -141,6 +156,47 @@ def _problems(files: dict[str, bytes]) -> list[str]:
 
 def test_contents_of_a_good_package_pass():
     assert _problems(_files()) == []
+
+
+def _pictures_wrong(files: dict[str, bytes]) -> list[str]:
+    return quest.check_pictures(zipfile.ZipFile(io.BytesIO(_zip(files))), quest.game_files(), quest.left_out())
+
+
+def test_the_package_holds_the_pictures_that_the_game_loads_and_no_others():
+    good = _pictures()
+    assert len(good) > 40 and _pictures_wrong(good) == []
+    gravel, stripes = "textures/Gravel/Gravel_albedo.jpg", "assets/textures/HazardStripes/HazardStripes_albedo.jpg"
+    lost = {name: data for name, data in good.items() if name != f"assets/{gravel}.import"}
+    assert _pictures_wrong(lost) == [f"no {gravel}"]
+    empty = {name: data for name, data in good.items() if not name.endswith("Gravel_albedo.jpg.etc2.ctex")}
+    assert _pictures_wrong(empty) == [f"{gravel}: its imported file is not in the package"]
+    dead = "assets/textures/Gravel/Gravel_rm.jpg"
+    assert _pictures_wrong(good | {f"assets/{dead}.import": b""}) == [f"{dead} is never loaded, but in the package"]
+    plain = {
+        f"assets/{stripes}.import": b'path="res://.godot/imported/a.ctex"\n',
+        "assets/.godot/imported/a.ctex": b"x",
+    }
+    assert _pictures_wrong(good | plain) == [f"{stripes} is not compressed for the headset"]
+
+
+def test_the_filter_compares_as_godot_does():
+    assert quest.is_left_out("assets/textures/Gravel/Gravel_rm.jpg", ["assets/textures/gravel/*"])
+    assert quest.is_left_out("build/quest/a.apk", ["build/*"])
+    assert not quest.is_left_out("textures/Gravel/Gravel_albedo.jpg", quest.left_out())  # the game's own set
+
+
+def test_only_the_quest_build_compresses_the_stripes(tmp_path):
+    with pytest.raises(quest.QuestError, match="godot_assets"):
+        quest.compress_pictures(tmp_path)
+    for picture, settings in quest.COMPRESSED.items():
+        for file, source in ((picture, ROOT / "web" / picture), (settings, GODOT / settings)):
+            (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / file).write_bytes(source.read_bytes())
+    assert quest.compress_pictures(tmp_path) == 2
+    for picture in quest.COMPRESSED:
+        written = (tmp_path / f"{picture}.import").read_text(encoding="utf-8")
+        assert "compress/mode=2" in written and "mipmaps/generate=true" in written
+        assert f"compress/normal_map={1 if picture.endswith('_normal.jpg') else 2}" in written
 
 
 def test_missing_rules_pool_and_other_architectures_are_reported():

@@ -6,9 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull (T-531, T-532, T-534, T-536, T-546)
+### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull, a smaller app (T-391, T-531, T-532, T-534 to T-536, T-542, T-543, T-546) ([#121](https://github.com/farevalon/hv_game/pull/121))
 
-Only in the VR app; the desktop game is unchanged.
+In the VR app:
 
 - A message keeps its time while a dialog hides it, unless the dialog has settled it, as "You need: gloves" once the gloves are on. Warnings stay unless they are about just that, and so does what a step says when it is done, until its station is over; the summary repeats what the last step said. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
 - The SCADA picture fills its board, and its smallest letters are one degree high instead of about two thirds.
@@ -18,6 +18,19 @@ Only in the VR app; the desktop game is unchanged.
 - A warning that appears beside the prompt is in sight at once.
 - For half a second after a dialog has closed, the trigger, the grip and B do nothing in the world, and for half a second after one has opened, the trigger does not click on it: a double pull on Continue no longer opens the next question at once, and an explanation or a summary that appears under the ray is not closed unread. Where a station has several questions, the card says which one it is, as "Question 2 of 3".
 - Kept on purpose: the thermographic camera's picture stays while the camera is in the hand, as on the desktop. It shows the heat of the whole site, and taking another tool puts it away.
+- The Quest app is 109.4 MB instead of 117.2 MB. The 17 pictures of version 1 that this game never loads are no longer in it.
+- A picture that the game needs cannot get lost unnoticed: a test compares what the code loads with what stays out, the build compares it with the finished app, and the simulated headset plays without these pictures and fails if one is missing.
+- The hazard stripes on the barrier are compressed for the headset: 0.5 instead of 2 MiB of graphics memory. All pictures from files together need 10.5 instead of 12 MiB. Signs and texts are not touched.
+
+In the VR app and in the next desktop builds:
+
+- Red no longer flickers through the striped rail of C01's barrier: its posts now end inside the rail. A new test looks for such places in everything the scene file draws and found four more, corrected too: the foot of the back wall of C05's
+  and C10's panel, C11's scorch mark, C04's switch handle and a pipe clamp in C09. Only what is drawn moved, by 1 to 30 mm; rules and collisions are the same. Unity gets it too.
+
+For the project:
+
+- The desktop's package is as before. It holds the same unused pictures (T-544).
+- `scripts/usage.py` finds the sessions from a git worktree too. Without a session it warns and writes no line.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
 

@@ -6,7 +6,8 @@ Usage::
     uv run python scripts/usage.py --since 2026-12-21
 
 Source: ccusage (https://github.com/ryoppippi/ccusage) over the local Claude Code logs, restricted to the sessions
-stored for this project in ``~/.claude/projects/<project>/``. The game itself makes no LLM calls.
+stored for this project in ``~/.claude/projects/<project>/``. In a git worktree these are the main checkout's (T-391).
+The game itself makes no LLM calls. Without a session there is no line, only a warning (exit code 1).
 """
 
 from __future__ import annotations
@@ -31,9 +32,21 @@ def project_slug(path: Path = ROOT) -> str:
     return "".join(c if c.isalnum() else "-" for c in str(path))
 
 
+def main_checkout(root: Path = ROOT) -> Path:
+    """The repository's main worktree, where Claude Code runs; ``root`` itself outside git."""
+    try:
+        listed = subprocess.run(
+            ["git", "worktree", "list", "--porcelain"], cwd=root, capture_output=True, text=True, check=True
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return root
+    first = listed.split("\n", 1)[0]  # git names the main worktree first
+    return Path(first.removeprefix("worktree ")) if first.startswith("worktree ") else root
+
+
 def project_sessions(since: datetime, projects_dir: Path | None = None, slug: str | None = None) -> set[str]:
     """Ids of this project's Claude Code sessions active since ``since``."""
-    folder = (projects_dir or Path.home() / ".claude" / "projects") / (slug or project_slug())
+    folder = (projects_dir or Path.home() / ".claude" / "projects") / (slug or project_slug(main_checkout()))
     if not folder.is_dir():
         return set()
     return {f.stem for f in folder.glob("*.jsonl") if datetime.fromtimestamp(f.stat().st_mtime, UTC) >= since}
@@ -106,6 +119,13 @@ def main(argv: list[str] | None = None) -> int:
         total = summarise(run_ccusage(since), project_sessions(since))
     except (ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
         print(f"usage: {error}", file=sys.stderr)
+        return 1
+    if total["sessions"] == 0:
+        print(
+            f"usage: WARNING: no Claude Code session of {main_checkout()} since {since:%Y-%m-%d}; no line written. "
+            "Was the work done on another machine, or in another folder?",
+            file=sys.stderr,
+        )
         return 1
     print(usage_line(total, since))
     return 0

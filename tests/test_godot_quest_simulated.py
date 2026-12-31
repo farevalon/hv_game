@@ -191,11 +191,25 @@ def test_the_tours_of_the_workflow_show_every_station_and_every_extreme_weather(
     assert quest.tour_views(4)[-3:] == ["E03-approach", "E03-", "scada"]
 
 
+def test_a_missing_picture_fails_the_run():
+    line = "[Assets] missing: textures/Gravel/Gravel_albedo.jpg"
+    assert quest.simulated_problems(f"{line}\n{LOG}", FILES) == [
+        "a file of the game is missing: textures/Gravel/Gravel_albedo.jpg"
+    ]
+
+
 def test_prepare_switches_openxr_on_and_adds_only_the_scene(tmp_path):
     shutil.copy(GODOT / "project.godot", tmp_path)
     (tmp_path / "quest").mkdir()
     shutil.copy(GODOT / "quest" / "settings.cfg", tmp_path / "quest")
+    shutil.copy(GODOT / "quest" / "preset.cfg", tmp_path / "quest")
+    shutil.copytree(GODOT / "textures", tmp_path / "textures")
+    for folder in ("models", "props", "textures"):
+        shutil.copytree(ROOT / "web" / "assets" / folder, tmp_path / "assets" / folder)
     assert quest.prepare_simulated(tmp_path) == quest.OK
+    left = {f.relative_to(tmp_path).as_posix() for f in tmp_path.rglob("*") if f.suffix in quest.MODELS_AND_PICTURES}
+    assert left == {f for f in quest.game_files() if not quest.is_left_out(f, quest.left_out())}  # as in the package
+    assert len(quest.game_files()) - len(left) == 17
     before, after = (
         (folder / "project.godot").read_text(encoding="utf-8").splitlines() for folder in (GODOT, tmp_path)
     )
