@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - Draw calls and triangles are counted for the start, all 12 stations, the kiosk and a grid of places inside the fence, in normal weather, heavy rain, thunderstorm, snow and ash, at low, medium and high quality, while the stations are played to
   their end. At medium, as the app starts, without a dialog: from the start and each station's approach at most 383 draw calls and 459,000 triangles; anywhere inside the fence at most 452 and 528,000 (ash, near a corner of the fence). With the
-  inventory open 477 and 546 draw calls. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles; an older page of Meta's names 50,000 triangles, far less than the app has.
+  inventory open 477 and 546 draw calls. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles; another page of Meta's calls 50,000 triangles a conservative target, a tenth of what the app has.
   [The table](https://farevalon.github.io/hv_game/godot-v3-vr/) is on the page of the VR app.
 - This is counted, not measured on a headset. Whether the app reaches 72 pictures a second stays open until the first try.
 - A test fails if a view goes above this project's own budget of 400 draw calls or 1.3 million triangles. **It fails now**, in ash, snow and a thunderstorm; nothing in the game was changed yet. A new CI job compares the count with what Godot's

@@ -293,11 +293,11 @@ chosen, and T-461 and T-308 confirm or lower them.
 |---|---|---|---|
 | Draw calls, no dialog open | 200 to 300 if the game calculates much, 400 to 600 medium, 700 to 1000 little ([Meta: performance][perf], page of 2024-10-30) | 383 | **452** |
 | Draw calls, inventory open | same | 477 | 546 |
-| Triangles | 1.3 to 1.8 million (same page); an older page: "50,000 static triangles per-eye per-view is a conservative target" ([Meta: Android development][mobile]) | 459,000 | 528,000 |
+| Triangles | 1.3 to 1.8 million (same page); another page: "50,000 static triangles per-eye per-view is a conservative target" ([Meta: Android development][mobile]) | 459,000 | 528,000 |
 
 - **Draw calls**: inside Meta's range for a medium game, but in ash, snow and a thunderstorm **above this project's own budget of 400**. The worst place is near the fence's corner at x 8, z -8 (metres), looking over the whole site in ash during an
   emergency. How to get below it is not decided yet.
-- **Triangles**: about a third of the newer figure, but about ten times the older one, which does not say for which headset it is. The largest parts of the 528,000: the thermographic camera's own picture 131,000 (every fourth picture),
+- **Triangles**: about 40 % of the lower end of the first figure, but about ten times the second, which does not say for which headset it is. The largest parts of the 528,000: the thermographic camera's own picture 131,000 (every fourth picture),
   the film of ash 123,000, the equipment of the site 117,000 (two joined meshes alone 66,000), the casualty of C10 32,000, falling ash 17,000.
 
 The table is for medium, as the app starts. In each field: draw calls from the station's approach towards the station / in the worst of 16 directions, the most of any moment: before the first step, after each step, in the emergency and with all
