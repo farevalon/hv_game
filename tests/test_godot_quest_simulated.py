@@ -223,7 +223,9 @@ def test_workflow_runs_only_for_the_vr_part_without_secrets():
     desktop = yaml.safe_load((WORKFLOWS / "godot.yml").read_text(encoding="utf-8"))
     assert flow["env"]["GODOT_VERSION"] == desktop["env"]["GODOT_VERSION"]
     job = flow["jobs"]["godot-quest-simulated"]
-    assert job["timeout-minutes"] <= 20
+    assert job["timeout-minutes"] <= 30  # room for a slow mirror
+    play = next(step for step in job["steps"] if step.get("name") == "Play in the simulated headset")
+    assert play["timeout-minutes"] <= 15  # a game that hangs ends early
     known = "".join(
         file.read_text(encoding="utf-8") for file in WORKFLOWS.glob("godot*.yml") if "simulated" not in file.name
     )
