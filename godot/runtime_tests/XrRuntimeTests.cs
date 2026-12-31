@@ -489,7 +489,7 @@ namespace HvGame.RuntimeTests
             Shown(Dialog.Scada);
             await RuntimeWorld.Frames(3);
             var diagram = ((ScadaPanel)ui.PanelOf(Dialog.Scada)).Diagram; // as large as the pure test draws it (T-531)
-            AssertThat(diagram.Size.X).IsEqualApprox(1049f, 2f);
+            AssertThat(diagram.Size.X).IsEqualApprox(1041f, 2f);
             AssertThat(diagram.Size.Y).IsEqualApprox(540f, 2f);
             AssertThat(diagram.LeastText).IsEqual((double)XrBoards.ScadaText);
             ui.Command(UiKey.Interact);

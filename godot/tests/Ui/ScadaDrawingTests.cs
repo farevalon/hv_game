@@ -12,8 +12,8 @@ namespace HvGame.GodotTests
     {
         private const int W = ScadaDrawing.ScreenWidth, H = ScadaDrawing.ScreenHeight;
 
-        // The diagram on the headset's board: 98 % of its 1120 units less the card's edges (ScadaPanel.Enlarge); a runtime test compares it.
-        private const int HeadsetW = 1049, HeadsetH = 540;
+        // The diagram on the headset's board: 98 % of its 1120 units less the card's edges and the scroll bar's room (ScadaPanel.Enlarge); a runtime test compares it.
+        private const int HeadsetW = 1041, HeadsetH = 540;
 
         /// <summary>A plain font: 0.55 of the size per letter.</summary>
         private static double Measure(string text, double size, bool bold) => text.Length * size * (bold ? 0.6 : 0.55);
