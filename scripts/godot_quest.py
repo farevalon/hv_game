@@ -4,6 +4,8 @@ Usage::
 
     uv run python scripts/godot_quest.py prepare                    # plugin, project settings and export preset
     uv run python scripts/godot_quest.py check-apk --aapt2 <aapt2> godot/build/quest/HvGameVR.apk
+    uv run python scripts/godot_quest.py prepare --simulated        # the same view in a simulated headset (T-425)
+    uv run python scripts/godot_quest.py check-simulated <folder>   # its log.txt and pictures
 
 ``prepare`` turns the checked-out desktop project into the Quest one: it downloads the pinned Godot OpenXR vendors
 plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``godot/quest/settings.cfg`` into
@@ -13,6 +15,11 @@ for the CI job's checkout; the committed desktop project (version 3.0.0, frozen)
 ``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
 the OpenXR loader and the plugin, the game's and the rules' assemblies, the pool equal to ``godot/data/cases.json``,
 and a manifest with the package name, the immersive OpenXR category and exactly the headsets of :data:`DEVICES`.
+
+``prepare --simulated`` only switches OpenXR on and writes ``godot/simulated.tscn``, the scene of
+``godot/runtime_tests/simulated/SimulatedRun.cs``, for ``.github/workflows/godot-quest-simulated.yml``.
+``check-simulated`` fails unless the log shows the headset rig on Monado's OpenXR, Start pressed, a teleport and a step
+done by the hands, no error line, and every picture of :data:`VIEWS` with a real view in it.
 
 Exit codes: 0 passed; 1 failed; 2 bad arguments; 8 the package is above the size budget.
 """
@@ -157,6 +164,96 @@ def prepare(godot: Path = GODOT) -> int:
     return OK
 
 
+SIMULATED_SCENE = """[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://runtime_tests/simulated/SimulatedRun.cs" id="1"]
+
+[node name="SimulatedRun" type="Node3D"]
+script = ExtResource("1")
+"""
+
+
+def prepare_simulated(godot: Path = GODOT) -> int:
+    """Switch OpenXR on in ``godot`` as the Quest build does and add the scene that plays in the simulated headset."""
+    project = godot / "project.godot"
+    settings = sections((godot / "quest" / "settings.cfg").read_text(encoding="utf-8"))
+    extra = "\n".join(["[xr]", *settings["xr"]])  # the rest is for Android
+    project.write_text(merge_settings(project.read_text(encoding="utf-8"), extra), encoding="utf-8", newline="\n")
+    (godot / "simulated.tscn").write_text(SIMULATED_SCENE, encoding="utf-8", newline="\n")
+    print("godot quest: OpenXR on, simulated.tscn written")
+    return OK
+
+
+# --- check-simulated ----------------------------------------------------------------------------------------------
+
+VIEWS = (
+    "start-board",
+    "play-space",
+    "teleport",
+    "station",
+    "question",
+    "step-aimed",
+    "step-done",
+    "left-hand",
+    "pause-board",
+)
+"""The pictures of ``SimulatedRun.cs``, numbered in this order: ``01-start-board.png``."""
+PROOFS = {
+    r"^\[XR\] OpenXR on ": "the game found no OpenXR session",
+    r"^\[Sim\] rig XrRig, OpenXR runtime Monado": "the headset rig did not run on Monado's OpenXR",
+    r"^\[Sim\] controllers \S*/touch_controller and \S*/touch_controller\b": "the hands are not Touch controllers",
+    r"^\[Sim\] Start pressed": "Start was not pressed",
+    r"^\[Sim\] teleported in [1-9]": "no teleport",
+    r"^\[Sim\] step done: .* the right hand on ": "no step was done by a hand",
+    r"^\[Sim\] passed": "the run did not come to its end",
+    r"^\[Shutdown\] scene freed": "the game did not close cleanly",
+}
+"""What the log must hold, and what its absence means."""
+ERRORS = re.compile(
+    r"^(?:(?:SHADER |SCRIPT |USER )?ERROR\b.*|.*\[Sim\] FAILED.*"
+    r"|.*(?:Unhandled exception|Fatal error\.|Program crashed).*)$",
+    re.M,
+)
+PICTURE = re.compile(
+    r"^\[Sim\] picture (?P<name>\S+): \d+ x \d+, (?P<colours>\d+) colours, most common (?P<common>[\d.]+) %, "
+    r"right eye differs in (?P<differs>[\d.]+) %",
+    re.M,
+)
+MIN_COLOURS, MAX_COMMON, MIN_DIFFERS = 500, 60.0, 1.0
+"""A view has at least so many colours, no colour covers more of it, and the two eyes do not see the same, percent."""
+
+
+def simulated_problems(log: str, pictures: set[str]) -> list[str]:
+    """What is wrong with a run's ``log`` and the names of its ``pictures``; empty when it passed."""
+    problems = [f"error in the log: {line.strip()}" for line in ERRORS.findall(log)]
+    problems += [problem for pattern, problem in PROOFS.items() if not re.search(pattern, log, re.M)]
+    seen = {match["name"]: match for match in PICTURE.finditer(log)}
+    for number, view in enumerate(VIEWS, 1):
+        name = f"{number:02}-{view}"
+        if name not in seen or f"{name}.png" not in pictures:
+            problems.append(f"no picture {name}")
+            continue
+        colours, common = int(seen[name]["colours"]), float(seen[name]["common"])
+        if colours < MIN_COLOURS or common > MAX_COMMON:
+            problems.append(f"picture {name} is (nearly) empty: {colours} colours, one covers {common} %")
+        if float(seen[name]["differs"]) < MIN_DIFFERS:
+            problems.append(f"picture {name}: both eyes see the same")
+    return problems
+
+
+def check_simulated(folder: Path) -> int:
+    """Check ``log.txt`` and the pictures in ``folder``."""
+    log = (folder / "log.txt").read_text(encoding="utf-8", errors="replace")
+    pictures = {file.name for file in folder.glob("*.png") if file.stat().st_size > 0}
+    problems = simulated_problems(log, pictures)
+    for problem in problems:
+        print(f"godot quest: FAILED: {problem}", file=sys.stderr)
+    if problems:
+        return FAILED
+    print(f"godot quest: passed (headset rig on Monado, Start, teleport, a step, {len(VIEWS)} pictures)")
+    return OK
+
+
 # --- check-apk ----------------------------------------------------------------------------------------------------
 
 
@@ -228,13 +325,20 @@ def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json"
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="godot_quest.py", description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("prepare", help="plugin, OpenXR settings and export preset (changes the checkout: CI only)")
+    ready = sub.add_parser("prepare", help="plugin, OpenXR settings and export preset (changes the checkout: CI only)")
+    ready.add_argument("--simulated", action="store_true", help="only OpenXR and the scene for the simulated headset")
+    simulated = sub.add_parser("check-simulated", help="check the log and the pictures of the simulated headset")
+    simulated.add_argument("folder", type=Path)
     check = sub.add_parser("check-apk", help="check the contents of the exported package")
     check.add_argument("apk", type=Path)
     check.add_argument("--aapt2", required=True, help="aapt2 of the Android SDK's build-tools")
     args = parser.parse_args(argv)
     try:
-        return prepare() if args.command == "prepare" else check_apk(args.apk, args.aapt2)
+        if args.command == "prepare":
+            return prepare_simulated() if args.simulated else prepare()
+        if args.command == "check-simulated":
+            return check_simulated(args.folder)
+        return check_apk(args.apk, args.aapt2)
     except (QuestError, OSError) as error:
         print(f"godot quest: FAILED: {error}", file=sys.stderr)
         return FAILED
