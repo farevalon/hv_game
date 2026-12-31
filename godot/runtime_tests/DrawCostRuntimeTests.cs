@@ -43,10 +43,10 @@ namespace HvGame.RuntimeTests
         private const long TriangleBudget = 1_300_000, HighestTriangleBudget = 1_800_000;
 
         /// <summary>
-        /// What the largest board of play draws when it is due (<see cref="XrBoards.PlayFrames"/>), as the renderer counted it. The panels are 2D and
-        /// cannot be counted without a renderer: <see cref="TheRendererDrawsWhatWasCounted"/> checks that they stay below.
+        /// What the boards of play may draw together in the turn of the left hand's board, as the renderer counted it: 84, and a message (5) and the camera's
+        /// board (12) if they are new just then. The panels are 2D and cannot be counted without a renderer: <see cref="TheRendererDrawsWhatWasCounted"/> checks it.
         /// </summary>
-        private const int BoardDraws = 100;
+        private const int BoardDraws = 105;
 
         /// <summary>
         /// The same for what may be drawn in the frame of the camera's picture: a new message (measured 5) or the board that shows the picture (12). The left
@@ -566,9 +566,11 @@ namespace HvGame.RuntimeTests
         /// In the running game, asked at the rendering server: the left hand's board and the camera's picture are never drawn in one frame, each comes
         /// every fourth, and a new warning is on the board at once, whatever was due. godot-draw-cost.yml runs it with a renderer too.
         /// </summary>
-        [TestCase(Timeout = 120000)]
+        [TestCase(Timeout = 400000)] // software draws the camera's picture slowly
         public async Task TheHandsBoardAndTheCamerasPictureTakeTurns()
         {
+            RuntimeWorld.Tree.Root.Disable3D = true; // only the boards and the camera's picture matter
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             var pool = RuntimeWorld.Pool();
             var scene = await Scene.Of(pool.Cases.Take(5).ToList(), pool.Emergencies[0], "normal");
             var (rig, screen, game) = (scene.World.Headset!, scene.Screen, scene.Run.Game);
@@ -632,12 +634,23 @@ namespace HvGame.RuntimeTests
                 AssertThat(after.Any(d => d.Picture)).IsTrue();
                 AssertThat(after.Any(d => d.Hand && d.Picture)).IsFalse();
             }
+            Tell($"turns | a warning in each of eight phases was on the board in its own frame, after {clock.Elapsed.TotalSeconds:0} s");
+            for (var wait = 0; wait < 4; wait++) // a board that comes into view never shows its old picture first
+            {
+                screen.Hand.Show(false, due: false);
+                AssertThat(await Next()).IsEqual((true, false));
+                for (var i = 0; i < 4 + wait; i++)
+                {
+                    await Next();
+                }
+            }
             for (var i = 0; i < 40; i++) // the board makes way for the teleport and comes back
             {
                 var (h, p) = await Next(throws: i < 20);
                 AssertThat(h && p).IsFalse();
                 AssertThat(screen.Settled || h || p).IsTrue(); // it fades: drawn in every frame but the picture's
             }
+            Tell($"turns | the board made way and came back, after {clock.Elapsed.TotalSeconds:0} s");
             await scene.Leave();
         }
 
@@ -725,7 +738,7 @@ namespace HvGame.RuntimeTests
             Tell($"hands and boards' faces with the renderer's meshes: {hands.Draws} / {K(hands.Triangles)}");
             Tell($"boards, draw calls each: {string.Join(", ", most.Select(m => $"{m.Key} {m.Value}"))}");
             AssertThat(most["Hand"] > 5 && most["Messages"] > 0 && most.Keys.Count(k => k.StartsWith("Dialog ", StringComparison.Ordinal)) == 2).IsTrue(); // they were drawn
-            AssertThat(most["Hand"]).IsLessEqual(BoardDraws - most["Messages"]);
+            AssertThat(most["Hand"] + most["Messages"] + most["Finder"]).IsLessEqual(BoardDraws); // the small ones may be new in its frame
             AssertThat(most["Messages"] + most["Finder"]).IsLessEqual(SmallBoardDraws);
             // An open dialog comes on top, in every picture. The rules stand still then, so both together may reach the highest budget.
             AssertThat(most.Where(m => m.Key.StartsWith("Dialog ", StringComparison.Ordinal)).Max(m => m.Value)).IsLessEqual(HighestBudget - Budget);

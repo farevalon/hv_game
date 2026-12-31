@@ -121,9 +121,11 @@ namespace HvGame.Xr
             var game = _ui.Flow?.Game;
             var (message, news) = (_ui.Flow?.MessageShown, _ui.HudNews);
             _aside.Tick(dt, Throwing);
-            Turns.Tick(news != _news, message != _message, _aside.Moving, game?.Held == ViewfinderModel.Tool);
+            // A board that comes into view is news too: its picture is as old as its last turn.
+            var (onHand, onView) = (left != null && (_ui.Tasks.Visible || _hud.Visible), !open && (_ui.Message.Visible || Prompts));
+            Turns.Tick(news != _news || onHand && !Hand.Visible, message != _message || onView && !View.Visible, _aside.Moving, game?.Held == ViewfinderModel.Tool);
             (_message, _news) = (message, news);
-            View.Show(!open && (_ui.Message.Visible || Prompts), Turns.Message);
+            View.Show(onView, Turns.Message);
 
             Belt.Visible = game is { Finished: false } && _hud.Visible;
             if (game != null && Belt.Visible)
@@ -131,8 +133,8 @@ namespace HvGame.Xr
                 Belt.Show(game, _slot);
             }
             _ui.Tasks.Modulate = Belt.Modulate = Colors.White with { A = (float)_aside.Rest };
-            Over(Hand, XrBoards.Hand, left, _ui.Tasks.Visible || _hud.Visible, eyes, XrPlaces.LeftOutM + _aside.Share * XrAside.AsideM, Turns.Hand);
-            Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes, -XrPlaces.RightOutM, Turns.Finder);
+            Over(Hand, XrBoards.Hand, left, onHand, eyes, XrPlaces.LeftOutM + _aside.Share * XrAside.AsideM, Turns.Hand);
+            Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes, -XrPlaces.RightOutM, Turns.Finder || !Finder.Visible);
             MakeRoom(dt, head, ahead);
         }
 
