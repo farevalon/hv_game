@@ -657,6 +657,43 @@ namespace HvGame.RuntimeTests
             AssertThat(screen.OnHand(head.LookingAt(new Vector3(5, 1.6f, -5), Vector3.Up)) == null).IsTrue();
         }
 
+        /// <summary>T-520: at C01's barrier, which is on the ground right in front of the player.</summary>
+        [TestCase]
+        public async Task TheConeStaysSmallAndGoesWhenTheHandAimsAtTheTarget()
+        {
+            var pool = RuntimeWorld.Pool();
+            var world = AutoFree(WorldRoot.Build(RunPlan.For(pool, new[] { pool.Cases.Single(c => c.Id == "C01") }, null, 1), headset: true))!;
+            var (game, rig) = (world.Run.Game, world.Headset!);
+            rig.Input = () => default;
+            rig.Camera.Position = new Vector3(0, 1.65f, 0);
+            await RuntimeWorld.Add(world);
+            var ui = new UiRoot();
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!;
+            await RuntimeWorld.Add(screen);
+            ui.Attach(game, 1, null, new UserSettings(new XrSettings(new MemorySettingsStore())));
+            world.Connect(ui);
+            ui.Flow!.Start();
+            world.Actions.PlaceAt(world.Run.RouteStations[0]!);
+            rig.Recentre(); // the head over the feet
+            await RuntimeWorld.Frames(HeadTrack.SettleFrames + 4);
+            game.Answer(((HvGame.Rules.ChooseStep)game.Step!).Answer);
+            game.CloseQuestion();
+            var cone = world.Cues!.Cone;
+            AssertThat(await RuntimeWorld.Until(() => cone.Visible, 60)).IsTrue();
+            var target = ((HvGame.Rules.InteractStep)game.Step!).Target;
+            var place = game.Station!.Targets[target];
+            var eyes = rig.Camera.GlobalPosition;
+            var degrees = 2 * Mathf.RadToDeg(Mathf.Atan(cone.Scale.X * (float)RouteCues.ConeRadiusM / eyes.DistanceTo(cone.GlobalPosition)));
+            AssertThat(degrees).IsBetween(3f, (float)XrCone.LargestDeg + 1.5f); // nearer to the tip than the whole cone's middle
+            AssertThat(cone.GlobalPosition.Y - cone.Scale.Y * (float)RouteCues.ConeHeightM / 2 - (float)place.Y).IsBetween(0.2f, 0.4f); // the tip above the target
+
+            var area = RuntimeWorld.All<AimArea>(world).First(a => a.Hit?.Target == target);
+            var middle = RuntimeWorld.All<CollisionShape3D>(area)[0].GlobalPosition;
+            rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, eyes + new Vector3(0, -0.3f, 0)).LookingAt(middle, Vector3.Forward);
+            AssertThat(await RuntimeWorld.Until(() => rig.AimedHit?.Target == target, 60)).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => !cone.Visible, 120)).IsTrue();
+        }
+
         [TestCase]
         public async Task TheStartScreenHasTheHeadsetsOptionsAndDigits()
         {
