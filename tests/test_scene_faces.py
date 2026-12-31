@@ -20,11 +20,15 @@ import pytest
 from hv_game.scene_data import SCENE_PATH
 from tests.scene_shapes import NO_TURN, add, cross, placed, turned
 
-SCENE = json.loads(SCENE_PATH.read_text(encoding="utf-8"))
-SHAPES = SCENE["shapes"]
 SAME_PLANE_M = 2e-4
 LEAST_M2 = 1e-5
 AXES = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+@pytest.fixture(scope="module")
+def scene() -> dict:
+    """Read when the tests run, not when pytest collects them: the file may be written anew in between."""
+    return json.loads(SCENE_PATH.read_text(encoding="utf-8"))
 
 
 class Face(NamedTuple):
@@ -52,9 +56,9 @@ def middle(points):
 class Piece:
     """A drawn piece in the frame of its station, or of the site."""
 
-    def __init__(self, name, draw, *frames, look=None, shape=None):
+    def __init__(self, name, draw, shapes, *frames, look=None):
         self.name, self.look = name, look or draw["look"]
-        shape = shape or SHAPES[draw["shape"]]
+        shape = shapes[draw["shape"]]
         self.kind = shape["type"]
         flat = self.kind in ("box", "rounded_box", "panel", "plane")
         self.half = [v / 2 for v in (*shape["size"], 0.0)[:3]] if flat else []
@@ -123,7 +127,7 @@ def fighting(pieces: list[Piece]) -> set[str]:
     return found
 
 
-def station_pieces(station: dict, done: set[str]) -> list[Piece]:
+def station_pieces(station: dict, shapes: dict, done: set[str]) -> list[Piece]:
     groups = {g["id"]: g for g in station["groups"]}
     pieces = []
     for part in station["parts"]:
@@ -131,21 +135,21 @@ def station_pieces(station: dict, done: set[str]) -> list[Piece]:
         if part.get("hidden") or (group and group.get("hidden")):
             continue
         frames = [part, group] if group else [part]
-        pieces += [Piece(part["id"], d, *frames, look=part.get("look")) for d in part.get("draw") or ()]
-    pieces += [Piece(f"detail {d['shape']}", d) for d in station["details"]]
+        pieces += [Piece(part["id"], d, shapes, *frames, look=part.get("look")) for d in part.get("draw") or ()]
+    pieces += [Piece(f"detail {d['shape']}", d, shapes) for d in station["details"]]
     for link in station["connections"]:
         if link.get("until") not in done and (link.get("after") is None or link["after"] in done):
-            pieces += [Piece(link["name"], d) for d in link["draw"]]
-    pieces += [Piece(c["name"], d) for c in station["cables"]["pieces"] for d in c["draw"]]
+            pieces += [Piece(link["name"], d, shapes) for d in link["draw"]]
+    pieces += [Piece(c["name"], d, shapes) for c in station["cables"]["pieces"] for d in c["draw"]]
     for ladder in station["ladders"]:
         pose = ladder["raised" if ladder["target"] in done else "stored"]
-        pieces += [Piece("ladder", d, pose) for d in ladder["draw"]]
+        pieces += [Piece("ladder", d, shapes, pose) for d in ladder["draw"]]
     return pieces
 
 
-def problems(station: dict) -> list[str]:
+def problems(station: dict, shapes: dict) -> list[str]:
     station, done = copy.deepcopy(station), set()
-    found = {f"at first: {f}" for f in fighting(station_pieces(station, done))}
+    found = {f"at first: {f}" for f in fighting(station_pieces(station, shapes, done))}
     steps = station["effects"] + [{"target": ladder["target"], "changes": []} for ladder in station["ladders"]]
     for step in steps:
         done.add(step["target"])
@@ -155,31 +159,33 @@ def problems(station: dict) -> list[str]:
             thing.update({key: change[key] for key in ("at", "turn", "look") if key in change})
             if "shown" in change:
                 thing["hidden"] = not change["shown"]
-        found |= {f"after {step['target']}: {f}" for f in fighting(station_pieces(station, done))}
+        found |= {f"after {step['target']}: {f}" for f in fighting(station_pieces(station, shapes, done))}
     return sorted(found)
 
 
-@pytest.mark.parametrize("name", SCENE["stations"])
-def test_no_two_looks_share_a_plane_at_a_station(name):
-    assert problems(SCENE["stations"][name]) == []
+def test_no_two_looks_share_a_plane_at_a_station(scene):
+    found = {name: problems(station, scene["shapes"]) for name, station in scene["stations"].items()}
+    assert found and {name: faults for name, faults in found.items() if faults} == {}
 
 
-def test_no_two_looks_share_a_plane_on_the_site():
-    site = SCENE["site"]
-    pieces = [Piece(p["id"], d, p) for p in site["parts"] for d in p.get("draw") or ()]
-    pieces += [Piece(f"detail {d['shape']}", d) for d in site["details"]]
-    pieces += [Piece(f"sign {s['on']}", d, s) for s in site["signs"] for d in s["draw"]]
-    pieces += [Piece(c["name"], d) for c in SCENE["cables"]["pieces"] for d in c["draw"]]
+def test_no_two_looks_share_a_plane_on_the_site(scene):
+    site, shapes = scene["site"], scene["shapes"]
+    pieces = [Piece(p["id"], d, shapes, p) for p in site["parts"] for d in p.get("draw") or ()]
+    pieces += [Piece(f"detail {d['shape']}", d, shapes) for d in site["details"]]
+    pieces += [Piece(f"sign {s['on']}", d, shapes, s) for s in site["signs"] for d in s["draw"]]
+    pieces += [Piece(c["name"], d, shapes) for c in scene["cables"]["pieces"] for d in c["draw"]]
     assert len(pieces) > 200 and fighting(pieces) == set()
 
 
 def test_the_check_finds_a_post_that_is_flush_with_its_rail():
     def pair(post_depth, frame):
-        rail = {"type": "box", "size": [1.2, 0.1, 0.06]}
-        post = {"type": "box", "size": [0.06, 1.0, post_depth]}
+        shapes = {
+            "rail": {"type": "box", "size": [1.2, 0.1, 0.06]},
+            "post": {"type": "box", "size": [0.06, 1.0, post_depth]},
+        }
         return [
-            Piece("rail", {"look": "a", "at": [0, 0.95, 0]}, frame, shape=rail),
-            Piece("post", {"look": "b", "at": [0.55, 0.499, 0]}, frame, shape=post),
+            Piece("rail", {"look": "a", "shape": "rail", "at": [0, 0.95, 0]}, shapes, frame),
+            Piece("post", {"look": "b", "shape": "post", "at": [0.55, 0.499, 0]}, shapes, frame),
         ]
 
     half = math.sqrt(0.5)
