@@ -200,6 +200,50 @@ namespace HvGame.Tests
             Assert.AreEqual("#56B4E9", $"#{ColorUtility.ToHtmlStringRGB(ui.Signs.MarkPaint.GetColor("_EmissionColor"))}", "the edges around the aimed part");
         }
 
+        /// <summary>T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture.</summary>
+        [UnityTest]
+        public IEnumerator NothingInTheTaskPanelMovesOnArrival()
+        {
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            var panel = new TaskSidebar();
+            ui.Root.Add(panel);
+            var pool = runner.Game.Pool;
+            var (steps, changed) = (0, 0);
+            foreach (var kase in pool.Cases.Concat<HvGame.Rules.Case>(pool.Emergencies))
+            {
+                var station = new HvGame.Rules.StationData { Approach = new HvGame.Rules.FloorPoint(0, 0) };
+                var game = new HvGame.Rules.Game(pool, new[] { kase }, new[] { station }, 1, new HvGame.Rules.FloorPoint(0, 0));
+                var flow = new UiFlow(game, "", DesktopSettings.Current, listen: false);
+                for (game.StepIndex = 0; game.StepIndex < kase.Steps.Count; game.StepIndex++)
+                {
+                    float[] before = null;
+                    var words = "";
+                    foreach (var away in new[] { 6.0, 4.0, 1.0, 0.0, 6.0 })
+                    {
+                        panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(away, 0)), flow);
+                        yield return null;
+                        var places = new[] { "task-now-card", "task-title", "task-steps", "task-foot" }
+                            .SelectMany(name => new[] { panel.Q(name).worldBound.yMin, panel.Q(name).worldBound.yMax }).ToArray();
+                        Assert.Greater(places[1], places[0] + 20, "laid out");
+                        if (before != null)
+                        {
+                            CollectionAssert.AreEqual(before, places, $"{kase.Id} step {game.StepIndex + 1}, {away} m away");
+                        }
+                        before = places;
+                        var now = string.Join("|", panel.Q("task-help")[0].Query<Label>().ToList().Select(l => l.text));
+                        changed += words.Length > 0 && now != words ? 1 : 0;
+                        words = now;
+                    }
+                    steps++;
+                }
+            }
+            Assert.Greater(steps, 50);
+            Assert.Greater(changed, steps, "the line with the keys did change");
+        }
+
         // A batchmode Editor has no focused Game view and no devices: route all input to the game and add them.
         private void AddDevices()
         {
