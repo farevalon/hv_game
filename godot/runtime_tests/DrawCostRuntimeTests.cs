@@ -159,6 +159,14 @@ namespace HvGame.RuntimeTests
             }
         }
 
+        /// <summary>The other tests are on the desktop, and their root shows the world.</summary>
+        [AfterTest]
+        public void LeaveNothingBehind()
+        {
+            Wording.InHeadset = false;
+            RuntimeWorld.Tree.Root.Disable3D = false;
+        }
+
         private static float Turned(int i) => i * Mathf.Tau / Directions;
 
         /// <summary>Three routes with all twelve cases, and one with the five that <paramref name="heavy"/> names.</summary>
