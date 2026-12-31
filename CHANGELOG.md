@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: a smaller app, and the usage line from a worktree (T-535, T-542, T-391)
+
+- The Quest app is 109.4 MB instead of 117.2 MB. The 17 pictures of version 1 that this game never loads are no longer in it.
+- A picture that the game needs cannot get lost unnoticed: a test compares what the code loads with what stays out, the build compares it with the finished app, and the simulated headset plays without these pictures and fails if one is missing.
+- The hazard stripes on the barrier are compressed for the headset: 0.5 instead of 2 MiB of graphics memory. All pictures from files together need 10.5 instead of 12 MiB. Signs and texts are not touched.
+- The desktop game is as before. Its package holds the same unused pictures.
+- `scripts/usage.py` finds the sessions from a git worktree too. Without a session it warns and writes no line.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: the view in a simulated headset on GitHub, and how much the app has to draw (T-308, T-425, T-519, T-520, T-525 to T-530, T-533) ([#119](https://github.com/farevalon/hv_game/pull/119))
 
 The view:

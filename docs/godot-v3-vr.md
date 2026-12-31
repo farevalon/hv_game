@@ -267,6 +267,12 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries
 only, the game and the rules (with a minimum size), the current pool, and a manifest for the Quest 3 (`quest3|quest3s`).
 
+Pictures of version 1 that this game never loads stay out of the package (`exclude_filter` in `godot/quest/preset.cfg`). Three checks keep
+a needed one from getting lost: `godot/tests/QuestPackageTests.cs` compares the filter with what the code loads, `check-apk` compares it with
+the finished package, and the [simulated headset](#the-view-without-a-headset) plays without these pictures. If a model or picture is missing, the game writes
+`[Assets] missing: <file>` to its log, and that fails the simulated run. `prepare` also has the hazard stripes compressed for the headset.
+The desktop game's package is not changed: it still holds the unused pictures.
+
 [godot#109655](https://github.com/godotengine/godot/issues/109655) (a netstandard library referenced by an Android
 build) does not hit: `dotnet publish` with the exporter's arguments for `android-arm64` passes with the rules
 referenced unchanged (checked 2026-12-28).
@@ -381,9 +387,8 @@ performance overhead" ([Meta: Android development][mobile]). In ash up to 151 of
 not at the draw calls. On shadows Meta says "No shadow buffers, reflections, multi-camera setups" (same page) and that dynamic shadows "can have a huge impact on performance" ([Meta: art direction][art]): medium and low have none. The
 thermographic camera and the boards are such further cameras; in play they are drawn only every fourth picture. On smooth edges see the table above.
 
-**Textures**: 12 MiB from files. The 18 of the equipment and the ground are compressed for the headset (ETC2, not ASTC). Two for the hazard stripes and one for the toolbox are not, 2 MiB together. The game paints another 15 MiB while it starts, not
-compressed (sky 6, plants 4, volcano 2). The boards need 23 MiB and the picture of the shadows on the ground 16 MiB. Meta names no limit for this. `scripts/godot_textures.py <apk>` lists what is in the package; 17 more pictures in it
-are never loaded.
+**Textures**: 10.5 MiB from files. All of them are compressed for the headset (ETC2, not ASTC) except the toolbox's (128 × 128 pixels, 64 KiB). Signs and texts are not among them: the game draws those itself, sharp. It paints another 15 MiB while it starts, not
+compressed (sky 6, plants 4, volcano 2). The boards need 23 MiB and the picture of the shadows on the ground 16 MiB. Meta names no limit for this. `scripts/godot_textures.py <apk>` lists what is in the package.
 
 The count is `DrawCostRuntimeTests`, with the other tests in `godot.yml`. It fails if a view needs more than the project's **budget of 400 draw calls or 1.3 million triangles**, everything together, without a dialog. The budget is ours, not a limit
 of Meta's: the lower ends of Meta's medium range and of its triangles. The game has rules and a few rays but no moving bodies, so it does not calculate more than a medium one. With a reason written here it may be raised, to at most 600 and
