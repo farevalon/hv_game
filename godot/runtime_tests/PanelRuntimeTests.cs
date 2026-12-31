@@ -315,7 +315,7 @@ namespace HvGame.RuntimeTests
         /// </summary>
         [TestCase(false, "v2.0", "extreme_heat", "2 3 6 11", Timeout = 120000)]
         [TestCase(true, "", "extreme_heat", "8 22 23 28 32", Timeout = 120000)]
-        [TestCase(true, "", "thunderstorm", "8 32 42", Timeout = 120000)]
+        [TestCase(true, "", "thunderstorm", "35 37 41 48", Timeout = 120000)]
         public async Task AtEveryHeightTheTaskPanelFindsItsPlace(bool headset, string release, string weather, string seeds)
         {
             Wording.InHeadset = headset;
