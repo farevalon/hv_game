@@ -20,7 +20,8 @@ namespace HvGame.RuntimeTests
 {
     /// <summary>
     /// T-308: how much the Quest 3 app draws at every station and in every weather that adds something, counted from the scene
-    /// (<see cref="DrawCost"/>), and that it stays inside Meta's limits (docs/godot-v3-vr.md, The picture). Where CI has a renderer
+    /// (<see cref="DrawCost"/>), and that it stays inside this project's budget (docs/godot-v3-vr.md, How much is drawn). The stations are
+    /// played to their end by the rules, because signs, padlocks, earth leads and covers only appear then. Where CI has a renderer
     /// (godot-draw-cost.yml) the counts are compared with the renderer's own. Nothing here measures time: only the headset can.
     /// </summary>
     [TestSuite]
@@ -28,18 +29,18 @@ namespace HvGame.RuntimeTests
     public class DrawCostRuntimeTests
     {
         /// <summary>
-        /// Draw calls of one picture, all included. Meta's ranges for the Quest 3 are 700-1000 for a light, 400-600 for a medium and 200-300 for a
-        /// busy simulation (developers.meta.com/horizon/documentation/unity/unity-perf). This game has rules, a few rays and no moving bodies: a medium
-        /// one at most. The lower end of that range leaves room for what a count cannot see.
+        /// The project's budget for the draw calls of one picture, all included; not a limit of Meta's. Meta's ranges for the Quest 3 are 700-1000 for a
+        /// light, 400-600 for a medium and 200-300 for a busy simulation (developers.meta.com/horizon/documentation/unity/unity-perf). This game has rules,
+        /// a few rays and no moving bodies: a medium one at most. The budget is the lower end of that range, which leaves room for what a count cannot
+        /// see. With a reason written in the docs it may be raised, up to <see cref="HighestBudget"/>.
         /// </summary>
-        private const int MostDraws = 400;
+        private const int Budget = 400;
 
-        /// <summary>Triangles of one picture: the lower end of Meta's 1.3 to 1.8 million on the same page.</summary>
-        private const long MostTriangles = 1_300_000;
+        /// <summary>The upper end of the medium range: no budget goes above it. High, the player's own choice with live shadows, has all of it.</summary>
+        private const int HighestBudget = 600;
 
-        /// <summary>High is the player's own choice, with live shadows: the upper ends of the same ranges.</summary>
-        private const int MostDrawsOnHigh = 600;
-        private const long MostTrianglesOnHigh = 1_800_000;
+        /// <summary>The same for triangles: the lower and the upper end of Meta's 1.3 to 1.8 million on the same page.</summary>
+        private const long TriangleBudget = 1_300_000, HighestTriangleBudget = 1_800_000;
 
         /// <summary>
         /// What the largest board of play draws when it is due (<see cref="XrBoards.PlayFrames"/>), as the renderer counted it. The panels are 2D and
@@ -48,6 +49,16 @@ namespace HvGame.RuntimeTests
         private const int BoardDraws = 100;
 
         private const int Directions = 16;
+
+        /// <summary>The distance between the standing places that are tried all over the site, metres.</summary>
+        private const double GridM = 2;
+
+        /// <summary>The directions in which a view is compared with the renderer, besides the camera's picture.</summary>
+        private const int CompareDirections = 4;
+
+        /// <summary>The row of the table for these places.</summary>
+        private const string Anywhere = "anywhere inside the fence";
+
         private const float EyesM = 1.65f, HandsM = 1.2f, Down = -0.17f; // a glance 10 degrees down
         private static readonly string[] Weathers = { "normal", "heavy_rain", "thunderstorm", "snow", "volcanic_ash" }; // haze and extreme heat draw no more than normal weather
 
@@ -62,6 +73,7 @@ namespace HvGame.RuntimeTests
             public Camera3D Eyes = null!, Heat = null!;
             public List<Drawn> All = new();
             private HashSet<Node> _extras = new();
+            private List<Drawn> _world = new(), _heat = new();
 
             public RunPlan Run => World.Run;
 
@@ -85,6 +97,7 @@ namespace HvGame.RuntimeTests
                 }
                 run.Game.Equipped.Add(ViewfinderModel.Tool);
                 run.Game.Held = ViewfinderModel.Tool;
+                (run.Game.RouteTime, run.Game.EmergencyTime) = (1e6, 1e6); // counting takes longer than a shift
                 scene.Eyes = DrawCost.Probe(scene.World);
                 scene.Heat = DrawCost.Probe(scene.World, heat: true);
                 await RuntimeWorld.Frames(3);
@@ -113,6 +126,47 @@ namespace HvGame.RuntimeTests
                 var cues = World.Cues!;
                 _extras = All.Select(d => (Node)d.Node).Where(n => World.Headset!.IsAncestorOf(n) || Screen.IsAncestorOf(n) || cues.Beacon == n || cues.Cone == n).ToHashSet();
                 _extras.ExceptWith(All.Select(d => (Node)d.Node).Where(n => World.Headset!.Worker.IsAncestorOf(n))); // the body is not seen in the headset
+                _world = All.Where(d => d.Shown && (d.Layers & Eyes.CullMask) != 0 && !_extras.Contains(d.Node)).ToList();
+                _heat = All.Where(d => d.Shown && (d.Layers & Heat.CullMask) != 0).ToList();
+            }
+
+            /// <summary>
+            /// Plays on, by the rules' own steps, until station <paramref name="index"/> of the route is the current one (the number of stations: until
+            /// all are finished), and calls <paramref name="each"/> with the current station before its first and after every step.
+            /// </summary>
+            public async Task PlayTo(int index, Action<int>? each = null)
+            {
+                var game = Run.Game;
+                while (game.CaseIndex < index)
+                {
+                    var i = game.CaseIndex;
+                    each?.Invoke(i);
+                    while (!game.Results[i].Completed)
+                    {
+                        game.CompleteStep();
+                        await RuntimeWorld.Frames(1);
+                        Count();
+                        each?.Invoke(i);
+                    }
+                    if (i == game.Cases.Count - 1)
+                    {
+                        return; // the report would end the run
+                    }
+                    game.NextCase();
+                    await RuntimeWorld.Frames(3);
+                    Count();
+                }
+            }
+
+            /// <summary>Places all over the site where a player can stand, every <see cref="GridM"/> metres.</summary>
+            public IEnumerable<Vector3> Grid()
+            {
+                var mover = World.Actions.Mover;
+                var n = (int)(mover.Limit / GridM);
+                return from x in Enumerable.Range(-n, 2 * n + 1)
+                       from z in Enumerable.Range(-n, 2 * n + 1)
+                       where mover.IsFree(x * GridM, z * GridM)
+                       select new Vector3((float)(x * GridM), 0, (float)(z * GridM));
             }
 
             public Cost Extras() => All.Where(d => _extras.Contains(d.Node)).Aggregate(default(Cost), (sum, d) => sum + d.Colour);
@@ -137,13 +191,20 @@ namespace HvGame.RuntimeTests
             public Cost View(Vector3 feet, float yaw)
             {
                 Eyes.GlobalTransform = Pose(feet, yaw, EyesM);
-                return DrawCost.Seen(All, Eyes, d => !_extras.Contains(d.Node));
+                return DrawCost.Seen(_world, Eyes);
+            }
+
+            /// <summary>The things of <see cref="View"/>.</summary>
+            public IEnumerable<Drawn> InView(Vector3 feet, float yaw)
+            {
+                Eyes.GlobalTransform = Pose(feet, yaw, EyesM);
+                return DrawCost.InView(_world, Eyes);
             }
 
             public Cost HeatView(Vector3 feet, float yaw)
             {
                 Heat.GlobalTransform = Pose(feet, yaw, HandsM);
-                return DrawCost.Seen(All, Heat);
+                return DrawCost.Seen(_heat, Heat);
             }
 
             public Cost Shadows(QualityLevel level) => World.Sun.ShadowEnabled
@@ -195,101 +256,153 @@ namespace HvGame.RuntimeTests
 
         private static string K(long triangles) => (triangles / 1000.0).ToString("0", CultureInfo.InvariantCulture) + "k";
 
+        /// <summary>What one place costs at most: towards its station, in the worst direction, the camera's picture there, and what is added in every view.</summary>
+        private sealed class Row
+        {
+            public Cost At, Worst, Heat, Added;
+
+            /// <summary>The most one picture can take: all of it, and the largest board drawn anew in the same frame.</summary>
+            public Cost All => Worst + Heat + Added + new Cost(BoardDraws, 0);
+        }
+
+        /// <summary>The dearest view of all at low or medium quality, and what it is made of.</summary>
+        private sealed class Dearest
+        {
+            public long Value;
+            public List<string> Lines = new();
+
+            public void Try(long value, Func<IEnumerable<string>> lines)
+            {
+                if (value > Value)
+                {
+                    (Value, Lines) = (value, lines().ToList());
+                }
+            }
+        }
+
         [TestCase(Timeout = 540000)]
-        public async Task EveryViewStaysInsideMetasLimits()
+        public async Task EveryViewStaysInsideTheBudget()
         {
             var pool = RuntimeWorld.Pool();
-            var (weight, tooMuch, judged, highest) = (new Dictionary<string, int>(), new List<string>(), 0, 0);
+            var (weight, places) = (new Dictionary<string, int>(), int.MaxValue);
+            var (byDraws, byTriangles) = (new Dearest(), new Dearest());
+            var tooMuch = new List<string>();
             List<string>? heavy = null;
             foreach (var weather in Weathers)
             {
-                var rows = new SortedDictionary<string, Dictionary<QualityLevel, (Cost At, Cost Worst, Cost Heat, Cost Added)>>(StringComparer.Ordinal);
+                var rows = new SortedDictionary<string, Dictionary<QualityLevel, Row>>(StringComparer.Ordinal);
                 var route = 0;
                 foreach (var cases in Routes(pool, null).Append(null!))
                 {
                     heavy ??= cases == null ? weight.OrderByDescending(w => w.Value).ThenBy(w => w.Key, StringComparer.Ordinal).Take(5).Select(w => w.Key).ToList() : null;
                     var scene = await Scene.Of(cases ?? Routes(pool, heavy).Last(), pool.Emergencies[route++ % pool.Emergencies.Count], weather);
-                    var game = scene.Run.Game;
-                    foreach (var emergency in new[] { false, true })
+                    var (game, added) = (scene.Run.Game, default(Cost));
+                    var stations = scene.Places().ToList(); // the start, then the route
+
+                    void Judge(QualityLevel level, string name, Vector3 feet, float yaw, string when)
                     {
-                        if (emergency)
+                        var turns = Enumerable.Range(0, Directions).Select(i => scene.View(feet, yaw + Turned(i))).ToList();
+                        var heat = Enumerable.Range(0, Directions).Select(i => scene.HeatView(feet, yaw + Turned(i))).Aggregate(Cost.Most);
+                        var levels = rows.TryGetValue(name, out var known) ? known : rows[name] = new Dictionary<QualityLevel, Row>();
+                        var row = levels.TryGetValue(level, out var old) ? old : levels[level] = new Row();
+                        var here = new Row { At = turns[0], Worst = turns.Aggregate(Cost.Most), Heat = heat, Added = added };
+                        (row.At, row.Worst, row.Heat, row.Added) = (Cost.Most(row.At, here.At), Cost.Most(row.Worst, here.Worst), Cost.Most(row.Heat, heat), Cost.Most(row.Added, added));
+                        var all = here.All;
+                        string Where(int turn) => $"{weather} {level}, {when}, {name} ({feet.X:0.0}, {feet.Z:0.0}) towards {Mathf.PosMod(Mathf.RadToDeg(yaw + Turned(turn)), 360):0} deg, nearest "
+                            + $"{stations.Skip(1).MinBy(p => p.Feet.DistanceTo(feet)).Name}: {all.Draws} / {K(all.Triangles)} all together";
+                        if (level != QualityLevel.High)
                         {
-                            game.CaseIndex = game.EmergencyIndex - 1;
-                            game.NextCase();
-                            await RuntimeWorld.Frames(3);
+                            var (d, t) = (turns.FindIndex(c => c.Draws == here.Worst.Draws), turns.FindIndex(c => c.Triangles == here.Worst.Triangles));
+                            byDraws.Try(all.Draws, () => Parts(scene, feet, yaw + Turned(d)).Prepend($"most draw calls | {Where(d)}"));
+                            byTriangles.Try(all.Triangles, () => Parts(scene, feet, yaw + Turned(t)).Prepend($"most triangles | {Where(t)}"));
                         }
-                        foreach (var level in new[] { QualityLevel.Medium, QualityLevel.Low, QualityLevel.High })
+                        var (most, mostTriangles) = level == QualityLevel.High ? (HighestBudget, HighestTriangleBudget) : (Budget, TriangleBudget);
+                        if (all.Draws > most || all.Triangles > mostTriangles)
+                        {
+                            tooMuch.Add($"{weather} {level}, {when}, {name} ({feet.X:0.0}, {feet.Z:0.0}): {all.Draws} draw calls, {all.Triangles} triangles");
+                        }
+                    }
+                    void Station(int i) => Judge(QualityLevel.Medium, stations[i + 1].Name, stations[i + 1].Feet, stations[i + 1].Yaw, "in play");
+
+                    // The whole site at every quality, from all places.
+                    async Task Everywhere(string when)
+                    {
+                        foreach (var level in new[] { QualityLevel.Low, QualityLevel.High, QualityLevel.Medium })
                         {
                             await scene.Show(level);
-                            var added = scene.Extras() + scene.Shadows(level);
-                            foreach (var (name, feet, yaw, plan) in scene.Places().Where(p => p.Name.StartsWith("kiosk", StringComparison.Ordinal) == emergency))
+                            added = scene.Extras() + scene.Shadows(level);
+                            foreach (var (name, feet, yaw, _) in stations)
                             {
-                                var turns = Enumerable.Range(0, Directions).Select(i => scene.View(feet, yaw + Turned(i))).ToList();
-                                var heat = Enumerable.Range(0, Directions).Select(i => scene.HeatView(feet, yaw + Turned(i))).MaxBy(c => c.Draws);
-                                var worst = turns.MaxBy(c => c.Draws) with { Triangles = turns.Max(c => c.Triangles) };
-                                if (!rows.TryGetValue(name, out var row))
+                                Judge(level, name, feet, yaw, when);
+                            }
+                            if (level != QualityLevel.Low) // it draws no more than medium
+                            {
+                                var grid = scene.Grid().ToList();
+                                places = Math.Min(places, grid.Count);
+                                foreach (var feet in grid)
                                 {
-                                    rows[name] = row = new Dictionary<QualityLevel, (Cost, Cost, Cost, Cost)>();
-                                }
-                                var old = row.GetValueOrDefault(level);
-                                row[level] = (old.At.Draws > turns[0].Draws ? old.At : turns[0], old.Worst.Draws > worst.Draws ? old.Worst : worst,
-                                    old.Heat.Draws > heat.Draws ? old.Heat : heat, added);
-                                if (plan != null && !emergency && cases != null && weather == Weathers[0] && level == QualityLevel.Medium)
-                                {
-                                    var root = scene.World.Stations[scene.Run.RouteStations.ToList().IndexOf(plan)]!.Root;
-                                    weight[name.Split(' ')[0]] = scene.All.Where(d => d.Shown && (d.Layers & scene.Eyes.CullMask) != 0 && root.IsAncestorOf(d.Node)).Sum(d => d.Colour.Draws);
-                                }
-                                // The most one picture can take: the hands and boards, the largest board drawn anew and the camera's picture in the same frame.
-                                var all = worst + added + heat;
-                                var (draws, triangles) = (all.Draws + BoardDraws, all.Triangles);
-                                var (most, mostTriangles) = level == QualityLevel.High ? (MostDrawsOnHigh, MostTrianglesOnHigh) : (MostDraws, MostTriangles);
-                                judged++;
-                                highest = level == QualityLevel.High ? highest : Math.Max(highest, draws);
-                                if (draws > most || triangles > mostTriangles)
-                                {
-                                    tooMuch.Add($"{weather} {level} {name}: {draws} draw calls, {triangles} triangles");
+                                    Judge(level, Anywhere, feet, 0, when);
                                 }
                             }
-                            if (emergency && route == 1)
-                            {
-                                Largest(scene, weather, level);
-                            }
+                        }
+                    }
+
+                    await scene.Show(QualityLevel.Medium);
+                    added = scene.Extras();
+                    await scene.PlayTo(game.EmergencyIndex, Station);
+                    await Everywhere("emergency");
+                    await scene.PlayTo(game.Cases.Count, Station);
+                    AssertThat(game.Results.All(r => r.Completed)).IsTrue();
+                    await Everywhere("all finished");
+                    if (cases != null && weather == Weathers[0])
+                    {
+                        for (var i = 0; i < game.Cases.Count; i++)
+                        {
+                            var root = scene.World.Stations[i]!.Root;
+                            weight[game.Cases[i].Id] = i == game.EmergencyIndex ? 0
+                                : scene.All.Where(d => d.Shown && (d.Layers & scene.Eyes.CullMask) != 0 && root.IsAncestorOf(d.Node)).Sum(d => d.Colour.Draws);
                         }
                     }
                     await scene.Leave();
                 }
-                foreach (var (name, row) in rows)
+                foreach (var (name, levels) in rows)
                 {
-                    foreach (var (level, (at, worst, heat, added)) in row)
+                    foreach (var (level, row) in levels)
                     {
-                        Tell($"{weather} | {level} | {name} | at {at.Draws} / {K(at.Triangles)} | worst {worst.Draws} / {K(worst.Triangles)}, see-through {worst.SeeThrough} / {K(worst.SeeThroughTriangles)}, cut {worst.Cut}"
-                            + $" | heat {heat.Draws} / {K(heat.Triangles)} | hands, boards, shadows {added.Draws} / {K(added.Triangles)}"
-                            + $" | all {(worst + heat + added).Draws + BoardDraws} / {K((worst + heat + added).Triangles)}");
+                        Tell($"{weather} | {level} | {name} | at {row.At.Draws} / {K(row.At.Triangles)} | worst {row.Worst.Draws} / {K(row.Worst.Triangles)}, see-through {row.Worst.SeeThrough} / {K(row.Worst.SeeThroughTriangles)}, cut {row.Worst.Cut}"
+                            + $" | heat {row.Heat.Draws} / {K(row.Heat.Triangles)} | hands, boards, shadows {row.Added.Draws} / {K(row.Added.Triangles)} | all {row.All.Draws} / {K(row.All.Triangles)}");
                     }
                 }
+                AssertThat(rows.Count).IsEqual(1 + pool.Cases.Count + 1 + 1); // the start, the stations, the kiosk and the grid
+                AssertThat(rows.Values.All(levels => levels.Count >= 2)).IsTrue();
             }
-            Tell($"the heaviest five: {string.Join(" ", heavy!)}");
-            AssertThat(judged).IsEqual(Weathers.Length * 3 * 4 * 7); // three qualities, four routes, the start and six stations
-            AssertThat(highest).IsGreater(MostDraws / 2); // something was counted
-            AssertThat(tooMuch.Count).OverrideFailureMessage($"{tooMuch.Count} views above the limit: {string.Join("; ", tooMuch.Take(12))}").IsEqual(0);
+            Tell($"the heaviest five: {string.Join(" ", heavy!)}; at least {places} places on the grid");
+            byDraws.Lines.Concat(byTriangles.Lines).ToList().ForEach(Tell);
+            AssertThat(places).IsGreater(40);
+            AssertThat(byDraws.Value).IsGreater(Budget / 2); // something was counted
+            AssertThat(tooMuch.Count).OverrideFailureMessage($"{tooMuch.Count} views above the project's budget of {Budget} draw calls and {TriangleBudget} triangles (high: {HighestBudget} and {HighestTriangleBudget}). "
+                + $"Draw less, or raise the budget to at most {HighestBudget} and {HighestTriangleBudget} with the reason written in docs/godot-v3-vr.md. {string.Join("; ", tooMuch.Take(12))}").IsEqual(0);
         }
 
-        /// <summary>Tells what costs most in the whole world of <paramref name="scene"/>, by its parts.</summary>
-        private static void Largest(Scene scene, string weather, QualityLevel level)
+        /// <summary>What a view of <paramref name="scene"/> is made of: the film of ash or snow, then the largest parts of the world without it.</summary>
+        private static IEnumerable<string> Parts(Scene scene, Vector3 feet, float yaw)
         {
-            string Part(Drawn d)
+            string Part(Drawn d) => string.Join("/", scene.World.GetPathTo(d.Node).ToString().Split('/').Take(2));
+            var seen = scene.InView(feet, yaw).ToList();
+            var film = seen.Aggregate(default(Cost), (sum, d) => sum + d.Film);
+            var parts = seen.GroupBy(Part).Select(g => (Name: g.Key, Draws: g.Sum(d => d.Colour.Draws - d.Film.Draws), Triangles: g.Sum(d => d.Colour.Triangles - d.Film.Triangles))).ToList();
+            yield return $"part | the film on everything | {film.Draws} / {K(film.Triangles)}";
+            foreach (var whole in parts.GroupBy(p => p.Name.Split('/')[0]).OrderByDescending(g => g.Sum(p => p.Draws)).Take(12))
             {
-                var path = scene.World.IsAncestorOf(d.Node) ? scene.World.GetPathTo(d.Node).ToString() : "XrScreen/" + d.Node.Name;
-                return string.Join("/", path.Split('/').Take(2));
+                yield return $"part | {whole.Key} | {whole.Sum(p => p.Draws)} / {K(whole.Sum(p => p.Triangles))}";
             }
-            foreach (var part in scene.All.Where(d => d.Shown && (d.Layers & scene.Eyes.CullMask) != 0).GroupBy(Part)
-                .Select(g => (g.Key, Cost: g.Aggregate(default(Cost), (sum, d) => sum + d.Colour))).OrderByDescending(p => p.Cost.Draws).ThenByDescending(p => p.Cost.Triangles).Take(24))
+            foreach (var part in parts.OrderByDescending(p => p.Draws).Take(12).Union(parts.OrderByDescending(p => p.Triangles).Take(10)))
             {
-                Tell($"part | {weather} | {level} | {part.Key} | {part.Cost.Draws} / {K(part.Cost.Triangles)}");
+                yield return $"part of it | {part.Name} | {part.Draws} / {K(part.Triangles)}";
             }
-            foreach (var one in scene.All.Where(d => d.Shown && (d.Layers & scene.Eyes.CullMask) != 0).OrderByDescending(d => d.Colour.Triangles).Take(8))
+            foreach (var one in seen.OrderByDescending(d => d.Colour.Triangles - d.Film.Triangles).Take(8))
             {
-                Tell($"mesh | {weather} | {level} | {scene.World.GetPathTo(one.Node)} | {one.Colour.Draws} / {K(one.Colour.Triangles)}");
+                yield return $"mesh | {scene.World.GetPathTo(one.Node)} | {one.Colour.Draws - one.Film.Draws} / {K(one.Colour.Triangles - one.Film.Triangles)}";
             }
         }
 
@@ -337,11 +450,13 @@ namespace HvGame.RuntimeTests
         {
             if (!Renders)
             {
-                return; // godot-draw-cost.yml runs it with a renderer
+                Tell("not compared: no renderer"); // godot-draw-cost.yml runs it with one, and fails without the line at the end
+                return;
             }
             RuntimeWorld.Tree.Root.Disable3D = true; // only the probes' pictures matter
             var pool = RuntimeWorld.Pool();
-            var (draws, triangles, views, off, wrong) = (0L, 0L, 0, new List<string>(), (Draws: 0.0, Triangles: 0.0));
+            var (draws, triangles, views, shadowed, low, scenes) = (0L, 0L, 0, 0, 0, 0);
+            var (off, wrong) = (new List<string>(), (Draws: 0.0, Triangles: 0.0));
             async Task<(int Draws, long Triangles)> Rendered(Camera3D camera)
             {
                 var view = (SubViewport)camera.GetViewport();
@@ -354,54 +469,69 @@ namespace HvGame.RuntimeTests
                     Info(RenderingServer.ViewportRenderInfoType.Visible, RenderingServer.ViewportRenderInfo.PrimitivesInFrame)
                     + (long)Info(RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.PrimitivesInFrame));
             }
+            async Task Compare(Scene scene, string weather, QualityLevel level, string when, string name, Vector3 feet, float yaw)
+            {
+                foreach (var (heat, turn) in Enumerable.Range(0, CompareDirections).Select(i => (false, i * Mathf.Tau / CompareDirections)).Append((true, 0f)))
+                {
+                    var camera = heat ? scene.Heat : scene.Eyes;
+                    camera.GlobalTransform = Scene.Pose(feet, yaw + turn, heat ? HandsM : EyesM);
+                    scene.Count();
+                    var counted = DrawCost.Seen(scene.All, camera, d => !d.Idle);
+                    var drawn = await Rendered(camera);
+                    var view = $"{weather} {level}, {when}, {name}{(heat ? " heat" : $" +{Mathf.RadToDeg(turn):0} deg")}";
+                    if (scene.World.Sun.ShadowEnabled && !heat)
+                    {
+                        var most = counted + scene.Shadows(level);
+                        Tell($"live shadows | {view} | counted {counted.Draws} + at most {most.Draws - counted.Draws} | drawn {drawn.Draws} | triangles at most {K(most.Triangles)}, drawn {K(drawn.Triangles)}");
+                        AssertThat(drawn.Draws).IsLessEqual(most.Draws + 2);
+                        shadowed++;
+                        continue;
+                    }
+                    views++;
+                    draws += drawn.Draws;
+                    triangles += drawn.Triangles;
+                    low += counted.Draws < drawn.Draws || counted.Triangles < drawn.Triangles ? 1 : 0;
+                    if (counted.Draws != drawn.Draws || counted.Triangles != drawn.Triangles)
+                    {
+                        off.Add($"{view}: counted {counted.Draws} / {counted.Triangles}, drawn {drawn.Draws} / {drawn.Triangles}");
+                    }
+                    wrong = (Math.Max(wrong.Draws, Math.Abs(counted.Draws - drawn.Draws) / (double)drawn.Draws),
+                        Math.Max(wrong.Triangles, Math.Abs(counted.Triangles - drawn.Triangles) / (double)drawn.Triangles));
+                }
+            }
             foreach (var weather in Weathers)
             {
                 foreach (var cases in Routes(pool, null).Take(weather == "normal" ? 3 : 1))
                 {
-                    var scene = await Scene.Of(cases, pool.Emergencies[0], weather);
-                    foreach (var level in weather == "normal" && views == 0 ? new[] { QualityLevel.Low, QualityLevel.High, QualityLevel.Medium } : new[] { QualityLevel.Medium })
+                    var scene = await Scene.Of(cases, pool.Emergencies[scenes % pool.Emergencies.Count], weather);
+                    foreach (var when in new[] { "nothing done", "emergency", "all finished" })
                     {
-                        await scene.Show(level, drawn: true);
-                        foreach (var (name, feet, yaw, _) in scene.Places())
+                        await scene.PlayTo(when == "nothing done" ? 0 : when == "emergency" ? scene.Run.Game.EmergencyIndex : scene.Run.Game.Cases.Count);
+                        foreach (var level in scenes == 0 && when == "all finished" ? new[] { QualityLevel.Low, QualityLevel.High, QualityLevel.Medium } : new[] { QualityLevel.Medium })
                         {
-                            foreach (var (heat, turn) in new[] { (false, 0f), (false, Mathf.Pi), (true, 0f) })
+                            await scene.Show(level, drawn: true);
+                            foreach (var (name, feet, yaw, _) in scene.Places())
                             {
-                                var camera = heat ? scene.Heat : scene.Eyes;
-                                camera.GlobalTransform = Scene.Pose(feet, yaw + turn, heat ? HandsM : EyesM);
-                                scene.Count();
-                                var counted = DrawCost.Seen(scene.All, camera, d => !d.Idle);
-                                var drawn = await Rendered(camera);
-                                if (scene.World.Sun.ShadowEnabled && !heat)
-                                {
-                                    var most = counted + scene.Shadows(level);
-                                    Tell($"live shadows | {name} | counted {counted.Draws} + at most {most.Draws - counted.Draws} | drawn {drawn.Draws} | triangles at most {K(most.Triangles)}, drawn {K(drawn.Triangles)}");
-                                    AssertThat(drawn.Draws).IsLessEqual(most.Draws + 2);
-                                    continue;
-                                }
-                                views++;
-                                draws += drawn.Draws;
-                                triangles += drawn.Triangles;
-                                if (counted.Draws != drawn.Draws || counted.Triangles != drawn.Triangles)
-                                {
-                                    off.Add($"{weather} {level} {name}{(heat ? " heat" : turn > 0 ? " behind" : "")}: counted {counted.Draws} / {counted.Triangles}, drawn {drawn.Draws} / {drawn.Triangles}");
-                                }
-                                wrong = (Math.Max(wrong.Draws, Math.Abs(counted.Draws - drawn.Draws) / (double)drawn.Draws),
-                                    Math.Max(wrong.Triangles, Math.Abs(counted.Triangles - drawn.Triangles) / (double)drawn.Triangles));
+                                await Compare(scene, weather, level, when, name, feet, yaw);
                             }
                         }
                     }
-                    if (weather == "normal" && cases[0] == pool.Cases[0])
-                    {
-                        await Boards(scene);
-                    }
                     await scene.Leave();
+                    scenes++;
                 }
             }
-            Tell($"compared with the renderer ({RenderingServer.GetVideoAdapterName()}): {views} views, {draws} draw calls, {triangles} triangles; {off.Count} views differ, by at most {wrong.Draws:0.0 %} of the draw calls and {wrong.Triangles:0.0 %} of the triangles");
+            var own = await Scene.Of(pool.Cases.Take(5).ToList(), pool.Emergencies[0], "normal");
+            await Boards(own);
+            await own.Leave();
+            Tell($"compared with the renderer ({RenderingServer.GetVideoAdapterName()}): {views} views, {draws} draw calls, {triangles} triangles; {off.Count} views differ, {low} of them counted too low, by at most {wrong.Draws:0.0 %} of the draw calls and {wrong.Triangles:0.0 %} of the triangles");
             foreach (var one in off.Take(40))
             {
                 Tell($"differs | {one}");
             }
+            // Seven routes in three states and once more at low and high, seven places each; every view counts, none may be left out silently.
+            AssertThat(scenes).IsEqual(3 + Weathers.Length - 1);
+            AssertThat(views).IsEqual((scenes * 3 + 1) * 7 * (CompareDirections + 1) + 7);
+            AssertThat(shadowed).IsEqual(7 * CompareDirections);
             AssertThat(wrong.Draws).IsLess(0.03);
             AssertThat(wrong.Triangles).IsLess(0.03);
         }
@@ -447,8 +577,8 @@ namespace HvGame.RuntimeTests
             {
                 AssertThat(most[name]).OverrideFailureMessage($"{name}: {most[name]}").IsLessEqual(BoardDraws);
             }
-            // An open dialog comes on top, in every picture. The rules stand still then, so both together may reach the upper end of Meta's medium range.
-            AssertThat(most.Where(m => m.Key.StartsWith("Dialog ", StringComparison.Ordinal)).Max(m => m.Value)).IsLessEqual(MostDrawsOnHigh - MostDraws);
+            // An open dialog comes on top, in every picture. The rules stand still then, so both together may reach the highest budget.
+            AssertThat(most.Where(m => m.Key.StartsWith("Dialog ", StringComparison.Ordinal)).Max(m => m.Value)).IsLessEqual(HighestBudget - Budget);
         }
     }
 }

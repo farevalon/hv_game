@@ -13,6 +13,9 @@ namespace HvGame.RuntimeTests
     {
         public static Cost operator +(Cost a, Cost b) => new(a.Draws + b.Draws, a.Triangles + b.Triangles, a.SeeThrough + b.SeeThrough,
             a.SeeThroughTriangles + b.SeeThroughTriangles, a.Cut + b.Cut);
+
+        /// <summary>The dearer of two views, with the more triangles of both: they need not be the same view.</summary>
+        public static Cost Most(Cost a, Cost b) => (b.Draws > a.Draws ? b : a) with { Triangles = Math.Max(a.Triangles, b.Triangles) };
     }
 
     /// <summary>One thing the renderer draws: where it is and what it costs whenever a part of its box is in the view.</summary>
@@ -24,7 +27,8 @@ namespace HvGame.RuntimeTests
     /// <param name="Idle">It has no piece at the moment: sparks that wait, the arc of a teleport nobody aims.</param>
     /// <param name="Colour">Cost in the picture.</param>
     /// <param name="Shadow">Cost in one map of live shadows.</param>
-    internal sealed record Drawn(string Path, Node3D Node, Aabb Box, bool Everywhere, uint Layers, bool Shown, bool Idle, Cost Colour, Cost Shadow);
+    /// <param name="Film">The part of <paramref name="Colour"/> that is the film of ash or snow.</param>
+    internal sealed record Drawn(string Path, Node3D Node, Aabb Box, bool Everywhere, uint Layers, bool Shown, bool Idle, Cost Colour, Cost Shadow, Cost Film);
 
     /// <summary>
     /// Counts what Godot's Compatibility renderer draws for a view (T-308), from the scene and without a renderer, by the rules of
@@ -91,7 +95,7 @@ namespace HvGame.RuntimeTests
                 shapes[mesh] = triangles = Enumerable.Range(0, RenderingServer.MeshGetSurfaceCount(mesh)).Select(i => Triangles(RenderingServer.MeshGetSurface(mesh, i))).ToArray();
             }
             var idle = pieces == 0 || node is CpuParticles3D { Emitting: false };
-            var (colour, shadow) = (default(Cost), default(Cost));
+            var (colour, shadow, film) = (default(Cost), default(Cost), default(Cost));
             for (var i = 0; i < triangles.Length; i++)
             {
                 var all = triangles[i] * pieces;
@@ -100,6 +104,7 @@ namespace HvGame.RuntimeTests
                     var (clear, cut) = Look(material, node is Label3D);
                     colour += new Cost(1, all, clear ? 1 : 0, clear ? all : 0, cut ? 1 : 0);
                     shadow += !clear && node.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off ? new Cost(1, all) : default;
+                    film += node.MaterialOverlay != null && material == node.MaterialOverlay ? new Cost(1, all) : default;
                 }
             }
             if (colour.Draws == 0)
@@ -107,7 +112,7 @@ namespace HvGame.RuntimeTests
                 return null;
             }
             var own = node.CustomAabb.Size != Vector3.Zero ? node.CustomAabb : node.GetAabb();
-            return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), idle, colour, shadow);
+            return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), idle, colour, shadow, film);
         }
 
         private static long Triangles(Godot.Collections.Dictionary surface)
@@ -153,16 +158,29 @@ namespace HvGame.RuntimeTests
         };
 
         /// <summary>The renderer's test: a box is left out if it lies wholly outside one of the view's six sides.</summary>
-        public static bool Sees(IReadOnlyList<Plane> view, Aabb box) =>
-            !view.Any(p => p.DistanceTo(new Vector3(p.Normal.X > 0 ? box.Position.X : box.End.X, p.Normal.Y > 0 ? box.Position.Y : box.End.Y,
-                p.Normal.Z > 0 ? box.Position.Z : box.End.Z)) >= 0);
+        public static bool Sees(IReadOnlyList<Plane> view, Aabb box)
+        {
+            var (from, to) = (box.Position, box.End);
+            for (var i = 0; i < view.Count; i++)
+            {
+                var n = view[i].Normal;
+                if (n.X * (n.X > 0 ? from.X : to.X) + n.Y * (n.Y > 0 ? from.Y : to.Y) + n.Z * (n.Z > 0 ? from.Z : to.Z) >= view[i].D)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         /// <summary>What <paramref name="camera"/> sees of <paramref name="all"/> that is visible, with what is idle now but may start.</summary>
-        public static Cost Seen(IEnumerable<Drawn> all, Camera3D camera, Func<Drawn, bool>? only = null)
+        public static Cost Seen(IEnumerable<Drawn> all, Camera3D camera, Func<Drawn, bool>? only = null) =>
+            InView(all, camera, only).Aggregate(default(Cost), (sum, d) => sum + d.Colour);
+
+        /// <summary>The things <see cref="Seen"/> adds up.</summary>
+        public static IEnumerable<Drawn> InView(IEnumerable<Drawn> all, Camera3D camera, Func<Drawn, bool>? only = null)
         {
-            var view = camera.GetFrustum();
-            return all.Where(d => d.Shown && (d.Layers & camera.CullMask) != 0 && (only?.Invoke(d) ?? true) && (d.Everywhere || Sees(view, d.Box)))
-                .Aggregate(default(Cost), (sum, d) => sum + d.Colour);
+            var (view, layers) = (camera.GetFrustum(), camera.CullMask);
+            return all.Where(d => d.Shown && (d.Layers & layers) != 0 && (only?.Invoke(d) ?? true) && (d.Everywhere || Sees(view, d.Box)));
         }
 
         /// <summary>One map of the sun's live shadows with everything in it that casts one: the most it can be.</summary>

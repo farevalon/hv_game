@@ -6,9 +6,12 @@ name: Godot draw cost
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/quest-draw-cost]
     paths:
       - "godot/src/**"
+      - "godot/textures/**"
+      - "web/assets/**"
+      - "rules/**"
       - "godot/runtime_tests/DrawCost*"
       - "godot/runtime_tests/rendered.runsettings"
       - "godot/project.godot"
@@ -17,6 +20,9 @@ on:
   pull_request:
     paths:
       - "godot/src/**"
+      - "godot/textures/**"
+      - "web/assets/**"
+      - "rules/**"
       - "godot/runtime_tests/DrawCost*"
       - "godot/runtime_tests/rendered.runsettings"
       - "godot/project.godot"
@@ -89,6 +95,7 @@ jobs:
           export GODOT_BIN="$(readlink -f "$(command -v godot)")" HVGAME_DRAW_COST="$GITHUB_WORKSPACE/godot/build/draw-cost/compared.txt"
           xvfb-run -a -s "-screen 0 1280x720x24" timeout 1500 dotnet test HvGame.csproj --settings runtime_tests/rendered.runsettings \
             --filter "FullyQualifiedName~TheRendererDrawsWhatWasCounted"
+          grep "^compared with the renderer" build/draw-cost/compared.txt # a comparison that was skipped is an error
       - name: The numbers
         if: always()
         run: cat godot/build/draw-cost/*.txt

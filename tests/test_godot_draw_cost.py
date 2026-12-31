@@ -48,8 +48,11 @@ def test_the_workflow_counts_with_the_projects_godot_and_a_renderer():
     sdk = json.loads((ROOT / "godot" / "global.json").read_text(encoding="utf-8"))["msbuild-sdks"]["Godot.NET.Sdk"]
     assert flow["env"]["GODOT_VERSION"] == sdk
     assert flow["permissions"] == {"contents": "read"}
-    assert flow[True]["push"]["paths"] == flow[True]["pull_request"]["paths"]
+    paths = flow[True]["push"]["paths"]
+    assert paths == flow[True]["pull_request"]["paths"]
+    assert {"godot/src/**", "godot/textures/**", "web/assets/**", "rules/**", "cases/**"} <= set(paths)
     commands = "\n".join(step.get("run", "") for step in flow["jobs"]["godot-draw-cost"]["steps"])
     assert "rendered.runsettings" in commands and "ci.runsettings" in commands
+    assert 'grep "^compared with the renderer"' in commands  # red if the comparison was skipped
     settings = (ROOT / "godot" / "runtime_tests" / "rendered.runsettings").read_text(encoding="utf-8")
     assert "--rendering-driver opengl3" in settings and "--headless" not in settings
