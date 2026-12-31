@@ -302,6 +302,10 @@ namespace HvGame.Ui
             }
             Summary = null;
             Open(Dialog.None);
+            if (Wording.InHeadset && _game.Kase is { } over)
+            {
+                Messages.Drop(m => MessageAge.AfterStation(m, over));
+            }
             _game.NextCase();
         }
 
@@ -541,12 +545,29 @@ namespace HvGame.Ui
                 _question = null;
                 _picked = null;
                 _answer = null;
+                if (Wording.InHeadset && _game.Kase is { } kase)
+                {
+                    Messages.Drop(m => MessageAge.AfterQuestion(m, kase, _game.StepIndex));
+                }
                 _game.CloseQuestion();
             }
         }
 
+        // What was worn and said when the inventory opened. A message said since then is about what the player just did there.
+        private List<string> _worn = new List<string>();
+        private Message? _said;
+
         private void Open(Dialog dialog)
         {
+            if (Wording.InHeadset && Dialog == Dialog.Inventory && ReferenceEquals(Messages.Log.FirstOrDefault(), _said))
+            {
+                var changed = _worn.Except(_game.Equipped).Concat(_game.Equipped.Except(_worn)).ToList();
+                Messages.Drop(m => MessageAge.AfterInventory(m, _game, changed));
+            }
+            if (dialog == Dialog.Inventory)
+            {
+                (_worn, _said) = (_game.Equipped.ToList(), Messages.Log.FirstOrDefault());
+            }
             Dialog = dialog;
             PauseConfirm = PauseConfirm.None;
             _guard = dialog == Dialog.Report ? GuardSeconds : 0;

@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 Only in the VR app; the desktop game is unchanged.
 
-- A message keeps its time while a dialog hides it. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
+- A message keeps its time while a dialog hides it, unless the dialog has settled it, as "You need: gloves" once the gloves are on; warnings stay. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
 - The SCADA picture fills its board, and its smallest letters are one degree high instead of about two thirds.
 - The blue outline of a target close to the eyes is thin instead of centimetres thick.
 - The clocks have no pale symbol any more; the words below say which clock it is.

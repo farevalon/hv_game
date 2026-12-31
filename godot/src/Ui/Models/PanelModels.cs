@@ -342,6 +342,29 @@ namespace HvGame.Ui
             Current = new Message(text, KindOf(kind), Remaining, Current?.Station ?? 0);
         }
 
+        /// <summary>Drops the message shown, and the one that waits behind it, where <paramref name="outdated"/> says so (T-536).</summary>
+        public void Drop(Func<Message, bool> outdated)
+        {
+            if (Frozen)
+            {
+                return;
+            }
+            if (_after is { } waiting && outdated(waiting.Message))
+            {
+                _after = null;
+            }
+            if (Current is { } now && outdated(now))
+            {
+                Next();
+            }
+        }
+
+        private void Next()
+        {
+            (Current, Remaining) = _after is { } after ? (after.Message, after.Seconds) : (null, 0);
+            _after = null;
+        }
+
         /// <summary>Count down; hides the line when its time is up (never once frozen).</summary>
         public void Tick(double dt)
         {
@@ -352,8 +375,7 @@ namespace HvGame.Ui
             Remaining -= Math.Max(0, dt);
             if (Remaining <= 0)
             {
-                (Current, Remaining) = _after is { } after ? (after.Message, after.Seconds) : (null, 0);
-                _after = null;
+                Next();
             }
         }
 

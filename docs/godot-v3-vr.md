@@ -243,7 +243,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   a game over the view stays black and the report stands in it.
 - **The cone above a target** never looks wider than 7 degrees and goes while the hand aims at the target, which has its outline then (T-520, `XrCone`). The desktop's cone keeps its size.
 - **The blue outline** of the target is thinner the nearer it is: no bar looks thicker than half a degree from its nearest point (T-532, `BoxEdges.Thickness`).
-- **Messages** wait while a dialog hides them, so each has its whole time to be read. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
+- **Messages** wait while a dialog hides them, so each has its whole time to be read. What the dialog has settled does not come back (`MessageAge`): "You need: ..." once the item is on, the question once it is answered, a station's success after its
+  summary. A warning and the cause of an accident stay. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
   then where the player is (T-536).
 - **The SCADA picture** fills its board, and its smallest letters are one degree high (T-531, `ScadaPanel.Enlarge`). The kiosk's own screen in the scene stays as on the desktop.
 - **The thermographic camera's picture** is there as long as the camera is in the hand, at every station, as on the desktop: it shows the heat of the whole site, and another tool puts it away.
@@ -474,7 +475,7 @@ Note **yes**, **no** or a word for each line.
 | 5 | Take two steps, then push the left stick forward and let go | you walk; you jump to the ring. Could you read the distance while aiming close to your feet? |
 | 6 | Right stick left and right, five times | the turn is comfortable; 30° or 45°? (press the stick to change) |
 | 7 | Turn your head fast, look at the fence and at the far towers | nothing judders, tears or flickers |
-| 8 | **X**, take a tool and gloves, close; point at the left hand and pull the trigger | the tool is in the hand and lies right; both boards can be read |
+| 8 | **X**, take a tool, gloves and the arc suit, close; point at the left hand and pull the trigger | the tool is in the hand and lies right; both boards can be read; the sleeve of the suit follows your forearm (a few degrees beside it are fine) |
 | 9 | Finish the first station (testing the voltage tester, 4 steps); the panel at your left hand says what to do | trigger, grip and A do what the panel says |
 | 10 | Take the headset off, wait 5 seconds, put it on | the pause screen is open, and you stand where you were |
 | 11 | Hold the headset button until the view is centred again | you still stand in the same place |
