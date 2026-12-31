@@ -118,7 +118,8 @@ func _seen() -> Dictionary:
 		for part: Node in cues.get_children():
 			var thing := part as Node3D
 			if thing != null and thing.visible:
-				found[str(thing.name)] = _pixel(camera, thing.global_position)
+				var there := thing.global_position
+				found[str(thing.name)] = [_pixel(camera, there), [there.x, there.y, there.z]]
 	if not _dialog:
 		return found
 	var face := _boards.get_node("Dialogs/Face") as MeshInstance3D

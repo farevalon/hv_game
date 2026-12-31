@@ -162,8 +162,8 @@ class Controls:
 
     def take(self, news: dict) -> None:
         """One report of the game's window: ``active``, ``keys`` (down now or since the last report), ``dx``, ``dy``,
-        ``wheel``, ``dialog`` (one is open), ``depth`` (how far ahead the thing in the middle or under the pointer is, 0: nothing);
-        of a free pointer ``pointer`` (what it did, in order) and the window's ``size``.
+        ``wheel``, ``dialog`` (one is open), ``depth`` (how far ahead the thing in the middle or under the pointer is,
+        0: nothing); of a free pointer ``pointer`` (what it did, in order) and the window's ``size``.
         """
         if not news.get("active"):
             self.release()
