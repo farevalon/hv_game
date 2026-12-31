@@ -49,10 +49,10 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 | **Unity** | [Version 4.0.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v4.0.1/HV-Safety-Trainer-4.0.1-Unity-Windows.zip) (48 MB).<br>Needs a PC with 64-bit Windows | planned |
 | **Unreal** | Version 5.0.0 for Linux: private, no download | planned |
 
-The links work without a GitHub account. Unzip the whole file (right-click, *Extract All*), then double-click **Play HV Safety Trainer**. Nothing is installed, and the game sends nothing.
+The links work without a GitHub account. Unzip the whole file (right-click, *Extract All*), then double-click **Play HV Safety Trainer**. Nothing is installed, and the game sends nothing. The VR zip is different: open **1 READ FIRST** in it before anything else.
 The programs are not signed: if Windows shows "Windows protected your PC" and the file came from a link in this table, click **More info**, then **Run anyway**.
 
-**Godot 3.3.0 and older can freeze** on the way to a station, most often in extreme heat. Please use 3.3.1.
+**Godot 3.3.0 and older can freeze** on the way to a station, most often in extreme heat. Please use 3.3.1. Machines at GitHub have played 3.3.1 and 4.0.1 on Windows to the report; no person has tried them there yet.
 
 Linux builds, keys and known limits: [user guide](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-desktop). In the browser nothing has to be downloaded: see **Play** above.
 
