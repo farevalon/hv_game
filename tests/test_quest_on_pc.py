@@ -316,13 +316,17 @@ def test_a_click_means_what_was_under_the_pointer_then():
     assert player.right_hand().trigger == 0 and player.right_hand().turn != hand.turn
 
 
-@pytest.mark.parametrize("apart", [0.4, 0.2, 0.1])
-def test_each_of_many_fast_clicks_is_a_pull_of_its_own(apart):
+@pytest.mark.parametrize(("remote", "apart"), [(True, 0.4), (True, 0.2), (True, 0.1), (False, 0.4), (False, 0.2)])
+def test_each_of_many_fast_clicks_is_a_pull_of_its_own(remote, apart):
     """The game ignores a pull for half a second after a dialog has changed (T-546, ``XrControls.QuietSeconds``). So an
     impatient player's next click must be a new pull, never the rest of an ignored one."""
-    player, pulls, before = controls.Controls(remote=True), 0, 0
+    player, pulls, before = controls.Controls(remote=remote), 0, 0
     for _ in range(8):
-        _remote(("press", 700, 500), ("release", 700, 500, 1.5), player=player)
+        if remote:
+            _remote(("press", 700, 500), ("release", 700, 500, 1.5), player=player)
+        else:
+            player.take({"active": True, "keys": ["MouseLeft"]})
+            player.take({"active": True, "keys": []})
         for _ in range(round(apart / 0.01)):
             player.step(0.01)
             now = player.right_hand().trigger
@@ -331,7 +335,7 @@ def test_each_of_many_fast_clicks_is_a_pull_of_its_own(apart):
 
 
 def test_the_game_has_the_names_that_the_input_looks_for():
-    """``window_input.gd`` finds the game's nodes by name; one that is not there would only leave a dialog unreachable."""
+    """``window_input.gd`` finds the nodes by name; if one is missing, a dialog is out of reach, without an error."""
     script = (SCRIPTS / "window_input.gd").read_text(encoding="utf-8")
     code = {
         name: (ROOT / "godot" / "src" / name).read_text(encoding="utf-8")
