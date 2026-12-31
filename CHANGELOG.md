@@ -8,11 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Godot VR: how much the Quest 3 app has to draw (T-308, preparation)
 
-- Draw calls and triangles are counted for the start, all 12 stations and the kiosk, in normal weather, heavy rain, thunderstorm, snow and ash, at low, medium and high quality. At medium, as the app starts, a view needs at most
-  383 draw calls and 448,000 triangles. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles. So nothing in the game was changed.
+- Draw calls and triangles are counted for the start, all 12 stations, the kiosk and a grid of places inside the fence, in normal weather, heavy rain, thunderstorm, snow and ash, at low, medium and high quality, while the stations are played to
+  their end. At medium, as the app starts, without a dialog: from the start and each station's approach at most 383 draw calls and 459,000 triangles; anywhere inside the fence at most 452 and 528,000 (ash, near a corner of the fence). With the
+  inventory open 477 and 546 draw calls. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles; an older page of Meta's names 50,000 triangles, far less than the app has.
   [The table](https://farevalon.github.io/hv_game/godot-v3-vr/) is on the page of the VR app.
 - This is counted, not measured on a headset. Whether the app reaches 72 pictures a second stays open until the first try.
-- A test fails if a view goes above 400 draw calls or 1.3 million triangles. A new CI job compares the count with what Godot's renderer draws: 165 of 175 views were equal, the others one draw call apart.
+- A test fails if a view goes above this project's own budget of 400 draw calls or 1.3 million triangles. **It fails now**, in ash, snow and a thunderstorm; nothing in the game was changed yet. A new CI job compares the count with what Godot's
+  renderer draws: 725 of 777 views were equal, the others one or two draw calls apart.
 - `scripts/godot_textures.py` lists the pictures in the Quest package and whether they are compressed.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
