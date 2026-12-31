@@ -126,6 +126,20 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void ANarrowGapIsBetterThanACoveredPlace()
+        {
+            var boxes = Boxes(400, 2, 300); // from 150 to 550
+            var place = new FreePlace();
+            var sides = new[] { new Area(-800, -900, 163, 1200), new Area(576, -900, 1500, 1200) }; // 413 between them
+            for (var i = 0; i < 72; i++)
+            {
+                place.Tick(Frame, boxes, sides, (350, 0));
+                Assert.That(place.Kept, Is.EqualTo(2));
+                Assert.That(place.Offset.X, Is.EqualTo(20));
+            }
+        }
+
+        [Test]
         public void TheyComeAlongWhenThePlayerLooksSomewhereElse()
         {
             var boxes = Boxes(300, 2, 300);

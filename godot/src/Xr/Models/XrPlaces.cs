@@ -98,6 +98,9 @@ namespace HvGame.Xr
         /// <summary>A new place has this much air around it, so that a small move of a hand does not take it.</summary>
         public const double Air = 16;
 
+        /// <summary>The air in a narrow gap: still better than a place that something covers.</summary>
+        public const double Tight = 4;
+
         /// <summary>So long the first place must be free before they go back to it, seconds.</summary>
         public const double BackAfter = 1.5;
 
@@ -189,8 +192,10 @@ namespace HvGame.Xr
 
         private void Search(ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, (double X, double Y) gaze)
         {
-            for (Kept = blocked.Length; Kept >= 0; Kept--) // without the least important one, if there is no place for all
+            for (var turn = 0; turn < 2 * blocked.Length + 1; turn++) // without the least important one, if there is no place for all
             {
+                Kept = blocked.Length - turn / 2;
+                var air = turn % 2 == 0 ? Air : Tight;
                 var (best, found) = (double.MaxValue, false);
                 for (var y = -MostY; y <= MostY; y += Step)
                 {
@@ -198,7 +203,7 @@ namespace HvGame.Xr
                     {
                         var far = Unseen(boxes, (x, y), gaze);
                         var cost = x * x + y * y + 10 * far;
-                        if (cost < best && (Kept == 0 || far < SeenMore * SeenMore) && Clear(boxes, blocked[..Kept], (x, y), Air))
+                        if (cost < best && (Kept == 0 || far < SeenMore * SeenMore) && Clear(boxes, blocked[..Kept], (x, y), air))
                         {
                             (best, found, Goal) = (cost, true, (x, y));
                         }

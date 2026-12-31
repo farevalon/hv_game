@@ -117,6 +117,9 @@ namespace HvGame.Ui
     {
         private const float MostText = 620; // about 70 characters: longer lines are hard to read
 
+        /// <summary>In the headset a text is only so wide, that it has room between the boards at the hands (T-530), but wider rather than longer than so many lines.</summary>
+        private const float AloneText = 400, AloneLines = 6;
+
         private readonly Label _kind = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "text", false));
         private readonly Label _lead = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody));
         private readonly Label _rest = UiTheme.Label("", UiTheme.FontBody);
@@ -187,7 +190,14 @@ namespace HvGame.Ui
             {
                 return;
             }
-            var gap = _alone ? Size.X : Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
+            if (_alone)
+            {
+                var narrow = System.Math.Clamp((UiTheme.TextWidth(_lead) + UiTheme.TextWidth(_rest)) / AloneLines, AloneText, MostText);
+                UiTheme.FitWidth(_lead, narrow);
+                UiTheme.FitWidth(_rest, narrow);
+                return;
+            }
+            var gap = Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
             var most = System.Math.Clamp(gap - 8 - 2 * UiTheme.SpaceM, 200, MostText);
             UiTheme.FitWidth(_lead, most);
             UiTheme.FitWidth(_rest, most);
