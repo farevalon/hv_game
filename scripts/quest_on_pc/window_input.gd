@@ -85,7 +85,8 @@ func _process(_delta: float) -> void:
 
 
 ## A window shows less than a headset, and nobody turns the head to look for a dialog: it stands before the eyes when it
-## opens, and comes round again as soon as its buttons could be outside the picture (the game itself waits for 75 degrees).
+## opens. With a free pointer it also comes round again as soon as its buttons could be outside the picture (the game itself
+## waits for 75 degrees). Not with a captured mouse: that points with the view, and would push the button away from itself.
 func _keep_dialog_in_sight() -> void:
 	if not is_instance_valid(_boards):  # a new run builds a new world
 		_boards = get_tree().root.find_child("XrScreen", true, false)
@@ -98,7 +99,8 @@ func _keep_dialog_in_sight() -> void:
 		var to := camera.global_transform.affine_inverse() * board.global_position
 		var aside := rad_to_deg(absf(atan2(to.x, -to.z)))
 		var above := rad_to_deg(absf(atan2(to.y, Vector2(to.x, to.z).length())))
-		if not _dialog or aside > DIALOG_ASIDE.x or above > DIALOG_ASIDE.y or to.length() > DIALOG_FAR_M:
+		var lost := aside > DIALOG_ASIDE.x or above > DIALOG_ASIDE.y or to.length() > DIALOG_FAR_M
+		if not _dialog or (_remote and lost):
 			var eyes := camera.global_position
 			board.call("Face", eyes - camera.global_basis.z.normalized() * DIALOG_M, eyes)
 	_dialog = open
@@ -133,7 +135,10 @@ func _seen() -> Dictionary:
 				continue
 			var unit := button.get_global_rect().get_center() / Vector2(view.size_2d_override) - Vector2(0.5, 0.5)
 			var wide: Vector2 = (face.mesh as QuadMesh).size
-			found["buttons"].append([str(button.get("text")), str(button.name), _pixel(camera, face.global_transform * Vector3(unit.x * wide.x, -unit.y * wide.y, 0))])
+			var words := [str(button.get("text"))]
+			for label: Label in button.find_children("*", "Label", true, false):  # a card of the equipment, with its "ON"
+				words.append(label.text)
+			found["buttons"].append([" ".join(words).strip_edges(), str(button.name), _pixel(camera, face.global_transform * Vector3(unit.x * wide.x, -unit.y * wide.y, 0))])
 	return found
 
 

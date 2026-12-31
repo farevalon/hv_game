@@ -312,7 +312,7 @@ no administrator rights. Nothing is installed on the system: everything is in on
 1. **The simulated headset.** `scripts/quest_on_pc/setup.sh <folder>` puts a small Ubuntu 26.04 with [Monado][monado] 25.0 into `<folder>/root`. All of it comes from Ubuntu's servers, with the signatures checked.
 2. **The game.** Start the workflow *Godot Quest on a PC* on GitHub (about 2 minutes) and unpack its artifact `godot-quest-on-pc` into `<folder>/game`. It is the Linux game with OpenXR switched on.
 3. **Play.** `scripts/quest_on_pc/play.sh <folder>`, or with a fixed route `scripts/quest_on_pc/play.sh <folder> -- --seed=7`. Two windows open: the picture (the left eye) and beside it the list of keys. **Click the picture** to play.
-   Close one of the windows to end everything.
+   Close one of the two windows, or press Ctrl+C in the terminal, to end everything.
 
 | Mouse and keys | In the headset |
 |---|---|
@@ -345,7 +345,7 @@ VNC and similar programs say where the pointer is, not how far it moved. With a 
 
 Letters are meant by their place on a US keyboard. When the game's window loses the focus, every button is let go, without a jump or a choice.
 
-**Options of `play.sh`:** `--screen 2560x1440` for another screen size; `--mesa` for a graphics chip that is not from NVIDIA; `--no-sound`; `--picture monado` shows Monado's own window with both eyes (click the small picture then), `--picture null` is the way out if Monado
+**Options of `play.sh`:** `--screen 2560x1440` for another screen size; `--mesa` for a graphics chip that is not from NVIDIA; `--no-sound`; `--picture monado` shows Monado's own window with both eyes (click the small picture then; Monado's window ignores its close button, so end with one of the other two), `--picture null` is the way out if Monado
 cannot open a window on the graphics card (20 pictures a second at most). `--software` needs neither screen nor graphics card: it presses the keys by itself and saves pictures, but is very slow. Every start writes its logs to a folder of its own
 in `<folder>/logs`.
 
@@ -359,7 +359,7 @@ type passwords while it runs if you want to be sure.
 **What it shows:** the app on real OpenXR with the bindings of the Touch controllers, all buttons, the boards, the hands, the teleport, and with `--picture monado` both eyes.
 
 **What it does not show:** speed on the Quest, comfort, how sharp and how large things look in the headset, vibration, how a hand feels at a real controller, the Quest's own system, and the Android package. For these you need the headset. A window shows less than the headset, so here
-a dialog opens in the middle of the picture and comes round again as soon as you look 25 degrees past it (75 in the headset), and a double click on it counts once. The mouse also makes it
+a dialog opens in the middle of the picture, and a double click on it counts once. With `--mouse remote` it also comes round again as soon as you look 25 degrees past it (75 in the headset). The mouse also makes it
 easier than it is: a real hand trembles, and a real room has walls after two or three metres.
 
 ## The picture

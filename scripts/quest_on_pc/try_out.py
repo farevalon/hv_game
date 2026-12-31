@@ -4,13 +4,15 @@ By default the mouse is a remote desktop's (``Remote``): absolute places of the 
 x11vnc does with a viewer's mouse. ``--mouse capture`` tries the captured mouse with relative movements.
 xdotool presses what a player would press in the game's window, so everything takes part: ``window_input.gd``,
 ``bridge.py``, Monado and the game's OpenXR. Software drawing shows about one picture a second, so it waits for
-pictures (``bridge.py`` counts them), not for seconds. It saves a numbered picture after each step in ``/logs``; a
-person looks at them. At the end it closes the list of keys, and ``session.py`` ends the rest.
+pictures (``bridge.py`` counts them), not for seconds. The game says which board is open and where its buttons are
+(``seen.json``), and a step without its effect ends the try-out with code 1. It saves a numbered picture after each step
+in ``/logs``; a person looks at them too. At the end it closes the list of keys, and ``session.py`` ends the rest.
 """
 
 from __future__ import annotations
 
 import ctypes
+import json
 import math
 import os
 import subprocess
@@ -21,13 +23,9 @@ from pathlib import Path
 from controls import HEAD_M, LOOK_PER_PIXEL, picture_scale
 
 GAME, KEYS = "HV Safety Trainer", "Quest view: keys"
-START = (-198, 203)
-"""From the start pose to the button Start, in pixels of mouse movement (at 0.0022 rad each)."""
-TOOL, SECOND_TOOL = (51, 92), (-46, 92)
-"""From straight ahead to two tools beside each other on the equipment board."""
-START_AT, TOOL_AT, SECOND_TOOL_AT, CLOSE_AT = (-0.466, -0.53), (0.112, -0.205), (-0.101, -0.205), (-0.357, -0.47)
-"""The same, and the button Close of that board, as tangents from the picture's middle: to the right and up."""
-COUNT = Path("/tmp/run/pictures")
+TOOL, SECOND_TOOL = "HV voltage detector", "Two-pole voltage tester"
+"""Words on two cards of the equipment board."""
+COUNT, SEEN = Path("/tmp/run/pictures"), Path("/tmp/run/seen.json")
 PATIENCE_S = 120
 
 
@@ -50,6 +48,42 @@ def wait(pictures: int) -> None:
         if time.monotonic() > end:
             sys.exit(f"no {pictures} pictures in {PATIENCE_S} s")
         time.sleep(0.1)
+
+
+def seen() -> dict:
+    """What the game says about its picture: the open board and the places of its buttons (``window_input.gd``)."""
+    while True:
+        try:
+            return json.loads(SEEN.read_text())
+        except (OSError, ValueError):  # not there yet, or just being written
+            time.sleep(0.05)
+
+
+def button(word: str) -> tuple[str, float, float]:
+    """The words on a button of the open board, and its place in the window."""
+    now = seen()
+    for words, _, place in now.get("buttons", []):
+        if words.startswith(word):
+            return (words, *place)
+    sys.exit(f"no button '{word}' on '{now.get('panel')}': {[words for words, *_ in now.get('buttons', [])]}")
+
+
+def expect_board(name: str, what: str) -> None:
+    """The board ``name`` is open now or soon ("": none)."""
+    goal = state()[0] + 12
+    while seen().get("panel", "") != name:
+        if state()[0] > goal:
+            sys.exit(f"{what}: the open board is '{seen().get('panel')}', not '{name}'")
+        time.sleep(0.1)
+    print(f"ok: {what}", flush=True)
+
+
+def expect_on(word: str) -> None:
+    """The equipment's card says that it is worn or carried."""
+    wait(2)
+    if "ON" not in button(word)[0].split():
+        sys.exit(f"the click on '{word}' had no effect: '{button(word)[0]}'")
+    print(f"ok: '{word}' is taken", flush=True)
 
 
 class _Message(ctypes.Structure):
@@ -94,6 +128,10 @@ class TryOut:
         self.count = 0
         self.began = time.monotonic()
         self.window = tool("search", "--sync", "--onlyvisible", "--name", f"^{GAME}$").splitlines()[0]
+        found = dict(line.split("=") for line in tool("getwindowgeometry", "--shell", self.window).splitlines())
+        self.left, self.top, *self.size = (int(found[name]) for name in ("X", "Y", "WIDTH", "HEIGHT"))
+        view = tuple(float(n) for n in os.environ["HVGAME_XR_VIEW"].split("x"))
+        self.scale = picture_scale(self.size, view)
 
     def picture(self, name: str) -> None:
         self.count += 1
@@ -111,6 +149,16 @@ class TryOut:
     def look(self, right: int, down: int) -> None:
         tool("mousemove_relative", "--sync", "--", str(right), str(down))
         wait(6)
+
+    def look_at(self, word: str) -> None:
+        """Turns until the button is in the middle of the picture, where a captured mouse points."""
+        for _ in range(8):
+            _, x, y = button(word)
+            aside, down = x - self.size[0] / 2, y - self.size[1] / 2
+            if math.hypot(aside, down) < 12:
+                return
+            self.look(*(round(math.atan(way / self.scale) / LOOK_PER_PIXEL) for way in (aside, down)))
+        sys.exit(f"the view does not reach the button '{word}': it stays {aside:.0f}, {down:.0f} pixels away")
 
     def hold(self, key: str, name: str) -> None:
         """A picture while the key is down."""
@@ -139,21 +187,23 @@ class TryOut:
         wait(12)  # the start screen; behind it every material is drawn once
         self.picture("start")
         self.click_window()
-        self.look(*START)
+        self.look_at("Start")
         self.picture("aim-at-start")
         self.button(1, "started")
-        self.look(-START[0], -START[1])
-        self.picture("playing")
+        expect_board("", "Start starts the run")
+        self.press("r", "playing")
         self.press("w", "walked", pictures=8)
         self.hold("space", "jump-aimed")
         self.picture("jumped")
         self.press("i", "equipment-X")
-        self.look(*TOOL)
-        self.button(1, "tool-taken")
-        self.look(SECOND_TOOL[0] - TOOL[0], 0)
-        self.button(1, "second-tool-taken")
-        self.look(-SECOND_TOOL[0], -SECOND_TOOL[1])
+        expect_board("InventoryPanel", "I opens the equipment")
+        for word, name in ((TOOL, "tool-taken"), (SECOND_TOOL, "second-tool-taken")):
+            self.look_at(word)
+            self.button(1, name)
+            expect_on(word)
         self.press("c", "closed-with-B")
+        expect_board("", "C closes the equipment")
+        self.press("r")
         self.hold("shift", "left-hand-up")
         self.press("t", "task-panel-Y")
         self.press("q", "next-tool-A")
@@ -173,8 +223,11 @@ class TryOut:
         self.picture("focus-lost-no-jump")
         tool("keyup", "space")
         self.click_window()
-        self.press("Escape", "resumed")  # the game had paused by itself
+        expect_board("PausePanel", "without the focus the game pauses")
+        self.press("Escape", "resumed")
+        expect_board("", "Esc goes on")
         self.press("Escape", "pause")
+        expect_board("PausePanel", "Esc pauses")
         self.press("F10", "mouse-given-back")
         close(KEYS)
         time.sleep(10)
@@ -189,10 +242,6 @@ class Remote(TryOut):
         self.x11, self.xtst = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXtst.so.6")
         self.x11.XOpenDisplay.restype = ctypes.c_void_p
         self.screen = ctypes.c_void_p(self.x11.XOpenDisplay(None))
-        found = dict(line.split("=") for line in tool("getwindowgeometry", "--shell", self.window).splitlines())
-        self.left, self.top, *self.size = (int(found[name]) for name in ("X", "Y", "WIDTH", "HEIGHT"))
-        view = tuple(float(n) for n in os.environ["HVGAME_XR_VIEW"].split("x"))
-        self.scale = picture_scale(self.size, view)
         self.at = (0, 0)
 
     def move(self, x: float, y: float) -> None:
@@ -212,9 +261,9 @@ class Remote(TryOut):
         """At a place of the view, as tangents from its middle."""
         self.move(self.size[0] / 2 + right * self.scale, self.size[1] / 2 - up * self.scale)
 
-    def click(self, right: float, up: float, name: str) -> None:
-        """The pointer comes from anywhere and clicks at once, as a finger on a tablet does."""
-        self.point(right, up)
+    def click(self, word: str, name: str) -> None:
+        """The pointer comes from anywhere and clicks at once on a button, as a finger on a tablet does."""
+        self.move(*button(word)[1:])
         self.mouse(True)
         self.mouse(False)
         time.sleep(9)  # the click begins and ends, HVGAME_SLOW times slower
@@ -245,7 +294,8 @@ class Remote(TryOut):
         wait(6)
         self.picture("start")
         self.expect(0, 0, "a pointer that moves alone does not turn the view")
-        self.click(*START_AT, "started")
+        self.click("Start", "started")
+        expect_board("", "Start starts the run")
         self.expect(0, 0, "a click does not turn the view")
         self.move(500, 400)
         self.drag(300, 0)
@@ -266,14 +316,17 @@ class Remote(TryOut):
             sys.exit(f"the hand points {ahead} m ahead, the ground is {meant:.2f} m away")
         self.press("w", "walked", pictures=8)
         self.press("i", "equipment")
-        self.click(*TOOL_AT, "tool-taken")
+        expect_board("InventoryPanel", "I opens the equipment")
+        self.click(TOOL, "tool-taken")
+        expect_on(TOOL)
         self.move(700, 500)
         self.drag(-100, 0)
-        self.click(
-            SECOND_TOOL_AT[0] + math.tan(100 * LOOK_PER_PIXEL), SECOND_TOOL_AT[1], "second-tool-taken-after-a-drag"
-        )
+        self.click(SECOND_TOOL, "second-tool-taken-after-a-drag")
+        expect_on(SECOND_TOOL)
+        self.click("Close", "closed-with-its-button")
+        expect_board("", "Close closes the equipment, also with the view turned")
+        self.move(700, 500)
         self.drag(100, 0)
-        self.click(*CLOSE_AT, "closed-with-its-button")
         before = state()
         self.move(200, 500)
         self.mouse(True)
@@ -308,6 +361,7 @@ class Remote(TryOut):
         wait(8)
         self.picture("focus-lost-no-jump")
         tool("keyup", "space")
+        expect_board("PausePanel", "without the focus the game pauses")
         close(KEYS)
         time.sleep(10)
         sys.exit("closing the list of keys did not end the session")
