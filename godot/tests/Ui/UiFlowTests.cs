@@ -61,6 +61,127 @@ namespace HvGame.GodotTests
             Assert.That(flow.Messages.Log.Count, Is.GreaterThanOrEqualTo(2));
         }
 
+        /// <summary>T-536: XrScreen hides the message behind a dialog, so its time waits there; the desktop shows both and goes on.</summary>
+        [Test]
+        public void InAHeadsetAMessagesTimeWaitsBehindADialog([Values] bool headset)
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Wording.InHeadset = headset;
+            try
+            {
+                flow.Start();
+                flow.Say("Read me.", "info", 5);
+                flow.Tick(2);
+                flow.ToggleInventory();
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Inventory));
+                flow.Tick(20);
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(headset ? "Read me." : null));
+                flow.ToggleInventory();
+                flow.Tick(2.9);
+                Assert.That(flow.MessageShown != null, Is.EqualTo(headset), "the same time as without the dialog");
+                flow.Tick(0.2);
+                Assert.That(flow.MessageShown, Is.Null);
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        /// <summary>T-536: in a headset the view turns black over the message of an accident.</summary>
+        [Test]
+        public void InAHeadsetTheCauseOfAnAccidentIsSaidAgainAfterTheRespawn([Values] bool headset)
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Wording.InHeadset = headset;
+            try
+            {
+                flow.Start();
+                Arrive(game);
+                var part = new LivePart { Label = "busbar", Voltage = "hv24", Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }) };
+                game.Electrocute(part, game.Pool.Voltages["hv24"], 0, 0);
+                var first = flow.MessageShown!.Text;
+                Assert.That(first, Does.StartWith("ELECTROCUTED (24 kV): you came within"));
+                var logged = 0;
+                for (var i = 0; i < 1000 && game.Dying; i++)
+                {
+                    logged = flow.Messages.Log.Count;
+                    game.Update(0.02, 0, 0);
+                    flow.Tick(0.02);
+                }
+                Assert.That(flow.Messages.Log.Count, Is.EqualTo(logged + 1), "the log has it once");
+                if (!headset)
+                {
+                    Assert.That(flow.MessageShown!.Text, Does.StartWith("You restart at"));
+                    return;
+                }
+                var again = flow.MessageShown!;
+                Assert.That(again.Kind, Is.EqualTo("danger"));
+                Assert.That(first, Does.StartWith(again.Text));
+                Assert.That(again.Text, Does.EndWith("A flashover needs no contact."));
+                flow.Tick(MessageLog.ReadingSeconds(again.Text) - 0.05);
+                Assert.That(flow.MessageShown, Is.SameAs(again), "long enough to read");
+                flow.Tick(FlashSchedule.DeathFadeSeconds + 0.1);
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("You restart at"), "then where the player is");
+                flow.Tick(4.8);
+                Assert.That(flow.MessageShown, Is.Not.Null, "with its whole time");
+                flow.Tick(20);
+                Assert.That(flow.MessageShown, Is.Null);
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        /// <summary>The rules' message of a burn only advises; what is said again names the fire. The advice follows with the restart.</summary>
+        [Test]
+        public void InAHeadsetABurnsCauseIsNamedAfterTheRespawn()
+        {
+            var pool = TestRuns.Pool;
+            var (kase, station) = (pool.Cases.Single(c => c.Id == "C11"), TestRuns.Station(pool.Cases.Single(c => c.Id == "C11")));
+            station.Fire = new StationFire { Label = "burning cabinet", Out = "fire_base", Box = new Box(new Vec3 { X = -0.4, Y = 0.2, Z = -0.3 }, new Vec3 { X = 0.4, Y = 1, Z = 0 }) };
+            station.Approach = new FloorPoint(0, 3);
+            var emergency = pool.Emergencies.First();
+            var game = new Game(pool, new[] { kase }, new[] { station }, 7, new FloorPoint(0, 3), emergency: emergency, emergencyStation: TestRuns.Station(emergency));
+            using var flow = Flow(game);
+            Wording.InHeadset = true;
+            try
+            {
+                flow.Start();
+                game.Update(0.02, 0, 3);
+                game.Update(0.02, 0, 0.1);
+                Assert.That(game.Burning);
+                for (var i = 0; i < 1000 && game.Dying; i++)
+                {
+                    game.Update(0.02, 0, 0.1);
+                    flow.Tick(0.02);
+                }
+                Assert.That(flow.MessageShown!.Text, Is.EqualTo(
+                    "CLOTHES ON FIRE: you got into the flames of the burning cabinet and your clothes caught fire. Keep away from flames."));
+                flow.Tick(12);
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("You restart at").And.Contain(Game.BurnAdvice));
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        [Test]
+        public void InAHeadsetANewMessageReplacesTheRepeatedCause()
+        {
+            var log = new MessageLog();
+            log.Add("You restart here.", "info", 5, 1);
+            log.Before("ELECTROCUTED.", "danger", 0);
+            log.Add("Warning.", "warning", 2, 1);
+            Assert.That(log.Current!.Text, Is.EqualTo("Warning."));
+            log.Tick(2.1);
+            Assert.That(log.Current, Is.Null, "what waited is old by then");
+        }
+
         [Test]
         public void QuestionOpensAnswersOnceAndContinues()
         {

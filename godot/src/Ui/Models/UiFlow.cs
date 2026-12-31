@@ -188,7 +188,10 @@ namespace HvGame.Ui
         /// <summary>Count down the message line, the summary delay and the report delay.</summary>
         public void Tick(double dt)
         {
-            Messages.Tick(dt);
+            if (!Wording.InHeadset || Dialog == Dialog.None)
+            {
+                Messages.Tick(dt); // in a headset a dialog hides the message (XrScreen), so its time waits (T-536)
+            }
             _guard = Math.Max(0, _guard - Math.Max(0, dt));
             if (_pendingReport is { } report)
             {
@@ -448,6 +451,9 @@ namespace HvGame.Ui
         /// <inheritdoc/>
         public void Dispose() => _game.Emitted -= OnEvent;
 
+        private string? _cause; // of the last accident, until it is said again after the respawn (headset)
+        private bool _again;
+
         private void OnEvent(GameEvent e)
         {
             switch (e.Name)
@@ -455,6 +461,22 @@ namespace HvGame.Ui
                 case "say":
                     Messages.Add(e.Args[0] as string ?? "", e.Args.Count > 1 ? e.Args[1] as string : null,
                         e.Args.Count > 2 && e.Args[2] is double s ? s : (double?)null, StationNumber());
+                    if (_again && _cause != null)
+                    {
+                        Messages.Before(_cause, "danger", FlashSchedule.DeathFadeSeconds); // it begins in the dark
+                        _cause = null;
+                    }
+                    _again = false;
+                    break;
+                case "electrocuted" when Wording.InHeadset: // the view turns black over the rules' own message
+                    var shock = e.Arg<ElectrocutionInfo>(0);
+                    _cause = $"ELECTROCUTED ({shock.Voltage}): {shock.Text}";
+                    break;
+                case "burned" when Wording.InHeadset:
+                    _cause = $"CLOTHES ON FIRE: {e.Arg<BurnInfo>(0).Text}";
+                    break;
+                case "respawn": // the rules' next message says where the player is now
+                    _again = true;
                     break;
                 case "emergency": // the rules give no text here: main.js writes the alarm
                     var seconds = Math.Floor(e.Arg<double>(1) + 0.5).ToString(CultureInfo.InvariantCulture); // Math.round

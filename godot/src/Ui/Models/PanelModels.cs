@@ -274,6 +274,7 @@ namespace HvGame.Ui
         public static readonly IReadOnlyList<string> Kinds = new[] { "info", "success", "warning", "danger" };
 
         private readonly List<Message> _log = new List<Message>();
+        private (Message Message, double Seconds)? _after; // what the line shows after a message put before it
 
         /// <summary>The message on the line, or null when it is hidden.</summary>
         public Message? Current { get; private set; }
@@ -321,8 +322,24 @@ namespace HvGame.Ui
             {
                 Current = message;
                 Remaining = Math.Max(secs, ReadingSeconds(message.Text));
+                _after = null;
             }
             return message;
+        }
+
+        /// <summary>
+        /// Says <paramref name="text"/> again before the message shown now, which follows with its whole time (T-536); <paramref name="extra"/>: seconds
+        /// besides those for reading. Not logged: it is in the log already. A newer message replaces both.
+        /// </summary>
+        public void Before(string text, string kind, double extra)
+        {
+            if (Frozen)
+            {
+                return;
+            }
+            _after = Current is { } now ? (now, Remaining) : null;
+            Remaining = ReadingSeconds(text) + Math.Max(0, extra);
+            Current = new Message(text, KindOf(kind), Remaining, Current?.Station ?? 0);
         }
 
         /// <summary>Count down; hides the line when its time is up (never once frozen).</summary>
@@ -335,8 +352,8 @@ namespace HvGame.Ui
             Remaining -= Math.Max(0, dt);
             if (Remaining <= 0)
             {
-                Current = null;
-                Remaining = 0;
+                (Current, Remaining) = _after is { } after ? (after.Message, after.Seconds) : (null, 0);
+                _after = null;
             }
         }
 
