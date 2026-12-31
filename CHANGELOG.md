@@ -6,12 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: a smaller app, and the usage line from a worktree (T-535, T-542, T-391)
+### Godot VR: a smaller app, no flicker on the barrier, and the usage line from a worktree (T-535, T-542, T-543, T-391)
 
 - The Quest app is 109.4 MB instead of 117.2 MB. The 17 pictures of version 1 that this game never loads are no longer in it.
 - A picture that the game needs cannot get lost unnoticed: a test compares what the code loads with what stays out, the build compares it with the finished app, and the simulated headset plays without these pictures and fails if one is missing.
 - The hazard stripes on the barrier are compressed for the headset: 0.5 instead of 2 MiB of graphics memory. All pictures from files together need 10.5 instead of 12 MiB. Signs and texts are not touched.
-- The desktop game is as before. Its package holds the same unused pictures.
+- Red no longer flickers through the striped rail of C01's barrier: its posts now end inside the rail. A new test looks for such places in everything the scene file draws and found four more, corrected too: the foot of the back wall of C05's
+  and C10's panel, C11's scorch mark, C04's switch handle and a pipe clamp in C09. Only what is drawn moved, by 1 to 30 mm; rules and collisions are the same. The next desktop builds of Godot and Unity get it too.
+- The desktop's package is as before. It holds the same unused pictures (T-544).
 - `scripts/usage.py` finds the sessions from a git worktree too. Without a session it warns and writes no line.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
