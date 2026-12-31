@@ -6,7 +6,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: how much the Quest 3 app has to draw (T-308, preparation)
+### Godot VR: the view in a simulated headset on GitHub, and how much the app has to draw (T-308, T-425, T-519, T-520, T-525 to T-530, T-533)
+
+The view:
+
+- GitHub now starts the VR game without a headset: on Monado, an open OpenXR runtime with a simulated headset and controllers. A script presses Start with the right hand's ray, teleports to the first station,
+  answers its question, sets up the barrier and opens the pause screen, with pictures of what the left eye sees.
+- It also takes pictures of every station, from the approach and with each tool in the hand, of the kiosk in an emergency, and of rain, snow, ash and a thunderstorm. At every step that needs a hand it checks that the hand's ray finds the target.
+- The job fails if the game falls back to the desktop view, writes an error, does not do one of these things, if a target is out of the hand's reach, if a board covers a message or the prompt, if one of them or the status during a teleport is out of view, or if a picture is empty. Five parts run side by side, about 5 minutes each.
+- Corrected in the VR app, all seen in these pictures:
+  - The blue cone over a target close by filled the view. It is now small and goes away when the hand points at the target.
+  - While the teleport is aimed, task and tools fade, and the status stands beside the arc. It never leaves the view to the side, so zone and distance stay readable unless one looks steeply down.
+  - The insulating cover and the ladder hang below the hand instead of standing in front of the target.
+  - Looking up at a high test point, the prompt with the button is still in view.
+  - The briefing and the storm's line name the controllers' buttons, not the keys of a keyboard.
+  - The message and the prompt are never hidden by the boards at the hands: they are drawn in front of the boards at the hands and glide to a free place beside them and beside the target. The hands' boards stand a little further out.
+  - The task card names the grip, as the prompt does, when the tool in the hand does the step.
+  - No error lines at quitting, and no thin broken line in the air above the messages.
+- The smoke over the kiosk's panel was drawn as dark squares, on the desktop too; it is soft again. The frozen builds up to 3.3.0 keep the fault; it is in the next correction.
+- [What the simulated headset cannot show](https://farevalon.github.io/hv_game/godot-v3-vr/#the-view-without-a-headset), above all speed and comfort, stays for the first try on a Quest 3.
+- Open cards from the pictures: T-521, T-531, T-532, T-534, T-536.
+
+How much is drawn (T-308, preparation):
 
 - Draw calls and triangles are counted for the start, all 12 stations, the kiosk and a grid of places inside the fence, in normal weather, heavy rain, thunderstorm, snow and ash, at low, medium and high quality, while the stations are played to
   their end. At medium, as the app starts, without a dialog: from the start and each station's approach at most 345 draw calls and 453,000 triangles; anywhere inside the fence at most 393 and 519,000 (ash, near a corner of the fence). With the
@@ -20,27 +41,6 @@ All notable changes to this project are documented here. The format follows
   - The film of ash or snow is not drawn on stations that are wiped clean, where nothing of it is left. It comes back when the weather or the rules want it.
 - Corrected in the VR app: the boards in play were meant to be drawn 18 times a second, but were drawn in every frame.
 - `scripts/godot_textures.py` lists the pictures in the Quest package and whether they are compressed.
-
-**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
-
-### Godot VR: the view in a simulated headset on GitHub (T-425, T-519, T-520, T-525 to T-530, T-533)
-
-- GitHub now starts the VR game without a headset: on Monado, an open OpenXR runtime with a simulated headset and controllers. A script presses Start with the right hand's ray, teleports to the first station,
-  answers its question, sets up the barrier and opens the pause screen, with pictures of what the left eye sees.
-- It also takes pictures of every station, from the approach and with each tool in the hand, of the kiosk in an emergency, and of rain, snow, ash and a thunderstorm. At every step it checks that the hand's ray finds the target.
-- The job fails if the game falls back to the desktop view, writes an error, does not do one of these things, if a target is out of the hand's reach, if a board covers a message or the prompt, or if a picture is empty. Five parts run side by side, about 5 minutes each.
-- Corrected in the VR app, all seen in these pictures:
-  - The blue cone over a target close by filled the view. It is now small and goes away when the hand points at the target.
-  - While the teleport is aimed, the board above the left hand moves aside. Distance and warnings stay visible.
-  - The insulating cover and the ladder hang below the hand instead of standing in front of the target.
-  - Looking up at a high test point, the prompt with the button is still in view.
-  - The briefing and the storm's line name the controllers' buttons, not the keys of a keyboard.
-  - The message and the prompt are never hidden: they are drawn in front of the boards at the hands and glide to a free place beside them and beside the target. The hands' boards stand a little further out.
-  - The task card names the grip, as the prompt does, when the tool in the hand does the step.
-  - No error lines at quitting, and no thin broken line in the air above the messages.
-- The smoke over the kiosk's panel was drawn as dark squares, on the desktop too; it is soft again. The frozen builds up to 3.3.0 keep the fault; it is in the next correction.
-- [What the simulated headset cannot show](https://farevalon.github.io/hv_game/godot-v3-vr/#the-view-without-a-headset), above all speed and comfort, stays for the first try on a Quest 3.
-- Open cards from the pictures: T-521, T-531, T-532, T-534.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
 

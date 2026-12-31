@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace HvGame.Xr
@@ -76,12 +78,17 @@ namespace HvGame.Xr
         /// <summary>How much around the point that the hand aims at stays free, units of the message board: about 3 degrees.</summary>
         public const double AimFree = 40;
 
+        /// <summary>A board this near to the vertical through the eyes stands above the hand itself, from the second distance on beside it, metres: below the eyes "left" swings round with every small move.</summary>
+        public const double BelowM = 0.05, BesideM = 0.15;
+
         /// <summary>The place of a board above <paramref name="hand"/>, <paramref name="left"/> metres to the left as <paramref name="eyes"/> see it.</summary>
         public static Vector3 OverHand(BoardPlan plan, Vector3 hand, Vector3 eyes, double left)
         {
             var at = hand + Vector3.UnitY * (float)(plan.HeightM / 2 + AboveM);
             var side = Vector3.Cross(Vector3.UnitY, at - eyes);
-            return side.LengthSquared() > 1e-4f ? at + Vector3.Normalize(side) * (float)left : at;
+            var far = side.Length();
+            var share = Math.Clamp((far - BelowM) / (BesideM - BelowM), 0, 1);
+            return share > 0 ? at + side * (float)(share * share * (3 - 2 * share) * left / far) : at;
         }
     }
 
@@ -98,6 +105,12 @@ namespace HvGame.Xr
         /// <summary>A new place has this much air around it, so that a small move of a hand does not take it.</summary>
         public const double Air = 16;
 
+        /// <summary>The fastest glide, units per second: about 1 m/s. With the time below it starts and ends softly.</summary>
+        public static readonly double MostSpeed = 1 / XrBoards.View.UnitM;
+
+        /// <summary>About the time to a place near by, seconds.</summary>
+        public const double GlideSeconds = 0.25;
+
         /// <summary>The air in a narrow gap: still better than a place that something covers.</summary>
         public const double Tight = 4;
 
@@ -107,17 +120,17 @@ namespace HvGame.Xr
         /// <summary>So long no other place is looked for while there is none that is wholly free or in sight, seconds.</summary>
         public const double Again = 0.25;
 
-        /// <summary>A share of the way left per second (e-folds).</summary>
-        public const double Rate = 7;
-
         /// <summary>What is further from the middle of the gaze than this is hard to see: to the side, down, up.</summary>
         public const double SeenX = 480, SeenDown = 480, SeenUp = 400;
 
         /// <summary>And no place is further out than this much more: rather one that covers something less important.</summary>
         public const double SeenMore = 160;
 
+        private static readonly (double X, double Y)[] Tries = Grid();
+
         private bool _shown;
         private double _free, _wait;
+        private (double X, double Y) _speed;
 
         /// <summary>Where they go.</summary>
         public (double X, double Y) Goal { get; private set; }
@@ -139,7 +152,7 @@ namespace HvGame.Xr
         {
             if (boxes.Length == 0)
             {
-                (_shown, Goal, Offset, _free, _wait) = (false, (0, 0), (0, 0), 0, 0);
+                (_shown, Goal, Offset, _speed, _free, _wait) = (false, (0, 0), (0, 0), (0, 0), 0, 0);
                 return;
             }
             _wait -= dt;
@@ -167,10 +180,40 @@ namespace HvGame.Xr
                     (Goal, _free) = ((0, 0), 0);
                 }
             }
-            var (x, y) = (Goal.X - Offset.X, Goal.Y - Offset.Y);
-            var share = 1 - Math.Exp(-Rate * Math.Max(0, dt));
-            Offset = !_shown || x * x + y * y < 1 ? Goal : (Offset.X + x * share, Offset.Y + y * share);
+            Glide(Math.Max(0, dt));
             _shown = true;
+        }
+
+        /// <summary>A critically damped spring that never leads further ahead than the top speed allows (Game Programming Gems 4, 1.10).</summary>
+        private void Glide(double dt)
+        {
+            var (x, y) = (Offset.X - Goal.X, Offset.Y - Goal.Y);
+            if (!_shown || x * x + y * y < 1 && _speed.X * _speed.X + _speed.Y * _speed.Y < 40 * 40)
+            {
+                (Offset, _speed) = (Goal, (0, 0));
+                return;
+            }
+            var omega = 2 / GlideSeconds;
+            var less = Math.Min(1, MostSpeed * GlideSeconds / Math.Sqrt(x * x + y * y + 1e-9));
+            var (nearX, nearY) = (x * less, y * less);
+            var stay = 1 / (1 + omega * dt * (1 + omega * dt * (0.48 + 0.235 * omega * dt)));
+            var (pushX, pushY) = ((_speed.X + omega * nearX) * dt, (_speed.Y + omega * nearY) * dt);
+            _speed = ((_speed.X - omega * pushX) * stay, (_speed.Y - omega * pushY) * stay);
+            Offset = (Offset.X - nearX + (nearX + pushX) * stay, Offset.Y - nearY + (nearY + pushY) * stay);
+        }
+
+        /// <summary>Every place that is tried, the nearest first.</summary>
+        private static (double X, double Y)[] Grid()
+        {
+            var places = new List<(double X, double Y)>();
+            for (var y = -MostY; y <= MostY; y += Step)
+            {
+                for (var x = -MostX; x <= MostX; x += Step)
+                {
+                    places.Add((x, y));
+                }
+            }
+            return places.OrderBy(p => p.X * p.X + p.Y * p.Y).ToArray();
         }
 
         /// <summary>True if no box at <paramref name="at"/> meets a blocked area.</summary>
@@ -190,30 +233,47 @@ namespace HvGame.Xr
             return true;
         }
 
+        /// <summary>Goes through all places once: each keeps the first so many areas free, with much or little air; the fewest given up win, then the nearest.</summary>
         private void Search(ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, (double X, double Y) gaze)
         {
-            for (var turn = 0; turn < 2 * blocked.Length + 1; turn++) // without the least important one, if there is no place for all
+            var (least, best) = (int.MaxValue, double.MaxValue);
+            foreach (var (x, y) in Tries)
             {
-                Kept = blocked.Length - turn / 2;
-                var air = turn % 2 == 0 ? Air : Tight;
-                var (best, found) = (double.MaxValue, false);
-                for (var y = -MostY; y <= MostY; y += Step)
+                var near = x * x + y * y;
+                if (least == 0 && near >= best)
                 {
-                    for (var x = -MostX; x <= MostX; x += Step)
+                    break; // all areas free with much air, and every other place is further away
+                }
+                var far = Unseen(boxes, (x, y), gaze);
+                var kept = 0;
+                var given = 2 * blocked.Length; // two for each area given up, one for little air
+                if (far < SeenMore * SeenMore)
+                {
+                    kept = Free(boxes, blocked, (x, y), Tight);
+                    given = 2 * (blocked.Length - kept) + 1;
+                    var airy = Free(boxes, blocked[..kept], (x, y), Air);
+                    if (airy == kept)
                     {
-                        var far = Unseen(boxes, (x, y), gaze);
-                        var cost = x * x + y * y + 10 * far;
-                        if (cost < best && (Kept == 0 || far < SeenMore * SeenMore) && Clear(boxes, blocked[..Kept], (x, y), air))
-                        {
-                            (best, found, Goal) = (cost, true, (x, y));
-                        }
+                        given--;
                     }
                 }
-                if (found)
+                var cost = near + 10 * far;
+                if (given < least || given == least && cost < best)
                 {
-                    return;
+                    (least, best, Goal, Kept) = (given, cost, (x, y), kept);
                 }
             }
+        }
+
+        /// <summary>How many of the first areas are free of the boxes at <paramref name="at"/>.</summary>
+        private static int Free(ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, (double X, double Y) at, double air)
+        {
+            var free = 0;
+            while (free < blocked.Length && Clear(boxes, blocked.Slice(free, 1), at, air))
+            {
+                free++;
+            }
+            return free;
         }
 
         /// <summary>How far the farthest box is out of easy sight, squared.</summary>
