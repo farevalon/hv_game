@@ -33,14 +33,16 @@ Only in the VR app; the desktop game is unchanged.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
-### Godot desktop 3.3.1: small corrections (T-480, T-488, T-518, T-528) ([#120](https://github.com/farevalon/hv_game/pull/120))
+### Godot desktop 3.3.1: small corrections (T-480, T-488, T-518, T-528, T-545) ([#120](https://github.com/farevalon/hv_game/pull/120))
 
+- **The game could freeze on the way to a station**, most often in extreme heat, on the desktop and in the VR app. When a text of the task panel only just fitted, its scroll bar went on and off without end. The room of the bar is now always kept free, in every panel that scrolls (T-545).
+  A test on GitHub that does not end is now stopped after its time, and the log says which one it was.
 - The start screen offers **Release v2.0** or **All 12 cases**, beside the heading of the stations. Release v2.0 stays the default, the choice is kept, and `--release=` still wins (T-488). The VR app always has all 12 cases
   and does not show the choice: its start board has no room for one more button.
 - No painted mouth on the back of the neck any more, on the worker and on the casualty (T-480).
 - The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back. The pictures of the needed items now stand above the words "Needs: ..." (T-518). The panel above the hand in the VR app does the same.
 - The smoke over the kiosk's panel is soft, not dark squares (T-528).
-- The frozen builds up to 3.3.0 keep these faults; a build of 3.3.1 comes with its release.
+- The frozen builds up to 3.3.0 keep these faults, the freeze too; a build of 3.3.1 comes with its release.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

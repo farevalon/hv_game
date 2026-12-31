@@ -130,7 +130,7 @@ jobs:
         working-directory: godot
         run: |
           export GODOT_BIN="$(readlink -f "$(command -v godot)")"
-          timeout 900 dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
+          uv run --project .. python ../scripts/runtime_tests.py -- dotnet test HvGame.csproj --settings runtime_tests/ci.runsettings
 
   # The pictures of the rendered game (Compatibility renderer on Mesa's software OpenGL under Xvfb), as the artifacts godot-screenshots-<part>.
   # Slow, so they are split into parts of about 10 minutes that run beside godot-test. Each line of `runs` is one run of the game: the picture's name, the

@@ -224,3 +224,15 @@ def test_deferred_focus_checks_the_tree():
     # A card drawn twice in one frame frees its first button before the deferred call: only FocusSoon checks that.
     for file in (ROOT / "godot" / "src").rglob("*.cs"):
         assert "MethodName.GrabFocus" not in file.read_text(encoding="utf-8"), f"{file.name}: use UiTheme.FocusSoon"
+
+
+def test_every_scrolling_part_keeps_the_room_of_its_bar():
+    """T-545: a bar that takes its width from the texts only while it shows can switch itself on and off without end."""
+    theme = (UI / "UiTheme.cs").read_text(encoding="utf-8")
+    assert "ScrollBar = ScrollContainer.ScrollMode.Reserve;" in theme
+    parts = 0
+    for path in sorted((ROOT / "godot" / "src").rglob("*.cs")):
+        for made in re.findall(r"new ScrollContainer\b(?:\(\))?\s*(\{.*?\})?", path.read_text(encoding="utf-8"), re.S):
+            assert "VerticalScrollMode = UiTheme.ScrollBar" in made, path.name
+            parts += 1
+    assert parts >= 2

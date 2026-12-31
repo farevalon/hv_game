@@ -6,7 +6,7 @@
   <RunConfiguration>
     <MaxCpuCount>1</MaxCpuCount>
     <ResultsDirectory>./TestResults</ResultsDirectory>
-    <TestSessionTimeout>600000</TestSessionTimeout>
+    <TestSessionTimeout>1000000</TestSessionTimeout>
     <TreatNoTestsAsError>true</TreatNoTestsAsError>
   </RunConfiguration>
   <LoggerRunSettings>

@@ -21,13 +21,8 @@ namespace HvGame.RuntimeTests
     [RequireGodotRuntime]
     public class PanelRuntimeTests
     {
-        private static async Task Layout(int frames = 4)
-        {
-            for (var i = 0; i < frames; i++) // the containers lay out, the labels wrap, the sidebar scrolls
-            {
-                await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
-            }
-        }
+        /// <summary>The containers lay out, the labels wrap, the sidebar scrolls.</summary>
+        private static Task Layout(int frames = 4) => RuntimeWorld.Drawn(frames);
 
         private static async Task<SubViewport> View(Control content, int width = 1280, int height = 720)
         {
@@ -312,6 +307,86 @@ namespace HvGame.RuntimeTests
             }
             AssertThat(string.Join("\n", moved.Take(12))).IsEqual("");
             AssertThat(changed).IsGreater(50);
+        }
+
+        /// <summary>
+        /// T-545: every text of the task panel finds its place at every height of the window. The scroll bar made the texts narrower while it showed, so one that fits
+        /// without the bar but not with it switched the bar on and off without end, within one frame: the game stood still. These runs did, at the first step of a station.
+        /// </summary>
+        [TestCase(false, "v2.0", "extreme_heat", "2 3 6 11", Timeout = 120000)]
+        [TestCase(true, "", "extreme_heat", "8 22 23 28 32", Timeout = 120000)]
+        [TestCase(true, "", "thunderstorm", "8 32 42", Timeout = 120000)]
+        public async Task AtEveryHeightTheTaskPanelFindsItsPlace(bool headset, string release, string weather, string seeds)
+        {
+            Wording.InHeadset = headset;
+            try
+            {
+                var pool = RuntimeWorld.Pool();
+                var sidebar = new TaskSidebar();
+                var parent = new Control { Theme = UiTheme.Create() }; // with the bold font, or the words have other widths than in the game
+                parent.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                parent.AddChild(sidebar);
+                var window = await View(parent);
+                var (endless, signals, where, shown, runs) = (new List<string>(), 0, "", 0, 0);
+                sidebar.Scroll.GetChild<Control>(0).MinimumSizeChanged += () =>
+                {
+                    if (++signals == 2000) // a few are usual
+                    {
+                        endless.Add(where);
+                        sidebar.Scroll.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever; // else this frame would never end
+                    }
+                };
+                foreach (var height in new[] { 720, 800, 960, 600, 640, 680, 760, 840, 880, 1024 }) // 16:9, 16:10 and 4:3 first
+                {
+                    window.Size = new Vector2I(1280, height);
+                    foreach (var seed in seeds.Split(' ').Select(long.Parse))
+                    {
+                        runs++;
+                        var run = RunPlan.ForSeed(pool, seed, release.Length > 0 ? release : null, Selection.RunWeather(pool, seed, weather));
+                        var game = run.Game;
+                        using var flow = Flow(game);
+                        flow.Start();
+                        async Task See(FloorPoint feet)
+                        {
+                            var view = flow.TaskPanelNow(feet);
+                            (signals, where) = (0, $"seed {seed}, {height} px: {view.Title} / {view.Now}");
+                            sidebar.Scroll.VerticalScrollMode = UiTheme.ScrollBar;
+                            sidebar.Show(view, flow);
+                            shown++;
+                            await Layout(1);
+                        }
+                        for (var left = 200; ; left--)
+                        {
+                            AssertThat(left).OverrideFailureMessage($"the run does not go on: {where}").IsGreater(0);
+                            var at = game.Stations[game.CaseIndex].Approach;
+                            await See(new FloorPoint(run.Spawn.X, run.Spawn.Z));
+                            await See(at);
+                            if (game.StormPhase == "near")
+                            {
+                                game.InteractWith(new Hit(null, Game.ShelterTarget, game.Shelter!.Label, game.Shelter.Info), game.Shelter.Approach.X, game.Shelter.Approach.Z);
+                                await See(at); // in the van
+                            }
+                            game.CompleteStep();
+                            if (!game.Results[game.CaseIndex].Completed)
+                            {
+                                continue;
+                            }
+                            await See(at); // behind the summary
+                            if (game.CaseIndex == game.Cases.Count - 1)
+                            {
+                                break;
+                            }
+                            game.NextCase();
+                        }
+                    }
+                }
+                AssertThat(string.Join("\n", endless)).IsEqual("");
+                AssertThat(shown).IsGreater(runs * 40);
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
         }
 
         [TestCase]

@@ -304,7 +304,7 @@ namespace HvGame.Ui
         /// <summary>The middle part: the station, its briefing and the steps.</summary>
         public ScrollContainer Scroll { get; } = new ScrollContainer
         {
-            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, MouseFilter = MouseFilterEnum.Ignore,
+            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = UiTheme.ScrollBar, MouseFilter = MouseFilterEnum.Ignore,
         };
 
         /// <summary>The current step's line in the list, or null when no step is current.</summary>
