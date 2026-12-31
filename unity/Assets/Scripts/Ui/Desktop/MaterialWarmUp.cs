@@ -57,7 +57,7 @@ namespace HvGame.Game
             }
             var boot = GameRunner.Current == null;
             var materials = boot
-                ? Resources.LoadAll<Material>("Materials").Concat(Resources.LoadAll<Material>("Scene")).Append(Resources.Load<Material>(SiteBuilder.GreyboxResource))
+                ? new[] { "Materials", "Scene", "Worker" }.SelectMany(folder => Resources.LoadAll<Material>(folder)).Append(Resources.Load<Material>(SiteBuilder.GreyboxResource))
                 : scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<Renderer>(true)).SelectMany(r => r.sharedMaterials);
             var fresh = new Dictionary<string, Material>();
             foreach (var material in materials)

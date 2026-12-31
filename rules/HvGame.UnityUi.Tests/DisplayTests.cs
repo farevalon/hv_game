@@ -44,6 +44,7 @@ namespace HvGame.UnityUi.Tests
                     var hitch = chance.Next(40) == 0 ? 2.5 : 0.95 + 0.1 * chance.NextDouble();
                     var (ms, gpu) = pc.Frame(ours.Scale, i % 9000 < 4000 ? hitch : 1);
                     t += ms / 1000;
+                    gpu = last == 864 && i % 700 > 400 ? 0 : gpu; // a driver with gaps: without a frame at full size nothing is Unity's own (T-506)
                     var playing = i % 3000 > 100;
                     var changed = ours.Frame(ms, gpu, playing);
                     Assert.That((changed, ours.Scale), Is.EqualTo((theirs.Frame(ms, gpu, playing), theirs.Scale)), $"{t:0.0} s");
@@ -90,10 +91,11 @@ namespace HvGame.UnityUi.Tests
         /// A computer with vertical sync and the game's own <see cref="AutomaticPicture"/>: a frame at full size takes <paramref name="fullMs"/> of work, times what else the
         /// computer does at that second, which slows down a frame drawn beside the window too, or not (<paramref name="hidden"/>: late for another reason than drawing).
         /// <paramref name="panels"/> is what the panels add to each frame but not to that one. Returns the lines at each second, how often a frame at full size was drawn
-        /// in play, and the changes.
+        /// in play, and the changes. <paramref name="told"/>: whether the driver tells its time in this frame; <paramref name="hitch"/>: one frame is late now, whatever is drawn.
         /// </summary>
         private static (List<double> Lines, int Tries, int Changes) Play(double fullMs, Func<double, double> load, double seconds, double gpuClock = 0, bool hidden = false,
-            Func<double, bool>? loading = null, AutomaticPicture? picture = null, double panels = 0, Func<double, bool>? dialog = null, Func<double, int>? view = null)
+            Func<double, bool>? loading = null, AutomaticPicture? picture = null, double panels = 0, Func<double, bool>? dialog = null, Func<double, int>? view = null,
+            Func<double, bool>? told = null, Func<double, bool>? hitch = null)
         {
             const double refresh = 1000 / 60.0;
             var (lines, tries, changes) = (new List<double>(), 0, 0);
@@ -109,13 +111,13 @@ namespace HvGame.UnityUi.Tests
                 var pixels = fullMs * picture.Scale * picture.Scale;
                 var work = panels + (hidden ? pixels + fullMs * (load(t) - 1) : pixels * load(t)); // fewer pixels do not make other work shorter
                 var playing = !(dialog?.Invoke(t) ?? false);
-                ms = refresh * Math.Ceiling(work / refresh);
+                ms = refresh * Math.Ceiling(work / refresh) * (hitch?.Invoke(t) ?? false ? 2 : 1);
                 double Full()
                 {
                     tries += playing ? 1 : 0;
                     return fullMs * (hidden ? 1 : load(now));
                 }
-                changes += picture.Frame(ms, gpuClock * work, playing, false, loading?.Invoke(t) ?? false, view?.Invoke(t) ?? 0, Full) ? 1 : 0;
+                changes += picture.Frame(ms, told?.Invoke(t) ?? true ? gpuClock * work : 0, playing, false, loading?.Invoke(t) ?? false, view?.Invoke(t) ?? 0, Full) ? 1 : 0;
                 if (lines.Count <= t)
                 {
                     lines.Add(1080 * picture.Scale);
@@ -237,7 +239,68 @@ namespace HvGame.UnityUi.Tests
             Assert.That(tries, Is.LessThan(60));
         }
 
-        /// <summary>Late for a reason that fewer pixels do not help: the card is fast, so the picture stays sharp. Panels that are too much count as such a reason (T-503).</summary>
+        /// <summary>T-505: a late frame now and then took the wait for the next try back to its beginning, so the picture stayed coarse.</summary>
+        [Test]
+        public void ALateFrameNowAndThenDoesNotKeepAFastCardCoarse([Values(1.6, 2, 3, 5, 9)] double every, [Values(5, 20, 30)] int busy, [Values(0, 1)] double gpuClock)
+        {
+            var last = 0.0;
+            bool Hitch(double t)
+            {
+                var now = t - last >= every;
+                last = now ? t : last;
+                return now;
+            }
+            var (lines, _, _) = Play(1.5, t => t > 10 && t < 10 + busy ? 25 : 1, 200, gpuClock, hitch: Hitch);
+            Assert.That(lines.Skip(10).Min(), Is.LessThan(1080), "it was coarse");
+            Assert.That(lines.Skip(10 + busy + 60), Is.All.EqualTo(1080), "sharp again within a minute");
+        }
+
+        /// <summary>
+        /// T-506: a driver that tells its time only now and then: in one frame of many, in some seconds, or no more after the first ones. It is judged as if it told it always,
+        /// or never; a second without a time was taken for a driver without a clock, and one time for a driver with one.
+        /// </summary>
+        [Test]
+        public void ADriverThatTellsItsTimeNowAndThenNeitherSwingsNorStaysCoarse([Values] Gaps gaps)
+        {
+            var (frames, chance) = (0, new Random(3));
+            bool Told(double t) => gaps switch
+            {
+                Gaps.OneFrameInTen => frames++ % 10 == 0,
+                Gaps.OneFrameInNinety => frames++ % 90 == 0,
+                Gaps.OneFrameInAThousand => frames++ % 1000 == 0,
+                Gaps.EverySecondSecond => t % 2 < 1,
+                Gaps.OneSecondInSeven => t % 7 < 1,
+                Gaps.NoMore => t < 4,
+                Gaps.LateInTheRun => t > 60,
+                _ => chance.Next(40) == 0,
+            };
+            Assert.That(Play(1.5, _ => 1, 120, 1, told: Told).Lines, Is.All.EqualTo(1080), "a fast card");
+            var (busy, _, some) = Play(1.5, t => t > 10 && t < 20 ? 25 : 1, 200, 1, told: Told);
+            Assert.That(busy.Skip(20 + 30), Is.All.EqualTo(1080), "and after other work");
+            Assert.That(some, Is.LessThan(8));
+            foreach (var slow in new double[] { 18, 22, 30 })
+            {
+                var (lines, _, changes) = Play(slow, _ => 1, 600, 1, told: Told);
+                Assert.That(lines.FindIndex(l => l < 1080), Is.InRange(1, 14), $"{slow} ms: a slow card");
+                Assert.That(lines.Skip(30).Distinct().Count(), Is.EqualTo(1), $"{slow} ms: it does not swing");
+                Assert.That(slow * Math.Pow(lines[^1] / 1080, 2) <= 1000 / 60.0 || lines[^1] == 720, $"{slow} ms: even, or as coarse as allowed");
+                Assert.That(changes, Is.LessThan(5));
+            }
+            Assert.That(Play(11.5, t => t % 70 < 35 ? 1 : 18.5 / 11.5, 600, 1, told: Told).Changes, Is.LessThanOrEqualTo(17), "near the limit: no more than a driver without a clock");
+        }
+
+        public enum Gaps { OneFrameInTen, OneFrameInNinety, OneFrameInAThousand, OneInForty, EverySecondSecond, OneSecondInSeven, NoMore, LateInTheRun }
+
+        /// <summary>T-503, the half that is solved: if the driver tells the time, it holds the panels too, and they count.</summary>
+        [Test]
+        public void WithADriversTimeThePanelsCount()
+        {
+            var (lines, _, changes) = Play(11, _ => 1, 600, 1, panels: 8);
+            Assert.That(11 * Math.Pow(lines[^1] / 1080, 2) + 8, Is.LessThanOrEqualTo(1000 / 60.0));
+            Assert.That(changes, Is.LessThan(5));
+        }
+
+        /// <summary>Late for a reason that fewer pixels do not help: the card is fast, so the picture stays sharp. Without a driver's time, panels that are too much count as such a reason: open, T-503.</summary>
         [Test]
         public void ASlowComputerWithAFastCardStaysSharp()
         {

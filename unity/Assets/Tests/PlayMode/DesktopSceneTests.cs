@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using HvGame.Game;
 using NUnit.Framework;
@@ -198,6 +199,123 @@ namespace HvGame.Tests
             Assert.IsNull(ui.Signs.Beacon.GetComponent<Collider>());
             Assert.AreEqual("HvGame/Display", ui.Signs.Beacon.GetComponent<Renderer>().sharedMaterial.shader.name, "its colour without light");
             Assert.AreEqual("#56B4E9", $"#{ColorUtility.ToHtmlStringRGB(ui.Signs.MarkPaint.GetColor("_EmissionColor"))}", "the edges around the aimed part");
+        }
+
+        /// <summary>
+        /// T-508: after a change of the sound device the hum, the buzz, the weather and the siren of an alarm go on, and every sound still has its samples. A game that was silent stays silent.
+        /// <c>AudioSettings.Reset</c> starts the sound system again as a change of the device does.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheSoundsGoOnAfterAChangeOfTheDevice()
+        {
+            yield return LoadBoot("?seed=42&weather=heavy_rain");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var sound = runner.GetComponent<AudioDirector>();
+            sound.StartAmbient();
+            yield return Until(() => sound.WeatherLevels.Any());
+            var hum = sound.Ambient.First(a => a.Kind == "transformer").Source;
+            Assert.IsTrue(hum.isPlaying);
+            float Loudest(AudioClip clip)
+            {
+                var samples = new float[clip.samples];
+                clip.GetData(samples, 0);
+                return samples.Max(Mathf.Abs);
+            }
+            var before = Loudest(hum.clip);
+            Assert.Greater(before, 0.01f);
+            while (!runner.Game.InEmergency)
+            {
+                runner.Game.NextCase(); // the alarm
+            }
+            Assert.IsTrue(sound.SirenOn, "the alarm");
+            sound.SetMuted(true);
+            AudioSource[] Heard() => runner.GetComponentsInChildren<AudioSource>().Where(s => !s.mute).ToArray();
+            Assert.IsEmpty(Heard());
+
+            Assert.IsTrue(AudioSettings.Reset(AudioSettings.GetConfiguration()));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(sound.Ambient.All(a => a.Source.clip != null && a.Source.clip.length > 0), "the clips are there");
+            Assert.IsTrue(sound.Ambient.All(a => a.Source.isPlaying), "hum and buzz");
+            var at = hum.timeSamples;
+            yield return Until(() => hum.timeSamples != at);
+            Assert.AreNotEqual(at, hum.timeSamples, "it runs");
+            Assert.AreEqual(before, Loudest(hum.clip), 1e-3f, "the hum still has its samples");
+            Assert.Greater(Loudest(sound.Clip("warning")), 0.01f);
+            Assert.IsNotEmpty(sound.WeatherLevels.ToList());
+            Assert.IsTrue(sound.SirenOn, "the alarm goes on");
+            var siren = runner.GetComponentsInChildren<AudioSource>().First(s => s.name.Contains("Siren"));
+            Assert.Greater(Loudest(siren.clip), 0.01f, "the siren still has its samples");
+            Assert.IsEmpty(Heard(), "it was silent and stays so");
+            sound.SetMuted(false);
+            Assert.IsFalse(siren.mute);
+            foreach (var source in runner.GetComponentsInChildren<AudioSource>().Where(s => s.loop && s.volume > 0.001f && !s.name.Contains("Siren")))
+            {
+                Assert.IsTrue(source.isPlaying, source.name);
+            }
+        }
+
+        /// <summary>
+        /// T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture, and do not go back after a longer line; a new step's lines have their places
+        /// in its first picture. The small window of the tests cuts the middle part, so that it also scrolls.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator NothingInTheTaskPanelMovesOnArrival()
+        {
+            yield return LoadBoot("?seed=42");
+            yield return StartRun(Object.FindAnyObjectByType<StartScreen>());
+            var runner = GameRunner.Current;
+            var ui = Ui(runner);
+            var panel = new TaskSidebar();
+            ui.Root.Add(panel);
+            var pool = runner.Game.Pool;
+            var (steps, changed) = (0, 0);
+            var unsuitable = pool.Items.First(i => i.Unsafe != null).Id;
+            var moved = new List<string>();
+            foreach (var kase in pool.Cases.Concat<HvGame.Rules.Case>(pool.Emergencies))
+            {
+                var station = new HvGame.Rules.StationData { Approach = new HvGame.Rules.FloorPoint(0, 0) };
+                var game = new HvGame.Rules.Game(pool, new[] { kase }, new[] { station }, 1, new HvGame.Rules.FloorPoint(0, 0));
+                var flow = new UiFlow(game, "", DesktopSettings.Current, listen: false);
+                for (game.StepIndex = 0; game.StepIndex < kase.Steps.Count; game.StepIndex++)
+                {
+                    float[] before = null;
+                    var words = "";
+                    float[] Places() => new[] { "task-now-card", "task-title", "task-steps", "task-foot" }
+                        .SelectMany(name => new[] { panel.Q(name).worldBound.yMin, panel.Q(name).worldBound.yMax }).ToArray();
+                    foreach (var away in new[] { 6.0, 6.0, 4.0, 1.0, 0.0, 6.0 })
+                    {
+                        panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(away, 0)), flow);
+                        yield return null;
+                        var places = Places();
+                        Assert.Greater(places[1], places[0] + 20, "laid out");
+                        if (before != null && !before.SequenceEqual(places))
+                        {
+                            moved.Add($"{kase.Id} step {game.StepIndex + 1}, {away} m away: {string.Join(" ", before)} -> {string.Join(" ", places)}");
+                        }
+                        before = places;
+                        var now = string.Join("|", panel.Q("task-help")[0].Query<Label>().ToList().Select(l => l.text));
+                        changed += words.Length > 0 && now != words ? 1 : 0;
+                        words = now;
+                    }
+                    game.Equipped.Add(unsuitable); // a longer line may need more room, once
+                    panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(0, 0)), flow);
+                    yield return null;
+                    before = Places();
+                    game.Equipped.Remove(unsuitable);
+                    panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(0, 0)), flow);
+                    yield return null;
+                    if (!before.SequenceEqual(Places()))
+                    {
+                        moved.Add($"{kase.Id} step {game.StepIndex + 1}, back after an unsuitable item");
+                    }
+                    steps++;
+                }
+            }
+            Assert.IsEmpty(moved, $"{moved.Count} times: {string.Join("\n", moved.Take(12))}");
+            Assert.Greater(steps, 50);
+            Assert.Greater(changed, steps, "the line with the keys did change");
         }
 
         // A batchmode Editor has no focused Game view and no devices: route all input to the game and add them.

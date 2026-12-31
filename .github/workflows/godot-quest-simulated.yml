@@ -62,7 +62,7 @@ jobs:
           - part: weather
             tours: "8:heavy_rain 10:snow 3:volcanic_ash 9:thunderstorm"
     runs-on: ubuntu-26.04 # the first Ubuntu with a Monado (25.0) that has the remote driver's hands and a Mesa that shares memory
-    timeout-minutes: 15
+    timeout-minutes: 30 # a slow mirror once took 11 minutes for Monado's packages; a game that hangs ends by its own limit below
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,6 +107,7 @@ jobs:
       - name: Import the project
         run: godot --headless --path godot --import
       - name: Play in the simulated headset
+        timeout-minutes: 12 # the longest part, weather, takes about 6
         shell: bash
         env:
           TOURS: ${{ matrix.tours }}

@@ -93,7 +93,8 @@ Version 1 has all 12 cases and 4 emergencies of `cases/pool.yaml` (5 cases and o
 release `v2.0` (C01, C02, C05, C06, C07, C11; E01, E04) is the subset whose rules the C# library already runs and
 checks against version 1's recorded traces; its stations other than C01's cabinet and the kiosk are not built yet,
 so they are not playable (versions 2.1 and later in [Future features](future-features.md)). Version 3 has the
-stations of all cases (T-297). It draws from that release by default, and from the whole pool with `--release=`.
+stations of all cases (T-297). It draws from that release by default, and from the whole pool with `--release=` or
+when **All 12 cases** is chosen on the start screen (3.3.1).
 
 | Id | Case | Level | Version 1 | Version 2.0.0 | Version 3 on `main` |
 |---|---|---|---|---|---|

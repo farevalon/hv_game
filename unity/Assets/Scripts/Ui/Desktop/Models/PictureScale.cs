@@ -14,8 +14,8 @@ namespace HvGame.Game
     /// too slow is tried once more after a minute, then never again. If the lowest step is still uneven it stays there: a cap at half the rate would be steady
     /// but answer every movement later, and switching it on and off would be one more jerk. Outside play (dialogs, the
     /// death sequence) nothing is measured or changed. Pure, without allocations per frame. Version 3's class of the same name (T-420); a test
-    /// runs both side by side: change them together. Only here (T-501, T-502): <see cref="Sharpen"/>, and the frame at full resolution that <see cref="Frame"/> may ask for
-    /// if the driver tells no time.
+    /// runs both side by side: change them together. Only here (T-501, T-502, T-506): <see cref="Sharpen"/>, and
+    /// what <see cref="Frame"/> does if it may ask for a frame at full resolution; without one it is version 3's.
     /// </summary>
     public sealed class PictureScale
     {
@@ -51,6 +51,9 @@ namespace HvGame.Game
         // near its limit, and another direction of view decides. After a faster frame it was other work on the computer.
         private const double PlentyShare = 0.5, LongestS = 300;
 
+        // A driver may tell its time only now and then: seconds without one say nothing until there are this many; then it has no clock (T-506).
+        private const double SilentS = 3;
+
         private static readonly double[] Ladder = { 1, 0.9, 0.8, 0.72, 0.64, 0.57, 0.5, 0.45, 0.4, 0.36, 0.33 };
 
         private readonly List<double> _failed = new List<double>(); // the lines of the steps that were too much
@@ -60,7 +63,7 @@ namespace HvGame.Game
         private double _refresh = 1000 / 60.0;
         private double _settle, _time, _sum, _gpu, _good, _since, _blocked, _doubt, _cleared;
         private bool _raised, _sharpened, _unmeasured;
-        private double _full, _clock; // the frame that led to the last step up; the driver's time in the last second of play
+        private double _full, _whole, _silent; // the frame that led to the last step up; the driver's time for a whole picture when it last told one, and the seconds since
         private int _near;
         private bool _hasClock;
 
@@ -110,7 +113,7 @@ namespace HvGame.Game
             (_lines, _good, _since, _blocked, _raised) = (windowLines, 0, 0, 0, false);
             (_doubt, _sharpened) = (0, false);
             (_cleared, _unmeasured) = (0, false);
-            (_near, _clock, _hasClock) = (0, 0, false);
+            (_near, _whole, _silent, _hasClock) = (0, 0, 0, false);
             (_uneven, _slow) = (0, 0);
             Forget(SettleS);
         }
@@ -119,7 +122,7 @@ namespace HvGame.Game
         /// Whether a frame at full resolution is worth drawing for <see cref="Sharpen"/>: the picture is not the sharpest, the last step up did not just prove too much, and
         /// the driver's time, if it tells one, does not already say that the whole picture cannot fit.
         /// </summary>
-        public bool MaySharpen => _index > 0 && _doubt <= 0 && (!_hasClock || (_clock > 0 && _clock <= RoomShare * _refresh * Scale * Scale));
+        public bool MaySharpen => _index > 0 && _doubt <= 0 && (!_hasClock || _whole <= RoomShare * _refresh);
 
         /// <summary>
         /// A whole frame at full resolution, drawn beside the window and so without waiting for the screen, took <paramref name="fullMs"/> (T-501,
@@ -174,7 +177,6 @@ namespace HvGame.Game
             if (gpuMs > 0 && gpuMs < 1000) // a driver without a usable clock gives 0 or nonsense
             {
                 (_gpu, _measured) = (_gpu + Math.Min(gpuMs, HitchMs), _measured + 1);
-                _hasClock = true;
             }
             return _time >= WindowS && Judge(full);
         }
@@ -183,7 +185,19 @@ namespace HvGame.Game
         {
             var (mean, gpu, time, late) = (_sum / _frames, _measured > 0 ? _gpu / _measured : 0, _time, (double)_late / _frames);
             Forget(0);
-            _clock = gpu;
+            if (gpu > 0)
+            {
+                (_hasClock, _silent, _whole) = (true, 0, gpu / (Scale * Scale));
+            }
+            else if (_hasClock)
+            {
+                _silent += time;
+                if (full != null && _silent < SilentS)
+                {
+                    return false; // it tells its time, only not now
+                }
+                _hasClock = false;
+            }
             if (late > Uneven || mean > SlowShare * _refresh)
             {
                 (_good, _uneven) = (0, _uneven + 1);

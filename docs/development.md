@@ -453,7 +453,8 @@ screenshots.
   `src/Run/RunPlan.cs`, `src/Player/GameActions.cs`), which `godot/tests` compiles in as links and checks without
   Godot: the background live parts and every traced station's `StationData` equal `tests/parity/traces`, and walking
   into a live zone through `GameActions` emits `electrocuted`. `Main.cs` takes the user arguments `--seed=<n>`
-  (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool) and
+  (default 42), `--release=<name>` (default `v2.0`, the 5-day scope; `--release=` plays the whole pool, as does **All 12 cases**
+  on the start screen since 3.3.1) and
   `--screenshot=<file.png>` (saves the start view, `<file>-station.png` and `<file>-pause.png`, then quits; with
   `--sign-views` also the site's signs from close up, `<file>-sign-*.png`; with `--fall-views` also an electrocuted
   worker: `-shock`, `-falling`, `-fallen`, `-respawned`, `-fallen-first-person`, or in a run with a ladder only

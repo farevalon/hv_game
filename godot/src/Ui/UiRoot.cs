@@ -77,6 +77,14 @@ namespace HvGame.Ui
                     RunRequested?.Invoke(_start.TypedSeed ?? flow.Seed); // the rules take the order at the start of a run
                 }
             };
+            _start.ReleaseChosen += name =>
+            {
+                Settings.ChooseRelease(name);
+                if (Flow is { } flow)
+                {
+                    RunRequested?.Invoke(_start.TypedSeed ?? flow.Seed); // the same seed draws other cases
+                }
+            };
             _start.WeatherChosen += id =>
             {
                 Settings.WeatherAsked = id;
@@ -392,7 +400,7 @@ namespace HvGame.Ui
                 if (_tasks.Visible)
                 {
                     var position = listener is { } p ? new FloorPoint(p.X, p.Z) : null;
-                    _tasks.Show(flow.TaskPanelNow(position));
+                    _tasks.Show(flow.TaskPanelNow(position), flow);
                 }
             }
             ShowDialog(flow);

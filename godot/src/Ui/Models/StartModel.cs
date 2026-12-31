@@ -76,7 +76,7 @@ namespace HvGame.Ui
 
         private StartModel(long seed, string? release, string run, string time, IReadOnlyList<string> cases, string emergency,
             WeatherView? weather, bool freeOrder,
-            IReadOnlyList<(string? Id, string Text)> weathers)
+            IReadOnlyList<(string? Id, string Text)> weathers, IReadOnlyList<(string Name, string Text)> releases)
         {
             Seed = seed;
             Release = release;
@@ -87,6 +87,7 @@ namespace HvGame.Ui
             Weather = weather;
             FreeOrder = freeOrder;
             Weathers = weathers;
+            ReleaseChoices = releases;
         }
 
         /// <summary>The seed.</summary>
@@ -100,6 +101,14 @@ namespace HvGame.Ui
 
         /// <summary>"9 min 50 s": the route clock (web/index.html "Clock: you have ... for the route").</summary>
         public string Time { get; }
+
+        /// <summary>What a route can be drawn from: each release of the pool, then the whole pool as "" (<c>--release=</c>). Unity's twin (T-488).</summary>
+        public static IReadOnlyList<(string Name, string Text)> Releases(Pool pool) =>
+            pool.Releases.Keys.OrderBy(k => k, StringComparer.Ordinal).Select(k => (k, $"Release {k}"))
+                .Append(("", $"All {pool.Cases.Count} cases")).ToList();
+
+        /// <summary><see cref="Releases"/> of the run's pool.</summary>
+        public IReadOnlyList<(string Name, string Text)> ReleaseChoices { get; }
 
         /// <summary>One line per drawn case: "24 kV  Title".</summary>
         public IReadOnlyList<string> Cases { get; }
@@ -145,7 +154,8 @@ namespace HvGame.Ui
                 emergency != null ? "One emergency comes during the route." : "",
                 game != null ? WeatherView.Of(game) : null,
                 game?.FreeOrder ?? false,
-                weathers);
+                weathers,
+                Releases(pool));
         }
 
         /// <summary>ui.js: "9 min 50 s" (whole seconds), or "no time limit" when not finite.</summary>

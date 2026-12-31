@@ -52,12 +52,44 @@ namespace HvGame.Game
             _ => throw new ArgumentException($"unknown order '{order}' (known: {Guided}, {Free})"),
         };
 
+        /// <summary>The game's options for a player, and those of the scripts, each written <c>--name</c> or <c>--name=value</c> (T-509).</summary>
+        public static readonly IReadOnlyList<string> Options = new[] { "seed", "release", "weather", "order", "mood", "quality" },
+            ScriptOptions = new[] { "smoke", "shots", "pool-views", "playthrough", "benchmark", "off", "view", "from" };
+
+        private static readonly string[] Others = { "--burst-", "--library-path" }; // of Unity's compiler, and of the Linux loader that can start a program
+
         /// <summary>
-        /// What is wrong with the options that name no run by themselves (T-498): a mood, a quality or a seed that does not exist, or null.
-        /// Release, weather and order are checked with the pool.
+        /// The first option that the game does not know, as it was written, or null (T-509): any other name with two dashes, and with one dash the names that
+        /// only work with two. Every other option with one dash is Unity's own, such as <c>-screen-fullscreen</c> or <c>-logFile</c>.
+        /// </summary>
+        public static string? Unknown(IEnumerable<string> args)
+        {
+            foreach (var arg in args)
+            {
+                var name = arg.Split('=')[0].TrimStart('-');
+                var known = Options.Contains(name) || ScriptOptions.Contains(name);
+                if (arg.StartsWith("--", StringComparison.Ordinal) && name.Length > 0
+                        ? !known && !Others.Any(o => arg.StartsWith(o, StringComparison.Ordinal))
+                        : arg.StartsWith("-", StringComparison.Ordinal) && known && !OneDash.Contains(name))
+                {
+                    return arg;
+                }
+            }
+            return null;
+        }
+
+        private static readonly string[] OneDash = { "seed", "release", "weather", "order" }; // Named takes these with one dash, too
+
+        /// <summary>
+        /// What is wrong with the options that can be judged without the pool: a name that the game does not know (T-509), or a mood, a quality or a seed that
+        /// does not exist (T-498); else null. Release, weather and order are checked with the pool.
         /// </summary>
         public static string? Wrong(IReadOnlyList<string> args)
         {
+            if (Unknown(args) is { } unknown)
+            {
+                return $"unknown option '{unknown}' (known: {string.Join(", ", Options.Select(o => "--" + o))})";
+            }
             try
             {
                 MoodAsked(args);
@@ -80,7 +112,7 @@ namespace HvGame.Game
                 var dashes = arg.StartsWith("--", StringComparison.Ordinal) ? 2 : arg.StartsWith("-", StringComparison.Ordinal) ? 1 : 0;
                 var eq = arg.IndexOf('=');
                 var name = dashes == 0 ? "" : eq >= 0 ? arg.Substring(dashes, eq - dashes) : arg.Substring(dashes);
-                if (name == "seed" || name == "release" || name == "weather" || name == "order")
+                if (OneDash.Contains(name))
                 {
                     yield return (name, eq >= 0 ? arg.Substring(eq + 1) : i + 1 < args.Count && !args[i + 1].StartsWith("-", StringComparison.Ordinal) ? args[++i] : null);
                 }

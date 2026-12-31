@@ -545,7 +545,8 @@ released**: you can try the current build, but parts are missing and it can chan
 
 A run works as on `/play/`: five stations and one emergency, drawn by a seed. The rules, texts, distances, clocks and
 penalties are the same. The build has all 12 cases and four emergencies. It starts with the smaller release v2.0: cases
-C01, C02, C05, C06, C07 and C11, and emergencies E01 and E04. To draw from all cases, start it from a terminal in its
+C01, C02, C05, C06, C07 and C11, and emergencies E01 and E04. To draw from all cases, choose
+**All 12 cases** on the start screen (since 3.3.1). In every build you can also start it from a terminal in its
 folder with `HvGame.exe -- --release=` (nothing after the equals sign; on Linux see [below](#getting-the-linux-build)). [Versions](versions.md) compares it with versions 1 and 2.
 
 ### Getting the Windows build
@@ -588,14 +589,14 @@ must show 2.34 or higher). Unzip it into a new folder, then in a terminal in tha
 
 ```bash
 chmod +x HvGame.x86_64      # the zip loses this permission
-./HvGame.x86_64             # all cases: ./HvGame.x86_64 -- --release=
+./HvGame.x86_64             # all cases: on the start screen (since 3.3.1), or ./HvGame.x86_64 -- --release=
 ```
 
 Your options and the log files are in `~/.local/share/godot/app_userdata/HV Safety Trainer`.
 
 ### Starting a run (version 3)
 
-The start screen lists the five stations, the controls and the options: the view, the **graphics quality**, **Sound**,
+The start screen lists the five stations, the controls and the options. Above the stations you choose **Release v2.0** (six cases) or **All 12 cases**; the choice is kept (since 3.3.1). The options are the view, the **graphics quality**, **Sound**,
 **Guide me** and **Reduce flashing**. They are on the pause screen too, and the game remembers them.
 
 - **Graphics:** *Medium* is the default. Choose *Low* if the picture is not smooth, or *High* if your PC has a graphics
