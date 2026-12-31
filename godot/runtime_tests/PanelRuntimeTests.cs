@@ -269,27 +269,39 @@ namespace HvGame.RuntimeTests
             {
                 var sidebar = new TaskSidebar();
                 await View(sidebar);
+                var unsuitable = pool.Items.First(i => i.Unsafe != null).Id;
                 foreach (var kase in pool.Cases.Concat<Case>(pool.Emergencies))
                 {
                     var game = new Game(pool, new[] { kase }, new[] { new StationData { Approach = new FloorPoint(0, 0) } }, 1, new FloorPoint(0, 0));
                     using var flow = Flow(game);
                     for (game.StepIndex = 0; game.StepIndex < kase.Steps.Count; game.StepIndex++)
                     {
-                        (float, float, float, float)? before = null;
-                        var words = "";
-                        foreach (var away in new[] { 6.0, 0.0, 6.0 })
+                        async Task<(float, float, float, float)> Places(double away, int pictures)
                         {
-                            var view = flow.TaskPanelNow(new FloorPoint(away, 0));
-                            sidebar.Show(view, flow);
-                            await Layout(before == null ? 4 : 1); // a new step's lines get their places first; after that every picture counts
-                            var places = (sidebar.Card.GetGlobalRect().End.Y, sidebar.Scroll.GetGlobalRect().Position.Y, sidebar.Briefing.GetGlobalRect().Position.Y, sidebar.Foot.GetGlobalRect().Position.Y);
-                            if (before is { } b && b != places)
+                            for (var picture = 0; picture < pictures; picture++) // UiRoot shows it every frame, which also scrolls to the current step
                             {
-                                moved.Add($"{kase.Id} step {game.StepIndex + 1}, {away} m away: {b} -> {places}");
+                                sidebar.Show(flow.TaskPanelNow(new FloorPoint(away, 0)), flow);
+                                await Layout(1);
                             }
-                            before = places;
-                            changed += words.Length > 0 && words != view.Hint ? 1 : 0;
-                            words = view.Hint;
+                            return (sidebar.Card.GetGlobalRect().End.Y, sidebar.Scroll.GetGlobalRect().Position.Y, sidebar.Briefing.GetGlobalRect().Position.Y, sidebar.Foot.GetGlobalRect().Position.Y);
+                        }
+                        var before = await Places(6, 4); // a new step's lines get their places first; after that every picture counts
+                        foreach (var away in new[] { 0.0, 6.0 })
+                        {
+                            var now = await Places(away, 1);
+                            if (now != before)
+                            {
+                                moved.Add($"{kase.Id} step {game.StepIndex + 1}, {away} m away: {before} -> {now}");
+                            }
+                        }
+                        changed += flow.TaskPanelNow(new FloorPoint(6, 0)).Hint != flow.TaskPanelNow(new FloorPoint(0, 0)).Hint ? 1 : 0;
+                        game.Equipped.Add(unsuitable); // a longer line may need more room, once
+                        var longer = await Places(0, 4);
+                        game.Equipped.Remove(unsuitable);
+                        var back = await Places(0, 1);
+                        if (back != longer)
+                        {
+                            moved.Add($"{kase.Id} step {game.StepIndex + 1}, back after an unsuitable item: {longer} -> {back}");
                         }
                     }
                 }
@@ -299,7 +311,7 @@ namespace HvGame.RuntimeTests
                 Wording.InHeadset = false;
             }
             AssertThat(string.Join("\n", moved.Take(12))).IsEqual("");
-            AssertThat(changed).IsGreater(100);
+            AssertThat(changed).IsGreater(50);
         }
 
         [TestCase]

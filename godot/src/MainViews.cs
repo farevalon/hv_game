@@ -104,7 +104,7 @@ namespace HvGame
                 display.Alarm = false;
                 kiosk.SetEmergencySmoke(true); // T-528: soft puffs
                 await ToSignal(GetTree().CreateTimer(4), SceneTreeTimer.SignalName.Timeout);
-                await Look(root.ToGlobal(new Vector3(0.2f, 1.7f, 3.2f)), root.ToGlobal(new Vector3(0.2f, 1.9f, -0.2f)), "kiosk-smoke");
+                await Look(root.ToGlobal(new Vector3(-1.6f, 1.7f, 2.6f)), root.ToGlobal(new Vector3(-2.3f, 2.2f, -0.1f)), "kiosk-smoke");
                 kiosk.SetEmergencySmoke(false);
                 Ui.OpenScada();
                 await frames(10);
