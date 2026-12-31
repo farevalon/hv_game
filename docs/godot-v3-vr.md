@@ -339,14 +339,14 @@ chosen, and T-461 and T-308 confirm or lower them.
 
 | In one picture, medium | Meta for the Quest 3 | From the start and each station's approach | Anywhere inside the fence |
 |---|---|---|---|
-| Draw calls, no dialog open | 200 to 300 if the game calculates much, 400 to 600 medium, 700 to 1000 little ([Meta: performance][perf], page of 2024-10-30) | 345 | **393** |
-| Draw calls, inventory open | same | 439 | 487 |
-| Triangles | 1.3 to 1.8 million (same page); another page: "50,000 static triangles per-eye per-view is a conservative target" ([Meta: Android development][mobile]) | 453,000 | 519,000 |
+| Draw calls, no dialog open | 200 to 300 if the game calculates much, 400 to 600 medium, 700 to 1000 little ([Meta: performance][perf], page of 2024-10-30) | 347 | **395** |
+| Draw calls, inventory open | same | 441 | 489 |
+| Triangles | 1.3 to 1.8 million (same page); another page: "50,000 static triangles per-eye per-view is a conservative target" ([Meta: Android development][mobile]) | 454,000 | 520,000 |
 
-- **Draw calls**: below Meta's range for a medium game and inside this project's own budget of 400, with 7 to spare. The worst place is near the fence's corner at x -8, z -8 (metres), looking over the whole site in ash during an emergency.
+- **Draw calls**: below Meta's range for a medium game and inside this project's own budget of 400, with 5 to spare. The worst place is near the fence's corner at x -8, z -8 (metres), looking over the whole site in ash during an emergency.
   Before two changes, both only in the headset, it was 452: the board above the left hand and the thermographic camera's picture could be drawn in the same frame, and the film of ash or snow was still drawn on stations that are wiped
   clean, where nothing of it can be seen. It comes back as soon as the weather or the rules want it.
-- **Triangles**: about 40 % of the lower end of the first figure, but about ten times the second, which does not say for which headset it is. The largest parts of the 519,000: the thermographic camera's own picture 131,000 (every fourth picture),
+- **Triangles**: about 40 % of the lower end of the first figure, but about ten times the second, which does not say for which headset it is. The largest parts of the 520,000: the thermographic camera's own picture 131,000 (every fourth picture),
   the film of ash 115,000, the equipment of the site 117,000 (two joined meshes alone 66,000), the casualty of C10 32,000, falling ash 17,000.
 
 The table is for medium, as the app starts. In each field: draw calls from the station's approach towards the station / in the worst of 16 directions, the most of any moment: before the first step, after each step, in the emergency and with all
@@ -355,35 +355,35 @@ counted, together with all stations and all emergencies. There are many more, so
 
 | View | Normal | Heavy rain | Thunderstorm | Snow | Ash | All together, at most | Triangles, all together |
 |---|---|---|---|---|---|---|---|
-| Start | 136 / 183 | 137 / 184 | 145 / 186 | 147 / 208 | 158 / 225 | 345 | 453,000 |
-| C01, `cabinet_24kv` | 47 / 152 | 48 / 153 | 51 / 161 | 52 / 173 | 57 / 184 | 304 | 421,000 |
-| C02, `disconnector` | 63 / 138 | 64 / 139 | 57 / 147 | 66 / 150 | 67 / 163 | 283 | 346,000 |
-| C03, `ct_vt` | 38 / 128 | 39 / 129 | 41 / 137 | 45 / 141 | 49 / 149 | 269 | 330,000 |
-| C04, `switchgear_ppe` | 47 / 135 | 48 / 136 | 50 / 144 | 54 / 148 | 54 / 153 | 273 | 319,000 |
-| C05, `lv_panel_460` | 42 / 114 | 43 / 115 | 45 / 123 | 47 / 124 | 49 / 135 | 255 | 320,000 |
-| C06, `ir_panel` | 46 / 163 | 47 / 164 | 50 / 166 | 49 / 190 | 50 / 203 | 323 | 428,000 |
-| C07, `switchgear_bay` | 54 / 163 | 55 / 164 | 57 / 167 | 61 / 190 | 66 / 203 | 323 | 428,000 |
-| C08, `tester_bay` | 47 / 144 | 48 / 145 | 50 / 149 | 55 / 167 | 56 / 178 | 298 | 422,000 |
-| C09, `operating_area` | 71 / 163 | 72 / 164 | 66 / 172 | 74 / 185 | 75 / 200 | 320 | 435,000 |
-| C10, `victim` | 67 / 160 | 68 / 161 | 71 / 163 | 72 / 187 | 74 / 205 | 325 | 440,000 |
-| C11, `fire_cabinet` | 56 / 167 | 57 / 168 | 59 / 171 | 65 / 193 | 66 / 210 | 330 | 450,000 |
-| C12, `ir_disconnector` | 55 / 167 | 56 / 168 | 58 / 170 | 63 / 193 | 66 / 210 | 330 | 438,000 |
-| Kiosk in an emergency, `control_room` | 96 / 183 | 97 / 184 | 99 / 186 | 108 / 208 | 111 / 225 | 345 | 452,000 |
-| **Anywhere inside the fence** | 230 | 231 | 239 | 257 | 273 | **393** | 519,000 |
+| Start | 136 / 183 | 137 / 184 | 145 / 186 | 147 / 208 | 158 / 225 | 347 | 454,000 |
+| C01, `cabinet_24kv` | 47 / 152 | 48 / 153 | 51 / 161 | 52 / 173 | 57 / 184 | 306 | 421,000 |
+| C02, `disconnector` | 63 / 138 | 64 / 139 | 57 / 147 | 66 / 150 | 67 / 163 | 285 | 346,000 |
+| C03, `ct_vt` | 38 / 128 | 39 / 129 | 41 / 137 | 45 / 141 | 49 / 149 | 271 | 330,000 |
+| C04, `switchgear_ppe` | 47 / 135 | 48 / 136 | 50 / 144 | 54 / 148 | 54 / 153 | 275 | 320,000 |
+| C05, `lv_panel_460` | 42 / 114 | 43 / 115 | 45 / 123 | 47 / 124 | 49 / 135 | 257 | 320,000 |
+| C06, `ir_panel` | 46 / 163 | 47 / 164 | 50 / 166 | 49 / 190 | 50 / 203 | 325 | 429,000 |
+| C07, `switchgear_bay` | 54 / 163 | 55 / 164 | 57 / 167 | 61 / 190 | 66 / 203 | 325 | 429,000 |
+| C08, `tester_bay` | 47 / 144 | 48 / 145 | 50 / 149 | 55 / 167 | 56 / 178 | 300 | 422,000 |
+| C09, `operating_area` | 71 / 163 | 72 / 164 | 66 / 172 | 74 / 185 | 75 / 200 | 322 | 436,000 |
+| C10, `victim` | 67 / 160 | 68 / 161 | 70 / 163 | 72 / 187 | 74 / 205 | 327 | 440,000 |
+| C11, `fire_cabinet` | 56 / 167 | 57 / 168 | 59 / 171 | 65 / 193 | 66 / 210 | 332 | 451,000 |
+| C12, `ir_disconnector` | 55 / 167 | 56 / 168 | 58 / 170 | 63 / 193 | 66 / 210 | 332 | 439,000 |
+| Kiosk in an emergency, `control_room` | 96 / 183 | 97 / 184 | 99 / 186 | 108 / 208 | 111 / 225 | 347 | 453,000 |
+| **Anywhere inside the fence** | 230 | 231 | 239 | 257 | 273 | **395** | 520,000 |
 
-- **All together** adds to the worst direction and the worst weather what can come in the same picture: hands, tool, ray, cues and the boards' faces (15 draw calls), and the dearer one of two that are never drawn in the same
-  picture (`XrTurns`): the boards (counted with 105: the left hand's with a full belt 84, a new message 5, the camera's board 12), or the thermographic camera's own picture of the site (up to 47 draw calls, and 20 for a new message and the
+- **All together** adds to the worst direction and the worst weather what can come in the same picture: hands, tool, ray, cues and the boards' faces (17 draw calls), and the dearer one of two that are never drawn in the same
+  picture (`XrTurns`): the boards (counted with 105: the left hand's with a full belt 81, a new message 5, the camera's board 12), or the thermographic camera's own picture of the site (up to 47 draw calls, and 20 for a new message and the
   camera's board). Each comes in every fourth picture. *Guide me* is on.
   Haze and extreme heat draw no more than normal weather.
 - **An open dialog** comes on top: the inventory 94 draw calls, the pause screen 56; the others were not measured. The rules stand still then.
-- **Low** saves pixels, not draw calls: at most 343 from the approaches. **High** has at most 530 and 729,000 triangles anywhere, because of the live shadows.
+- **Low** saves pixels, not draw calls: at most 345 from the approaches. **High** has at most 532 and 730,000 triangles anywhere, because of the live shadows.
 - **Both eyes** are one draw call (multiview), so the table is not doubled; the chip works on each triangle once for each eye. What is left out is decided once with the view of both eyes, 110 x 96 degrees ([Meta: compare devices][devices]).
   If the draw calls in the log's `[Speed]` lines are about twice these numbers, multiview does not work.
 - **What costs most in the worst view**: the boards (105), the equipment of the site without its film (50), and the film of ash (45, of it 6 on the station that is being wiped just then).
 
 How far it can be trusted: where CI has a renderer (Mesa's software OpenGL), 777 views were counted and drawn: the start and every station of seven routes in four directions and the camera's picture, with nothing done, in the emergency and with all
-stations finished, in all five weathers. 728 were equal, the others one or two draw calls apart (24 of them counted too low). All together that is less than 0.02 % of the draw calls and of the triangles; in one single view it was 10 % of the
-triangles, since the falling ash (17,000) was not drawn in that frame, in all others at most 0.6 %. The places of the grid were counted only. That is one eye on a PC driver. Two things are different on the
+stations finished, in all five weathers. 727 were equal, the others one or two draw calls apart (24 of them counted too low). All together that is less than 0.05 % of the draw calls and of the triangles; in three single views it was 6 to 12 % of the
+triangles, since the falling rain, snow or ash (10,000 to 20,000) was not drawn in that frame, in all others at most 0.6 %. The places of the grid were counted only. That is one eye on a PC driver. Two things are different on the
 Quest, both from Godot's source: it leaves out the depth pass before the picture on this chip, which its counters do not show either, and it draws both eyes at once.
 
 What a count cannot show is **how often a pixel is painted over**. Meta: "Keep alpha blended transparency to a minimum", "Avoid overlapping alpha-blended geometry (for example, dense particle effects)", and "Alpha-testing incurs a high

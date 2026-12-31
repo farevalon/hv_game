@@ -14,7 +14,7 @@ Only in the VR app; the desktop game is unchanged.
 - The SCADA picture fills its board, and its smallest letters are one degree high instead of about two thirds.
 - The blue outline of a target close to the eyes is thin instead of centimetres thick.
 - The clocks have no pale symbol any more; the words below say which clock it is.
-- With the arc suit or the fleece worn, both hands have its sleeve.
+- With the arc suit or the fleece worn, both hands have its sleeve. That costs two draw calls: now at most 395 anywhere inside the fence, 489 with the inventory open.
 - A warning that appears beside the prompt is in sight at once.
 - For half a second after a dialog has closed, the trigger, the grip and B do nothing in the world, and for half a second after one has opened, the trigger does not click on it: a double pull on Continue no longer opens the next question at once, and an explanation or a summary that appears under the ray is not closed unread. Where a station has several questions, the card says which one it is, as "Question 2 of 3".
 - Kept on purpose: the thermographic camera's picture stays while the camera is in the hand, as on the desktop. It shows the heat of the whole site, and taking another tool puts it away.
