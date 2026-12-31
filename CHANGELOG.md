@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
 - The start screen offers **Release v2.0** or **All 12 cases**, beside the heading of the stations. Release v2.0 stays the default, the choice is kept, and `--release=` still wins (T-488). The VR app always has all 12 cases
   and does not show the choice: its start board has no room for one more button.
 - No painted mouth on the back of the neck any more, on the worker and on the casualty (T-480).
-- The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back (T-518). The panel above the hand in the VR app does the same.
+- The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back. The pictures of the needed items now stand above the words "Needs: ..." (T-518). The panel above the hand in the VR app does the same.
 - The smoke over the kiosk's panel is soft, not dark squares (T-528).
 - The frozen builds up to 3.3.0 keep these faults; a build of 3.3.1 comes with its release.
 

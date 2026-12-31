@@ -341,7 +341,7 @@ On a real headset **nothing** of this has been tried.
 
 | Part of 3.3.0 | In VR | Shown by |
 |---|---|---|
-| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; [a scripted run in VR](#the-view-without-a-headset) plays the first two steps of one station with the hands; its tours show every station and check that the hand reaches the target of every step, while a bot does the steps |
+| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` or **All 12 cases** is chosen (3.3.1) | rules and stations are the desktop's, with their tests; [a scripted run in VR](#the-view-without-a-headset) plays the first two steps of one station with the hands; its tours show every station and check that the hand reaches the target of every step, while a bot does the steps |
 | All 7 weathers: sky, rain, snow, ash, wet ground, film on the equipment, volcano | yes | test: every weather in the headset's world |
 | Weather's questions, "it stops at this station" | yes | the desktop's rules and dialogs; the dialog boards have a test |
 | Thunderstorm with the van | yes; one stands in front of the van, and the jump of half an hour is a fade to black | test: all phases, the view does not move |
