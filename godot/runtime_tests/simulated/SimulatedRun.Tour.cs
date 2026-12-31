@@ -85,8 +85,8 @@ namespace HvGame.Simulated
             Require(Flow.Game.Equipped.Contains("arc_suit"), "no arc suit is worn for the picture of the sleeves");
             var boards = Rig.Screen!.FindChildren("*", "", true, false).OfType<VisualInstance3D>().Select(v => (Board: v, v.Layers)).ToList();
             boards.ForEach(b => b.Board.Layers = 0);
-            (_leftAt, _rightAt, _both) = (new Vector3(-0.2f, -0.65f, -0.35f), new Vector3(0.2f, -0.65f, -0.35f), new Vector3(0, -1, -1));
-            _look = Rig.Camera.GlobalPosition with { Y = 0 } + Ahead() * 0.5f;
+            (_leftAt, _rightAt, _both) = (new Vector3(-0.15f, -0.5f, -0.35f), new Vector3(0.15f, -0.5f, -0.35f), new Vector3(0, 1, -1)); // the thumbs up, so the arms come from behind
+            _look = Rig.Camera.GlobalPosition with { Y = 0 } + Ahead() * 0.9f;
             await Frames(10);
             await Settle();
             PictureSize(small: false);
