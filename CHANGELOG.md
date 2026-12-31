@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: the view in a simulated headset on GitHub, and how much the app has to draw (T-308, T-425, T-519, T-520, T-525 to T-530, T-533)
+### Godot VR: the view in a simulated headset on GitHub, and how much the app has to draw (T-308, T-425, T-519, T-520, T-525 to T-530, T-533) ([#119](https://github.com/farevalon/hv_game/pull/119))
 
 The view:
 

@@ -207,8 +207,9 @@ namespace HvGame.Run
                     Heat.Look(pose, fov, aspect, ViewfinderModel.OwnScale(view));
                 }
                 _seen = view;
-                return view;
+                return Headset?.Screen == null || ui.Finder.Visible ? view : null; // in the headset it appears when its picture is drawn, never with an old one
             };
+            ui.ViewfinderHidden = () => _seen = null;
             Heat.Waits = () => Headset?.Screen?.Turns.CameraWaits == true;
             ui.HeatPicture = () => IsInstanceValid(this) && IsInsideTree() && Heat.Picture is { } picture ? (picture, Heat.Veiled) : null;
             void SetView(ViewMode view) => Actions.View = Actions.AllowThirdPerson ? view : ViewMode.First;
@@ -228,7 +229,7 @@ namespace HvGame.Run
             AddChild(Cues);
         }
 
-        private ViewfinderView? _seen; // in the headset, until the next turn
+        private ViewfinderView? _seen; // in the headset, until the next turn; null while it is hidden
 
         /// <summary>The renderer's settings belong to the window, so they wait until the world is in the tree.</summary>
         public override void _Ready()

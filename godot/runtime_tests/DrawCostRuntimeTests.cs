@@ -651,6 +651,24 @@ namespace HvGame.RuntimeTests
                 AssertThat(screen.Settled || h || p).IsTrue(); // it fades: drawn in every frame but the picture's
             }
             Tell($"turns | the board made way and came back, after {clock.Elapsed.TotalSeconds:0} s");
+            for (var wait = 0; wait < 4; wait++) // after a dialog the camera's board comes back with a new picture, never with the one from before
+            {
+                AssertThat(scene.Ui.Finder.Visible).IsTrue();
+                scene.Ui.Command(UiKey.Inventory);
+                for (var i = 0; i < 2 + wait; i++)
+                {
+                    await Next();
+                    AssertThat(scene.Ui.Finder.Visible).IsFalse();
+                }
+                scene.Ui.Command(UiKey.Inventory);
+                var (drawn, before) = (false, false);
+                for (var i = 0; i < 8 && !scene.Ui.Finder.Visible; i++)
+                {
+                    before = drawn;
+                    drawn |= (await Next()).Picture;
+                }
+                AssertThat((scene.Ui.Finder.Visible, before)).OverrideFailureMessage($"shown {scene.Ui.Finder.Visible}, new picture before that {before}, dialog of {2 + wait} frames").IsEqual((true, true));
+            }
             await scene.Leave();
         }
 
@@ -734,7 +752,9 @@ namespace HvGame.RuntimeTests
                     await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
                 }
             }
+            scene.Count();
             var hands = scene.Extras();
+            AssertThat(hands.Draws).IsGreater(0);
             Tell($"hands and boards' faces with the renderer's meshes: {hands.Draws} / {K(hands.Triangles)}");
             Tell($"boards, draw calls each: {string.Join(", ", most.Select(m => $"{m.Key} {m.Value}"))}");
             AssertThat(most["Hand"] > 5 && most["Messages"] > 0 && most.Keys.Count(k => k.StartsWith("Dialog ", StringComparison.Ordinal)) == 2).IsTrue(); // they were drawn

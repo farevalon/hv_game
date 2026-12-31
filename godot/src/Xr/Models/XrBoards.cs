@@ -55,7 +55,7 @@ namespace HvGame.Xr
         /// </summary>
         public const double Sharpness = 1.75;
 
-        /// <summary>In play a board is drawn every so many frames only: 18 times a second.</summary>
+        /// <summary>In play a board is drawn every so many frames only: 18 times a second at 72 pictures a second.</summary>
         public const int PlayFrames = 4;
 
         /// <summary>A dialog further than this from where the player looks comes round to the front again, degrees.</summary>

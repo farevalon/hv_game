@@ -319,9 +319,9 @@ chosen, and T-461 and T-308 confirm or lower them.
 | Surfaces | relief on medium, also varying gloss on high; the textures have at most 1024 pixels | as on the desktop |
 | Rain, snow, ash | 5000 drops or flakes on medium, 9000 on high, 2200 on low | as on the desktop |
 | Text | at least about one degree | above Meta's smallest readable size, 14sp or 0.88 degrees ([Meta: design requirements][design]) |
-| Boards at the hands, in play | drawn 18 times a second, but a new warning or message at once | their texts change slowly; in the frames between them the old picture stays. They follow the hands in every frame |
+| Boards at the hands, in play | drawn 18 times a second at 72 pictures a second (every fourth), but a new warning or message at once | their texts change slowly; in the frames between them the old picture stays. They follow the hands in every frame |
 | Boards | 24 to 26 pixels per degree | the display has 25 ([Meta: compare devices][devices]) |
-| Thermographic camera | 18 pictures a second, never in the frame of the left hand's board | saves three of four drawings of the site; if a warning needs the frame, the camera's picture comes one frame later |
+| Thermographic camera | 18 pictures a second at 72 (every fourth), never in the frame of the left hand's board | saves three of four drawings of the site; if a warning needs the frame, the camera's picture comes one frame later |
 
 ### How much is drawn
 
@@ -372,7 +372,8 @@ counted, together with all stations and all emergencies. There are many more, so
 - **What costs most in the worst view**: the boards (105), the equipment of the site without its film (50), and the film of ash (45, of it 6 on the station that is being wiped just then).
 
 How far it can be trusted: where CI has a renderer (Mesa's software OpenGL), 777 views were counted and drawn: the start and every station of seven routes in four directions and the camera's picture, with nothing done, in the emergency and with all
-stations finished, in all five weathers. 728 were equal, the others one or two draw calls apart (24 of them counted too low), all together less than 0.01 %. The places of the grid were counted only. That is one eye on a PC driver. Two things are different on the
+stations finished, in all five weathers. 728 were equal, the others one or two draw calls apart (24 of them counted too low). All together that is less than 0.02 % of the draw calls and of the triangles; in one single view it was 10 % of the
+triangles, since the falling ash (17,000) was not drawn in that frame, in all others at most 0.6 %. The places of the grid were counted only. That is one eye on a PC driver. Two things are different on the
 Quest, both from Godot's source: it leaves out the depth pass before the picture on this chip, which its counters do not show either, and it draws both eyes at once.
 
 What a count cannot show is **how often a pixel is painted over**. Meta: "Keep alpha blended transparency to a minimum", "Avoid overlapping alpha-blended geometry (for example, dense particle effects)", and "Alpha-testing incurs a high
