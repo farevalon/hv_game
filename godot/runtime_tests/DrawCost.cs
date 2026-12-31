@@ -21,9 +21,10 @@ namespace HvGame.RuntimeTests
     /// <param name="Everywhere">It has no box (particles without a renderer): counted in every direction.</param>
     /// <param name="Layers">The cameras' layers that see it.</param>
     /// <param name="Shown">It is visible now.</param>
+    /// <param name="Idle">It has no piece at the moment: sparks that wait, the arc of a teleport nobody aims.</param>
     /// <param name="Colour">Cost in the picture.</param>
     /// <param name="Shadow">Cost in one map of live shadows.</param>
-    internal sealed record Drawn(string Path, Node3D Node, Aabb Box, bool Everywhere, uint Layers, bool Shown, Cost Colour, Cost Shadow);
+    internal sealed record Drawn(string Path, Node3D Node, Aabb Box, bool Everywhere, uint Layers, bool Shown, bool Idle, Cost Colour, Cost Shadow);
 
     /// <summary>
     /// Counts what Godot's Compatibility renderer draws for a view (T-308), from the scene and without a renderer, by the rules of
@@ -89,6 +90,7 @@ namespace HvGame.RuntimeTests
             {
                 shapes[mesh] = triangles = Enumerable.Range(0, RenderingServer.MeshGetSurfaceCount(mesh)).Select(i => Triangles(RenderingServer.MeshGetSurface(mesh, i))).ToArray();
             }
+            var idle = pieces == 0 || node is CpuParticles3D { Emitting: false };
             var (colour, shadow) = (default(Cost), default(Cost));
             for (var i = 0; i < triangles.Length; i++)
             {
@@ -105,7 +107,7 @@ namespace HvGame.RuntimeTests
                 return null;
             }
             var own = node.CustomAabb.Size != Vector3.Zero ? node.CustomAabb : node.GetAabb();
-            return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), colour, shadow);
+            return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), idle, colour, shadow);
         }
 
         private static long Triangles(Godot.Collections.Dictionary surface)
@@ -155,7 +157,7 @@ namespace HvGame.RuntimeTests
             !view.Any(p => p.DistanceTo(new Vector3(p.Normal.X > 0 ? box.Position.X : box.End.X, p.Normal.Y > 0 ? box.Position.Y : box.End.Y,
                 p.Normal.Z > 0 ? box.Position.Z : box.End.Z)) >= 0);
 
-        /// <summary>What <paramref name="camera"/> sees of <paramref name="all"/> that is visible.</summary>
+        /// <summary>What <paramref name="camera"/> sees of <paramref name="all"/> that is visible, with what is idle now but may start.</summary>
         public static Cost Seen(IEnumerable<Drawn> all, Camera3D camera, Func<Drawn, bool>? only = null)
         {
             var view = camera.GetFrustum();
