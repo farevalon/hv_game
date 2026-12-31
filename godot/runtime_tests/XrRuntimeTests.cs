@@ -423,6 +423,7 @@ namespace HvGame.RuntimeTests
             var at = screen.Dialogs.At(start!.GetGlobalRect().GetCenter());
             rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, rig.Camera.GlobalPosition).LookingAt(at, Vector3.Up);
             await RuntimeWorld.Frames(3);
+            await RuntimeWorld.QuietTime();
             var pulls = 0;
             rig.Input = () => new XrInput { Trigger = pulls++ == 0 ? 1 : 0 }; // the shortest press: one physics frame
             AssertThat(await RuntimeWorld.Until(() => ui.Flow.Dialog == Dialog.None)).IsTrue();
@@ -540,6 +541,7 @@ namespace HvGame.RuntimeTests
             rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, rig.Camera.GlobalPosition).LookingAt(at, Vector3.Up);
             await RuntimeWorld.Frames(3);
             main.Ui.Refresh(UiFlow.GuardSeconds + 0.1);
+            await RuntimeWorld.QuietTime();
             var pulls = 0;
             rig.Input = () => new XrInput { Trigger = pulls++ == 0 ? 1 : 0 };
             AssertThat(await RuntimeWorld.Until(() => main.World != world)).IsTrue();

@@ -182,6 +182,73 @@ namespace HvGame.GodotTests
             }
         }
 
+        /// <summary>T-545: the summary comes 0.9 s after the pull that ended the station, perhaps right under the ray.</summary>
+        [Test]
+        public void ASecondPullNeitherClosesTheSummaryUnreadNorActsAfterIt()
+        {
+            const double frame = 1 / 72.0;
+            var run = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 42, "v2.0");
+            var game = run.Game;
+            var actions = new GameActions(run) { AllowThirdPerson = false, View = ViewMode.First };
+            Wording.InHeadset = true;
+            try
+            {
+                using var flow = new UiFlow(game, game.Seed, "v2.0", new UserSettings(new MemorySettingsStore()));
+                actions.Blocks = () => flow.BlocksPlay;
+                flow.Start();
+                actions.PlaceAt(run.RouteStations[0]!);
+                var (controls, pressed, acted) = (new XrControls(), false, 0);
+                void Frame(bool pull) // the ray is on Continue whenever a summary is open
+                {
+                    var read = controls.Read(new XrInput { Trigger = pull ? 1 : 0 }, actions.Paused, frame);
+                    acted += read.Frame.Interact ? 1 : 0;
+                    if (read.Press && !pressed)
+                    {
+                        flow.ContinueSummary();
+                    }
+                    pressed = read.Press;
+                    actions.Step(read.Frame, frame, null);
+                    flow.Tick(frame);
+                }
+                void Until(Func<bool> done)
+                {
+                    for (var i = 0; i < 200 && !done(); i++)
+                    {
+                        Frame(false);
+                    }
+                    Assert.That(done());
+                }
+                void Wait(double seconds)
+                {
+                    for (var i = 0; i < seconds / frame; i++)
+                    {
+                        Frame(false);
+                    }
+                }
+                Wait(1);
+                while (!game.Results[0].Completed)
+                {
+                    game.CompleteStep();
+                }
+                Until(() => flow.Dialog == Dialog.Summary);
+                Frame(true);
+                Frame(false);
+                Wait(0.3);
+                Frame(true);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Summary), "it has just appeared");
+                Wait(0.3);
+                Frame(true); // the pull that is meant
+                Assert.That((flow.Dialog, game.CaseIndex), Is.EqualTo((Dialog.None, 1)));
+                Wait(0.3);
+                Frame(true);
+                Assert.That((flow.Dialog, acted), Is.EqualTo((Dialog.None, 0)), "the second one of a double pull");
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
         [Test]
         public void OwnStepsDoNotCountBehindAnOpenPanel()
         {

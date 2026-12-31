@@ -76,8 +76,8 @@ namespace HvGame.Xr
     /// <summary>
     /// The Touch controllers' buttons as the game's actions (T-304, T-305; the table is in docs/godot-v3-vr.md). A press
     /// counts once, analog ones with a gap between on and off. While a panel is open the trigger clicks on it and nothing
-    /// reaches the world; a trigger still held when the panel closes does nothing there, and neither does a new pull right after it
-    /// (<see cref="QuietSeconds"/>). Pure.
+    /// reaches the world; a trigger still held when the panel closes does nothing there. Right after a panel has opened or closed
+    /// a new pull does nothing at all (<see cref="QuietSeconds"/>). Pure.
     /// </summary>
     public sealed class XrControls
     {
@@ -88,12 +88,14 @@ namespace HvGame.Xr
         public const int ScrollFrames = 6;
 
         /// <summary>
-        /// So long after a panel has closed the trigger, the grip and B do nothing in the world: the second pull of a double one on Continue would
-        /// open the station's next question at once, which looks like the same window again (T-545). Longer than a double-click, shorter than a meant pull.
+        /// So long after a panel has closed the trigger, the grip and B do nothing in the world, and so long after one has opened the trigger does not click
+        /// on it (T-545). Else the second pull of a double one on Continue opens the station's next question at once, which looks like the same window again,
+        /// and a pull at the moment when a summary appears under the ray closes it unread. Longer than a double-click, shorter than a meant pull.
         /// </summary>
         public const double QuietSeconds = 0.5;
 
         private double _quiet;
+        private bool _open;
         private XrInput _last;
         private bool _trigger, _grip, _aiming, _pressing;
         private int _turned, _scroll;
@@ -103,14 +105,15 @@ namespace HvGame.Xr
         /// <summary>Reads this frame's <paramref name="input"/>, <paramref name="dt"/> seconds after the last; <paramref name="panelOpen"/>: a dialog blocks play.</summary>
         public XrCommands Read(XrInput input, bool panelOpen, double dt = 1 / 72.0)
         {
-            _quiet = panelOpen ? QuietSeconds : Math.Max(0, _quiet - dt);
+            _quiet = panelOpen != _open ? QuietSeconds : Math.Max(0, _quiet - dt);
+            _open = panelOpen;
             var acts = !panelOpen && _quiet <= 0;
             var last = _last;
             _last = input;
             var (trigger, grip) = (Held(_trigger, input.Trigger), Held(_grip, input.Grip));
             var (pulled, gripped) = (trigger && !_trigger, grip && !_grip);
             (_trigger, _grip) = (trigger, grip);
-            _pressing = panelOpen && trigger && (_pressing || pulled); // a pull that opened the panel is no click on it
+            _pressing = panelOpen && trigger && (_pressing || (pulled && _quiet <= 0)); // a pull that opened the panel is no click on it
 
             // The turn and the teleport: once per push of the stick; a push that began on a panel does not count.
             var side = Held(_turned > 0, input.RightStick.X) ? 1 : Held(_turned < 0, -input.RightStick.X) ? -1 : 0;

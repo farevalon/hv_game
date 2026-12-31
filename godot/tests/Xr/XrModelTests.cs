@@ -150,6 +150,7 @@ namespace HvGame.GodotTests
         {
             var controls = new XrControls();
             controls.Read(default, true);
+            controls.Read(default, true, XrControls.QuietSeconds);
             var all = controls.Read(new XrInput { Trigger = 1, Grip = 1, A = true, B = true, LeftStick = (0, 1), RightStick = (1, 0) }, true);
             Assert.That(all.Press, Is.True);
             Assert.That(all.Frame, Is.EqualTo(new ActionFrame { Pause = true }), "only B: back");
@@ -184,6 +185,25 @@ namespace HvGame.GodotTests
             Assert.That(Acts(controls.Read(press, false, 1.0 / rate)), Is.True, "the next one counts");
         }
 
+        /// <summary>T-545: a dialog that has just opened, by a pull or by itself, is not clicked by the second pull.</summary>
+        [Test]
+        public void APullRightAfterAPanelOpenedIsNoClickOnIt([Values(0.3, 0.7)] double after, [Values(72, 90)] int rate)
+        {
+            var controls = new XrControls();
+            controls.Read(default, false, 1.0 / rate);
+            controls.Read(default, true, 1.0 / rate);
+            for (var i = 0; i < after * rate - 1; i++)
+            {
+                controls.Read(default, true, 1.0 / rate);
+            }
+            for (var i = 0; i < rate; i++)
+            {
+                Assert.That(controls.Read(Pull, true, 1.0 / rate).Press, Is.EqualTo(after > XrControls.QuietSeconds), "nor while it is held");
+            }
+            controls.Read(default, true, 1.0 / rate);
+            Assert.That(controls.Read(Pull, true, 1.0 / rate).Press, Is.True, "the next one counts");
+        }
+
         [Test]
         public void ThePullThatOpenedAPanelIsNoClickOnIt()
         {
@@ -192,7 +212,7 @@ namespace HvGame.GodotTests
             Assert.That(controls.Read(Pull, false).Frame.Interact, Is.True);
             Assert.That(controls.Read(Pull, true).Press, Is.False);
             Assert.That(controls.Read(Pull, true).Press, Is.False);
-            controls.Read(default, true);
+            controls.Read(default, true, XrControls.QuietSeconds);
             Assert.That(controls.Read(Pull, true).Press, Is.True);
         }
 

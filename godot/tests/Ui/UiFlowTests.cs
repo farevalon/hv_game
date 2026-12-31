@@ -236,6 +236,71 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void AfterTheUnsuitableItemIsPutDownTheHeadsetNoLongerAsksForThat()
+        {
+            var kase = TestRuns.Pool.Cases.First(c => c.Steps.OfType<InteractStep>().Any(i => i.Requires.Count > 0));
+            InTheHeadset(TestRuns.Pair(kase.Id), flow =>
+            {
+                var game = flow.Game;
+                while (!(game.Step is InteractStep { Requires: { Count: > 0 } }))
+                {
+                    game.CompleteStep();
+                }
+                var broom = game.Items.First(i => i.Value.Unsafe != null).Key;
+                game.Equipped.Add(broom);
+                game.Interact(0, 0);
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("Remove unsuitable items first: ").And.EndWith("(press I)."));
+                Pick(flow, TestRuns.Pool.Voltages["hv24"].RequiredPpe[0]);
+                Assert.That(flow.MessageShown?.Text, Does.StartWith("Remove unsuitable"), "something else was taken");
+                Pick(flow, broom);
+                Assert.That(flow.MessageShown, Is.Null);
+            });
+        }
+
+        /// <summary>What a step has done may carry a warning: "Keep treating the cabinet as live".</summary>
+        [Test]
+        public void ASuccessStaysAfterTheInventoryAndAQuestion()
+        {
+            void Stays(UiFlow flow, string words)
+            {
+                Assert.That((flow.MessageShown?.Text, flow.MessageShown?.Kind), Is.EqualTo((words, "success")));
+                Pick(flow, flow.Game.Pool.Voltages["hv24"].RequiredPpe[0]);
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(words), "after the inventory");
+                flow.Game.Interact(0, 0);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+                flow.AnswerQuestion(0);
+                flow.ContinueQuestion();
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(words), "after the question");
+            }
+            InTheHeadset(TestRuns.Pair("C11"), flow =>
+            {
+                while (flow.Game.Step!.Id != "c11-how")
+                {
+                    flow.Game.CompleteStep();
+                }
+                var isolated = (InteractStep)flow.Game.Kase!.Steps.Single(s => s.Id == "c11-isolate");
+                Assert.That(isolated.DoneText, Does.Contain("as live"));
+                Stays(flow, isolated.DoneText);
+            });
+            var pool = TestRuns.Pool;
+            var ash = pool.Weather.Single(w => w.Id == "volcanic_ash");
+            var kase = pool.Cases.First(c => c.Steps[0] is ChooseStep && Game.WeatherQuestion(c, ash) != null);
+            InTheHeadset(new Game(pool, new[] { kase }, new[] { TestRuns.Station(kase) }, 7, new FloorPoint(0, 0), weather: ash), flow =>
+            {
+                flow.Game.Interact(0, 0);
+                flow.AnswerQuestion(0);
+                flow.ContinueQuestion(); // the ash stops here
+                Stays(flow, ash.StopText!);
+            });
+            InTheHeadset(TestRuns.Pair(), flow =>
+            {
+                var over = pool.Weather.Single(w => w.Storm != null).Storm!.OverText;
+                flow.Say(over, "success", 8); // as Game.LeaveShelter
+                Stays(flow, over);
+            });
+        }
+
+        [Test]
         public void TheAdviceToPutThePpeOnGoesWhenAllOfItIsOn()
         {
             InTheHeadset(TestRuns.Pair(), flow =>

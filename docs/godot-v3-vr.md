@@ -244,9 +244,11 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **The cone above a target** never looks wider than 7 degrees and goes while the hand aims at the target, which has its outline then (T-520, `XrCone`). The desktop's cone keeps its size.
 - **The blue outline** of the target is thinner the nearer it is: no bar looks thicker than half a degree from its nearest point (T-532, `BoxEdges.Thickness`).
 - **Messages** wait while a dialog hides them, so each has its whole time to be read. What the dialog has settled does not come back (`MessageAge`): "You need: ..." once the item is on, the question once it is answered, a station's success after its
-  summary. A warning and the cause of an accident stay. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
+  summary. Warnings and the cause of an accident stay unless they are about just that, and what a step
+  says when it is done stays until its station is over. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
   then where the player is (T-536).
-- **After a dialog has closed** the trigger, the grip and B do nothing in the world for half a second (T-545, `XrControls.QuietSeconds`): the second pull of a double one would open the station's next question at once. With several questions the
+- **After a dialog has closed** the trigger, the grip and B do nothing in the world for half a second, and after one has opened the trigger does not click on it for as long (T-545, `XrControls.QuietSeconds`): the second pull of a double one
+  would open the station's next question at once, or close a summary that has just appeared under the ray. With several questions the
   card says which one it is, as "Question 2 of 3".
 - **The SCADA picture** fills its board, and its smallest letters are one degree high (T-531, `ScadaPanel.Enlarge`). The kiosk's own screen in the scene stays as on the desktop.
 - **The thermographic camera's picture** is there as long as the camera is in the hand, at every station, as on the desktop: it shows the heat of the whole site, and another tool puts it away.
@@ -478,7 +480,7 @@ Note **yes**, **no** or a word for each line.
 | 6 | Right stick left and right, five times | the turn is comfortable; 30° or 45°? (press the stick to change) |
 | 7 | Turn your head fast, look at the fence and at the far towers | nothing judders, tears or flickers |
 | 8 | **X**, take a tool, gloves and the arc suit, close; point at the left hand and pull the trigger | the tool is in the hand and lies right; both boards can be read; the sleeve of the suit follows your forearm (a few degrees beside it are fine) |
-| 9 | Finish the first station (testing the voltage tester, 4 steps); the panel at your left hand says what to do | trigger, grip and A do what the panel says |
+| 9 | Finish the first station (testing the voltage tester, 4 steps); the panel at your left hand says what to do. Once, pull the trigger twice quickly on **Continue** | trigger, grip and A do what the panel says; the second pull does nothing, and a single pull about a second later counts |
 | 10 | Take the headset off, wait 5 seconds, put it on | the pause screen is open, and you stand where you were |
 | 11 | Hold the headset button until the view is centred again | you still stand in the same place |
 | 12 | Go to the second station and do its steps with the thermographic camera in the hand | the picture above the right hand follows the hand and can be read |

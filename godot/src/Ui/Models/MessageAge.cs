@@ -10,7 +10,8 @@ namespace HvGame.Ui
 {
     /// <summary>
     /// In the headset a message waits behind a dialog (T-536). What the player did in the dialog may have settled it: "You need: gloves" is wrong once the gloves
-    /// are on. A warning or the cause of an accident is outdated only if it is about exactly that. The words are the rules' (<c>say</c> has no other mark); tests
+    /// are on. A warning or the cause of an accident is outdated only if it is about exactly that, and what a step has done may carry a warning
+    /// ("Keep treating the cabinet as live"), so a success stays until its station is over. The words are the rules' (<c>say</c> has no other mark); tests
     /// take them from the rules, so a changed text fails there.
     /// </summary>
     public static class MessageAge
@@ -29,17 +30,17 @@ namespace HvGame.Ui
             {
                 "danger" => Has(message, PutOn) && changed.Any(Names) && !game.Items.Keys.Any(id => Names(id) && !game.Equipped.Contains(id)), // in the zone all of it is needed
                 "warning" => Has(message, InInventory) && changed.Any(Names),
-                _ => true,
+                _ => message.Kind == "info",
             };
         }
 
         /// <summary>Outdated, since the question that is <paramref name="kase"/>'s step <paramref name="step"/> is answered?</summary>
-        public static bool AfterQuestion(Message message, Case kase, int step) => !Advises(message) && message.Kind != "danger"
-            && (message.Kind != "warning" || kase.Steps.Take(step + 1).Any(s => Has(message, s.Text)));
+        public static bool AfterQuestion(Message message, Case kase, int step) => !Advises(message)
+            && (message.Kind == "info" || (message.Kind == "warning" && kase.Steps.Take(step + 1).Any(s => Has(message, s.Text))));
 
         /// <summary>Outdated, since <paramref name="kase"/> is over?</summary>
         public static bool AfterStation(Message message, Case kase) =>
-            AfterQuestion(message, kase, kase.Steps.Count) || (message.Kind == "warning" && Has(message, InInventory));
+            AfterQuestion(message, kase, kase.Steps.Count) || message.Kind == "success" || (message.Kind == "warning" && Has(message, InInventory));
 
         // The restart after a burn repeats what to do when clothes burn.
         private static bool Advises(Message message) => Has(message, RulesGame.BurnAdvice);

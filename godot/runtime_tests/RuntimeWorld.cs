@@ -44,6 +44,9 @@ namespace HvGame.RuntimeTests
             await PhysicsFrames(2);
         }
 
+        /// <summary>Waits until a pull counts again after a dialog has opened or closed in the headset (T-545).</summary>
+        public static Task QuietTime() => PhysicsFrames((int)System.Math.Ceiling(HvGame.Xr.XrControls.QuietSeconds * Engine.PhysicsTicksPerSecond) + 1);
+
         /// <summary>Waits <paramref name="n"/> physics frames (space queries are safe right after the signal).</summary>
         public static async Task PhysicsFrames(int n)
         {

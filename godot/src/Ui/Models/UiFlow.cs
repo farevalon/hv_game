@@ -69,6 +69,7 @@ namespace HvGame.Ui
         private double _guard;
         private readonly UserSettings _settings;
         private ChooseStep? _question;
+        private string _heading = "Question";
         private int? _picked;
         private AnswerResult? _answer;
         private (Case Kase, CaseResult Result)? _pendingSummary;
@@ -146,8 +147,7 @@ namespace HvGame.Ui
         public event Action? Started;
 
         /// <summary>The question card now, or null when no question is open.</summary>
-        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer,
-            Wording.InHeadset ? QuestionModel.HeadingOf(_question, _game.Kase) : "Question");
+        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer, _heading);
 
         /// <summary>The inventory now.</summary>
         public InventoryModel Inventory => InventoryModel.Of(_game);
@@ -498,6 +498,7 @@ namespace HvGame.Ui
                     if (e.Args.Count > 0 && e.Args[0] is ChooseStep step)
                     {
                         _question = step;
+                        _heading = Wording.InHeadset ? QuestionModel.HeadingOf(step, _game.Kase) : "Question";
                         _picked = null;
                         _answer = null;
                         Open(Dialog.Question);
