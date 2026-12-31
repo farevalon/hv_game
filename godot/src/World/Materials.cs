@@ -257,11 +257,24 @@ namespace HvGame.World
         public static Color Displayed(uint rgb, float alpha = 1f) => new(FromLinear(SceneLight.Displayed(rgb)), alpha);
 
         /// <summary>True if <paramref name="file"/> (relative to <see cref="AssetsRoot"/>) can be loaded.</summary>
-        public static bool AssetExists(string file) => ResourceLoader.Exists(AssetsRoot + file);
+        public static bool AssetExists(string file) => Exists("assets/" + file);
+
+        private static readonly HashSet<string> Missing = new();
+
+        // The game goes on in plain grey, but the log says so once: the check of the simulated headset fails on this line (T-535).
+        private static bool Exists(string file)
+        {
+            var there = ResourceLoader.Exists("res://" + file);
+            if (!there && Missing.Add(file))
+            {
+                GD.PrintErr($"[Assets] missing: {file}");
+            }
+            return there;
+        }
 
         /// <summary>A texture of <see cref="Surfaces"/>, or null if it is missing.</summary>
         private static Texture2D? Texture(string? file) =>
-            file != null && ResourceLoader.Exists("res://" + file) ? GD.Load<Texture2D>("res://" + file) : null;
+            file != null && Exists(file) ? GD.Load<Texture2D>("res://" + file) : null;
 
         /// <summary>
         /// The material of a surface tinted by <paramref name="colour"/> (ignored where the surface has a fixed tint).

@@ -43,7 +43,7 @@ namespace HvGame.RuntimeTests
         private const long TriangleBudget = 1_300_000, HighestTriangleBudget = 1_800_000;
 
         /// <summary>
-        /// What the boards of play may draw together in the turn of the left hand's board, as the renderer counted it: 84, and a message (5) and the camera's
+        /// What the boards of play may draw together in the turn of the left hand's board, as the renderer counted it: 81 (84 before T-532), and a message (5) and the camera's
         /// board (12) if they are new just then. The panels are 2D and cannot be counted without a renderer: <see cref="TheRendererDrawsWhatWasCounted"/> checks it.
         /// </summary>
         private const int BoardDraws = 105;

@@ -4,6 +4,7 @@ using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Rules.Tests;
 using HvGame.Run;
+using HvGame.Ui;
 using HvGame.Xr;
 using NUnit.Framework;
 
@@ -127,6 +128,192 @@ namespace HvGame.GodotTests
                 actions.Step(new ActionFrame { Body = HeadPose.Step(middle.X - actions.X, middle.Z - actions.Z) }, 1 / 72.0, null);
             }
             Assert.That(FootprintMover.FootprintDistance(actions.X, actions.Z, box), Is.EqualTo(Zones.BodyRadiusM).Within(1e-3));
+        }
+
+        /// <summary>T-546: in ash the weather's question comes first, then the station's own.</summary>
+        [Test]
+        public void ADoublePullOnContinueDoesNotOpenTheNextQuestion([Values(0.3, 0.7)] double after)
+        {
+            const double frame = 1 / 72.0;
+            var pool = PoolLoader.LoadFile(RepoData.CasesJson);
+            var run = Enumerable.Range(1, 500).Select(seed => RunPlan.ForSeed(pool, seed, "v2.0", Selection.RunWeather(pool, seed, "volcanic_ash")))
+                .First(r => r.Game.Cases[0].Steps.Take(2).All(s => s is ChooseStep));
+            var game = run.Game;
+            var actions = new GameActions(run) { AllowThirdPerson = false, View = ViewMode.First };
+            Wording.InHeadset = true;
+            try
+            {
+                using var flow = new UiFlow(game, game.Seed, "v2.0", new UserSettings(new MemorySettingsStore()));
+                actions.Blocks = () => flow.BlocksPlay;
+                flow.Start();
+                actions.PlaceAt(run.RouteStations[0]!);
+                var controls = new XrControls();
+                void Frame(bool pull) => actions.Step(controls.Read(new XrInput { Trigger = pull ? 1 : 0 }, actions.Paused, frame).Frame, frame, null);
+                void Wait(double seconds)
+                {
+                    for (var i = 0; i < seconds / frame - 1; i++)
+                    {
+                        Frame(false);
+                    }
+                }
+                Wait(1);
+                Frame(true);
+                Assert.That(flow.Question?.Heading, Does.StartWith("Question 1 of "));
+                var first = flow.Question!.Question;
+                Frame(false);
+                flow.AnswerQuestion(0);
+                Frame(true); // on Continue
+                flow.ContinueQuestion();
+                Assert.That((flow.Dialog, game.StepIndex), Is.EqualTo((Dialog.None, 1)));
+                Wait(after);
+                Frame(true);
+                Assert.That(flow.Dialog, Is.EqualTo(after < XrControls.QuietSeconds ? Dialog.None : Dialog.Question));
+                Wait(1);
+                if (flow.Dialog == Dialog.None)
+                {
+                    Frame(true);
+                }
+                Assert.That(flow.Question?.Heading, Does.StartWith("Question 2 of "));
+                Assert.That(flow.Question!.Question, Is.Not.EqualTo(first));
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        /// <summary>T-546: the summary comes 0.9 s after the pull that ended the station, perhaps right under the ray.</summary>
+        [Test]
+        public void ASecondPullNeitherClosesTheSummaryUnreadNorActsAfterIt()
+        {
+            const double frame = 1 / 72.0;
+            var run = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 42, "v2.0");
+            var game = run.Game;
+            var actions = new GameActions(run) { AllowThirdPerson = false, View = ViewMode.First };
+            Wording.InHeadset = true;
+            try
+            {
+                using var flow = new UiFlow(game, game.Seed, "v2.0", new UserSettings(new MemorySettingsStore()));
+                actions.Blocks = () => flow.BlocksPlay;
+                flow.Start();
+                actions.PlaceAt(run.RouteStations[0]!);
+                var (controls, pressed, acted) = (new XrControls(), false, 0);
+                void Frame(bool pull) // the ray is on Continue whenever a summary is open
+                {
+                    var read = controls.Read(new XrInput { Trigger = pull ? 1 : 0 }, actions.Paused, frame);
+                    acted += read.Frame.Interact ? 1 : 0;
+                    if (read.Press && !pressed)
+                    {
+                        flow.ContinueSummary();
+                    }
+                    pressed = read.Press;
+                    actions.Step(read.Frame, frame, null);
+                    flow.Tick(frame);
+                }
+                void Until(Func<bool> done)
+                {
+                    for (var i = 0; i < 200 && !done(); i++)
+                    {
+                        Frame(false);
+                    }
+                    Assert.That(done());
+                }
+                void Wait(double seconds)
+                {
+                    for (var i = 0; i < seconds / frame; i++)
+                    {
+                        Frame(false);
+                    }
+                }
+                Wait(1);
+                while (!game.Results[0].Completed)
+                {
+                    game.CompleteStep();
+                }
+                Until(() => flow.Dialog == Dialog.Summary);
+                Frame(true);
+                Frame(false);
+                Wait(0.3);
+                Frame(true);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Summary), "it has just appeared");
+                Wait(0.3);
+                Frame(true); // the pull that is meant
+                Assert.That((flow.Dialog, game.CaseIndex), Is.EqualTo((Dialog.None, 1)));
+                Wait(0.3);
+                Frame(true);
+                Assert.That((flow.Dialog, acted), Is.EqualTo((Dialog.None, 0)), "the second one of a double pull");
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        /// <summary>T-546: after the answer the same dialog shows the explanation with Continue; closed unread, the question would have taught nothing.</summary>
+        [Test]
+        public void ADoublePullOnAnAnswerDoesNotCloseTheExplanation([Values(0.3, 0.7)] double after)
+        {
+            const double frame = 1 / 72.0;
+            var run = RunPlan.ForSeed(PoolLoader.LoadFile(RepoData.CasesJson), 42, "v2.0");
+            using var flow = new UiFlow(run.Game, 42, "v2.0", new UserSettings(new MemorySettingsStore()));
+            flow.Start();
+            var inPlay = flow.Page;
+            while (!(run.Game.Step is ChooseStep))
+            {
+                run.Game.CompleteStep();
+            }
+            var at = run.Game.Stations[0].Approach;
+            run.Game.Update(frame, at.X, at.Z);
+            run.Game.Interact(at.X, at.Z);
+            Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+            var (controls, pressed) = (new XrControls(), false);
+            void Frame(bool pull) // the ray is on an answer, and then Continue is in the same place
+            {
+                var press = controls.Read(new XrInput { Trigger = pull ? 1 : 0 }, flow.BlocksPlay, frame, flow.Page).Press;
+                if (press && !pressed)
+                {
+                    if (flow.Question?.Answered == true)
+                    {
+                        flow.ContinueQuestion();
+                    }
+                    else
+                    {
+                        flow.AnswerQuestion(0);
+                    }
+                }
+                pressed = press;
+            }
+            void Wait(double seconds)
+            {
+                for (var i = 0; i < seconds / frame; i++)
+                {
+                    Frame(false);
+                }
+            }
+            Wait(1);
+            Frame(true);
+            Assert.That(flow.Question?.Answered, Is.True);
+            Wait(after);
+            Frame(true);
+            Assert.That(flow.Dialog, Is.EqualTo(after < XrControls.QuietSeconds ? Dialog.Question : Dialog.None));
+
+            // The other pages: a confirmation is one, a pick in the inventory is none.
+            Wait(1);
+            if (flow.Dialog != Dialog.None)
+            {
+                Frame(true);
+            }
+            Assert.That(flow.Page, Is.EqualTo(inPlay));
+            flow.Escape();
+            var pause = flow.Page;
+            flow.AskPause(PauseConfirm.Quit);
+            Assert.That(new[] { inPlay, pause, flow.Page }, Is.Unique);
+            flow.Escape();
+            flow.Escape();
+            flow.ToggleInventory();
+            var inventory = flow.Page;
+            flow.PickItem(run.Game.Items.Keys.First());
+            Assert.That(flow.Page, Is.EqualTo(inventory).And.Not.EqualTo(inPlay));
         }
 
         [Test]

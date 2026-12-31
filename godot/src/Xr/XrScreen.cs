@@ -142,6 +142,9 @@ namespace HvGame.Xr
             MakeRoom(dt, head, ahead);
         }
 
+        /// <summary>What the open dialog shows (<see cref="UiFlow.Page"/>).</summary>
+        public int Page => _ui.Flow?.Page ?? 0;
+
         private bool Prompts => _ui.AimHelp.Visible && _ui.AimHelp.Box.Visible;
 
         /// <summary>

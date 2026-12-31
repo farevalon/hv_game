@@ -57,6 +57,9 @@ namespace HvGame.Ui
         /// <summary>The kiosk screen's texture height, pixels.</summary>
         public const int ScreenHeight = 440;
 
+        /// <summary>The diagram's share of the width with large letters; else it is 0.6.</summary>
+        public const double LargeShare = 0.65;
+
         private const double Bus24 = 0.3, Bus460 = 0.58, Bus240 = 0.84;
 
         private static readonly Dictionary<string, (double From, double To, double V)> Buses = new()
@@ -79,6 +82,7 @@ namespace HvGame.Ui
         private readonly double _w, _h, _unit, _size, _line;
         private readonly bool _bright;
         private bool _choosing;
+        private double _least;
         private double _ax, _ay, _aw, _ah; // the diagram's area
 
         private ScadaDrawing(ScadaModel model, double w, double h, bool bright, Func<string, double, bool, double> measure)
@@ -92,12 +96,12 @@ namespace HvGame.Ui
         /// <summary>
         /// Draws <paramref name="model"/> into <paramref name="w"/> × <paramref name="h"/> pixels. <paramref name="bright"/>
         /// is the bright half of the alarm blink (<see cref="AlarmBlink"/>); <paramref name="measure"/> gives the width of a
-        /// text at a font size, bold or not.
+        /// text at a font size, bold or not; no text is smaller than <paramref name="least"/> pixels (the headset, T-531).
         /// </summary>
         public static IReadOnlyList<ScadaMark> Of(ScadaModel model, double w, double h, bool bright,
-            Func<string, double, bool, double> measure, bool choosing = false)
+            Func<string, double, bool, double> measure, bool choosing = false, double least = 0)
         {
-            var drawing = new ScadaDrawing(model, w, h, bright, measure) { _choosing = choosing };
+            var drawing = new ScadaDrawing(model, w, h, bright, measure) { _choosing = choosing, _least = least };
             drawing.Draw();
             return drawing._marks;
         }
@@ -159,7 +163,7 @@ namespace HvGame.Ui
             Text(_model.Title, _unit * 0.03, head / 2, 0.042, "text", bold: true);
             Text(WhereOf(_model.Status, _choosing), _w - _unit * 0.03, head / 2, 0.042,
                 _model.Status.Emergency ? (_bright ? "amber" : "alert") : "text", ScadaAlign.Right, true);
-            var split = Math.Round(_w * 0.6);
+            var split = Math.Round(_w * (_least > 0 ? LargeShare : 0.6));
             (_ax, _ay, _aw, _ah) = (_unit * 0.02, head + _unit * 0.02, split - _unit * 0.04, _h - head - _unit * 0.1);
             Diagram();
             Legend(_unit * 0.03, _h - _unit * 0.058, _h - _unit * 0.024);
@@ -181,7 +185,10 @@ namespace HvGame.Ui
         private void Line(double x1, double y1, double x2, double y2, Style style) => Line(x1, y1, x2, y2, style.Ink, style.Dashed);
 
         private void Text(string text, double x, double y, double scale, string ink, ScadaAlign align = ScadaAlign.Left, bool bold = false) =>
-            _marks.Add(new(ScadaMarkKind.Text, x, y, 0, 0, ink, Math.Round(scale * _unit), false, text, align, bold));
+            _marks.Add(new(ScadaMarkKind.Text, x, y, 0, 0, ink, Px(scale), false, text, align, bold));
+
+        /// <summary>A font size, pixels.</summary>
+        private double Px(double scale) => Math.Max(_least, Math.Round(scale * _unit));
 
         private static string InkOf(ScadaDevice device, bool energised) =>
             energised ? (Palette.ScadaInk.ContainsKey(device.Voltage) ? device.Voltage : "text") : "dead";
@@ -217,7 +224,7 @@ namespace HvGame.Ui
             Flags(q2, x + _size, Y(q2V));
             Line(x, y2, x, Y(Bus24), below2);
             Bus("bus24");
-            Outgoing(Device("f3"), 0.3, 0.39, 0.47);
+            Outgoing(Device("f3"), _least > 0 ? 0.27 : 0.3, 0.39, 0.47); // with large letters its trip would run into T1's label
             Transformer("t1", "bus460", 0.52, Bus24, 0.44, Bus460, true);
             Bus("bus460");
             Outgoing(Device("f5"), 0.08, 0.67, 0.75);
@@ -341,7 +348,7 @@ namespace HvGame.Ui
             void Words(string text)
             {
                 Text(text, x, y, scale, "muted");
-                x += _measure(text, Math.Round(scale * _unit), false) + _unit * 0.025;
+                x += _measure(text, Px(scale), false) + _unit * 0.025;
             }
             void Sample(string ink, bool dashed)
             {
@@ -383,7 +390,7 @@ namespace HvGame.Ui
             {
                 var active = alarm.State == "active";
                 var text = alarm.State is "logged" or "active" ? alarm.Text : $"{alarm.Text} ({alarm.State})";
-                var lines = Wrap(text, width, 3, t => _measure(t, Math.Round(0.03 * _unit), active));
+                var lines = Wrap(text, width, _least > 0 ? 4 : 3, t => _measure(t, Px(0.03), active));
                 var row = lines.Count * _unit * 0.036 + _unit * 0.016;
                 if (y + row > bottom)
                 {

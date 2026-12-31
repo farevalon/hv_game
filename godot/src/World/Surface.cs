@@ -1,6 +1,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace HvGame.World
 {
@@ -76,6 +78,13 @@ namespace HvGame.World
 
         /// <summary>The roughness map of a set (grey), or null for v1's.</summary>
         public static string? RoughnessFile(string set) => FromV1(set) ? null : $"{Folder(set)}_rough.jpg";
+
+        /// <summary>
+        /// Every picture that <see cref="Materials"/> loads, relative to the project. Not the wire mesh's: it is painted (<see cref="WireMesh"/>).
+        /// The Quest's package holds these and no others (T-535).
+        /// </summary>
+        public static IEnumerable<string> Files => Enum.GetValues<Surface>().Where(s => s != Surface.ChainLink).Select(TextureSet).OfType<string>().Distinct()
+            .SelectMany(set => new[] { AlbedoFile(set), NormalFile(set), RoughnessFile(set) }).OfType<string>();
 
         /// <summary>The mean of the roughness map, for a surface without it (low quality, or a missing file).</summary>
         public static double Roughness(Surface surface) => surface switch

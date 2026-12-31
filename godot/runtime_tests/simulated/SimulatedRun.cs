@@ -56,6 +56,7 @@ namespace HvGame.Simulated
         private Transform3D _room = Transform3D.Identity; // from Monado's room to the game's play space
         private Vector3? _look, _point; // what the head and the right hand point at; null: ahead
         private Vector3? _throw; // the left hand's direction
+        private Vector3? _both; // the direction of both hands, seen from the body
         private bool _found, _done;
         private int _shots;
 
@@ -208,8 +209,8 @@ namespace HvGame.Simulated
                 _state.Head = Pose(back * new Transform3D(Basis.LookingAt(ahead, Vector3.Up), eyes));
                 Transform3D Held(Vector3 at, Vector3? way) =>
                     back * new Transform3D(Basis.LookingAt(way ?? body * Rest, Vector3.Up), eyes + body * at);
-                _state.Right.Pose = Pose(Held(_rightAt, _point - (eyes + body * _rightAt)));
-                _state.Left.Pose = Pose(Held(_leftAt, _throw));
+                _state.Right.Pose = Pose(Held(_rightAt, body * _both ?? _point - (eyes + body * _rightAt)));
+                _state.Left.Pose = Pose(Held(_leftAt, body * _both ?? _throw));
             }
             _monado.PutData(_state.ToBytes());
         }
@@ -244,9 +245,14 @@ namespace HvGame.Simulated
             _main.Ui.PanelOf(dialog).FindChildren("*", "", true, false).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && !b.Disabled && find(b))
             ?? throw new SimulationFailed($"no such button on the {dialog} panel");
 
-        /// <summary>The right trigger down and up again, each time until the game's own controller shows it.</summary>
+        /// <summary>
+        /// The right trigger down and up again, each time until the game's own controller shows it. A pull that a player means does not come right
+        /// after a dialog has opened or closed (T-546).
+        /// </summary>
         private async Task Pull()
         {
+            var (from, wait) = (Engine.GetPhysicsFrames(), (ulong)Math.Ceiling(XrControls.QuietSeconds * Engine.PhysicsTicksPerSecond) + 1);
+            await Until(() => Engine.GetPhysicsFrames() - from > wait);
             var hand = (XRController3D)Rig.Pointer;
             _state.Right.Trigger = 1;
             Require(await Until(() => hand.GetFloat("trigger") > 0.9), "the trigger does not reach the game");

@@ -2,6 +2,7 @@
 
 using HvGame.Rules;
 using HvGame.Ui;
+using HvGame.Xr;
 using NUnit.Framework;
 
 namespace HvGame.GodotTests
@@ -10,6 +11,9 @@ namespace HvGame.GodotTests
     public class ScadaDrawingTests
     {
         private const int W = ScadaDrawing.ScreenWidth, H = ScadaDrawing.ScreenHeight;
+
+        // The diagram on the headset's board: 98 % of its 1120 units less the card's edges and the scroll bar's room (ScadaPanel.Enlarge); a runtime test compares it.
+        private const int HeadsetW = 1041, HeadsetH = 540;
 
         /// <summary>A plain font: 0.55 of the size per letter.</summary>
         private static double Measure(string text, double size, bool bold) => text.Length * size * (bold ? 0.6 : 0.55);
@@ -71,26 +75,58 @@ namespace HvGame.GodotTests
         [TestCase(W, H)]
         [TestCase(968, 470)]
         [TestCase(1400, 600)]
-        public void TheWorkBayEndsBeforeTheAlarmList(int w, int h)
+        [TestCase(HeadsetW, HeadsetH, XrBoards.ScadaText)]
+        public void TheWorkBayEndsBeforeTheAlarmList(int w, int h, int least = 0)
         {
+            var share = least > 0 ? ScadaDrawing.LargeShare : 0.6;
             foreach (var kase in TestRuns.Pool.Cases)
             {
                 var model = Scada.Model(TestRuns.Pair(kase.Id));
-                var marks = ScadaDrawing.Of(model, w, h, true, Measure).Where(m => m.Kind == ScadaMarkKind.Text && m.X1 < w * 0.6).ToList();
+                var marks = ScadaDrawing.Of(model, w, h, true, Measure, least: least).Where(m => m.Kind == ScadaMarkKind.Text && m.X1 < w * share).ToList();
                 Assert.That(string.Join(" ", marks.Select(m => m.Text)), Does.Contain($"WORK BAY {kase.Id}"));
                 var label = marks.Single(m => m.Text.StartsWith("WORK BAY"));
-                Assert.That(label.X1 + Measure(label.Text, label.Width, true), Is.LessThan(w * 0.6), kase.Id);
+                Assert.That(label.X1 + Measure(label.Text, label.Width, true), Is.LessThan(w * share), kase.Id);
                 // The longest flag the bay can show, drawn from the same x.
-                Assert.That(label.X1 + Measure("not proven dead", h * 0.026, true), Is.LessThan(w * 0.6), kase.Id);
+                Assert.That(label.X1 + Measure("not proven dead", Math.Max(least, h * 0.026), true), Is.LessThan(w * share), kase.Id);
+            }
+        }
+
+        /// <summary>T-531: about one degree, more than the 0.88 that Meta calls readable. Without a least size nothing changes for the desktop.</summary>
+        [Test]
+        public void InAHeadsetEveryTextIsOneDegreeHighAndNoneRunsIntoAnother()
+        {
+            Assert.That(XrBoards.Dialog.Degrees(XrBoards.ScadaText), Is.GreaterThan(1));
+            foreach (var game in Runs())
+            {
+                foreach (var at in new[] { 0, game.EmergencyIndex })
+                {
+                    game.CaseIndex = at;
+                    var model = Scada.Model(game);
+                    var marks = ScadaDrawing.Of(model, HeadsetW, HeadsetH, true, Measure, least: XrBoards.ScadaText);
+                    var texts = marks.Where(m => m.Kind == ScadaMarkKind.Text).ToList();
+                    Assert.That(texts.Min(m => m.Width), Is.GreaterThanOrEqualTo(XrBoards.ScadaText));
+                    var boxes = texts.Select(m => (m.Text, Left: m.X1 - (m.Align == ScadaAlign.Right ? Measure(m.Text, m.Width, m.Bold) : 0), m)).ToList();
+                    foreach (var (text, left, m) in boxes)
+                    {
+                        var right = left + Measure(text, m.Width, m.Bold);
+                        Assert.That(right, Is.LessThan(HeadsetW), text);
+                        var other = boxes.Where(b => b.m != m && Math.Abs(b.m.Y1 - m.Y1) < 0.9 * m.Width && b.Left < right && left < b.Left + Measure(b.Text, b.m.Width, b.m.Bold));
+                        Assert.That(other.Select(b => $"{b.Text} at {b.Left:0} to {b.Left + Measure(b.Text, b.m.Width, b.m.Bold):0}, {b.m.Y1:0}"), Is.Empty,
+                            $"{text} at {left:0} to {right:0}, {m.Y1:0} ({game.Cases[0].Id}, station {at})");
+                    }
+                    var cut = ScadaDrawing.Of(model, W, H, true, Measure).Count(m => m.Text.EndsWith('…'));
+                    Assert.That(texts.Count(m => m.Text.EndsWith('…')), Is.LessThanOrEqualTo(cut), "no more alarms are cut off");
+                    Assert.That(ScadaDrawing.Of(model, W, H, true, Measure, least: 0), Is.EqualTo(ScadaDrawing.Of(model, W, H, true, Measure)));
+                }
             }
         }
 
         [Test]
         public void NoLabelRunsIntoATransformer()
         {
-            foreach (var (w, h) in new[] { (W, H), (968, 470), (1400, 600) })
+            foreach (var (w, h, least) in new[] { (W, H, 0), (968, 470, 0), (1400, 600, 0), (HeadsetW, HeadsetH, XrBoards.ScadaText) })
             {
-                var marks = ScadaDrawing.Of(Scada.Model(TestRuns.Pair()), w, h, true, Measure);
+                var marks = ScadaDrawing.Of(Scada.Model(TestRuns.Pair()), w, h, true, Measure, least: least);
                 foreach (var ring in marks.Where(m => m.Kind == ScadaMarkKind.Ring))
                 {
                     foreach (var label in marks.Where(m => m.Kind == ScadaMarkKind.Text && Math.Abs(m.Y1 - ring.Y1) < ring.X2 + m.Width / 2 && m.X1 < ring.X1))
@@ -105,14 +141,14 @@ namespace HvGame.GodotTests
         public void TheLegendEndsBeforeTheAlarmListAndBelowTheDiagram()
         {
             // In both shapes the drawing gets: the kiosk's screen and the full view.
-            foreach (var (w, h) in new[] { (W, H), (968, 470), (1400, 600) })
+            foreach (var (w, h, least) in new[] { (W, H, 0), (968, 470, 0), (1400, 600, 0), (HeadsetW, HeadsetH, XrBoards.ScadaText) })
             {
-                var marks = ScadaDrawing.Of(Scada.Model(TestRuns.Pair()), w, h, true, Measure);
+                var marks = ScadaDrawing.Of(Scada.Model(TestRuns.Pair()), w, h, true, Measure, least: least);
                 var words = new[] { "closed", "open (amber: tripped)", "live (colour = voltage)", "off, not proven dead", "isolated" }
                     .Select(t => marks.Single(m => m.Text == t)).ToList();
                 foreach (var m in words)
                 {
-                    Assert.That(m.X1 + Measure(m.Text, m.Width, false), Is.LessThan(w * 0.6), m.Text);
+                    Assert.That(m.X1 + Measure(m.Text, m.Width, false), Is.LessThan(w * (least > 0 ? ScadaDrawing.LargeShare : 0.6)), m.Text);
                     Assert.That(m.Y1 + m.Width / 2, Is.LessThan(h), m.Text);
                 }
                 Assert.That(words.Select(m => m.Y1).Distinct().Count(), Is.EqualTo(2));

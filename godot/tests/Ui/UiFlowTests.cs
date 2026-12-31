@@ -61,6 +61,381 @@ namespace HvGame.GodotTests
             Assert.That(flow.Messages.Log.Count, Is.GreaterThanOrEqualTo(2));
         }
 
+        /// <summary>T-536: XrScreen hides the message behind a dialog, so its time waits there; the desktop shows both and goes on.</summary>
+        [Test]
+        public void InAHeadsetAMessagesTimeWaitsBehindADialog([Values] bool headset)
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Wording.InHeadset = headset;
+            try
+            {
+                flow.Start();
+                flow.Say("Read me.", "info", 5);
+                flow.Tick(2);
+                flow.ToggleInventory();
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Inventory));
+                flow.Tick(20);
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(headset ? "Read me." : null));
+                flow.ToggleInventory();
+                flow.Tick(2.9);
+                Assert.That(flow.MessageShown != null, Is.EqualTo(headset), "the same time as without the dialog");
+                flow.Tick(0.2);
+                Assert.That(flow.MessageShown, Is.Null);
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        /// <summary>T-536: in a headset the view turns black over the message of an accident.</summary>
+        [Test]
+        public void InAHeadsetTheCauseOfAnAccidentIsSaidAgainAfterTheRespawn([Values] bool headset)
+        {
+            var game = TestRuns.Pair();
+            using var flow = Flow(game);
+            Wording.InHeadset = headset;
+            try
+            {
+                flow.Start();
+                Arrive(game);
+                var part = new LivePart { Label = "busbar", Voltage = "hv24", Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }) };
+                game.Electrocute(part, game.Pool.Voltages["hv24"], 0, 0);
+                var first = flow.MessageShown!.Text;
+                Assert.That(first, Does.StartWith("ELECTROCUTED (24 kV): you came within"));
+                var logged = 0;
+                for (var i = 0; i < 1000 && game.Dying; i++)
+                {
+                    logged = flow.Messages.Log.Count;
+                    game.Update(0.02, 0, 0);
+                    flow.Tick(0.02);
+                }
+                Assert.That(flow.Messages.Log.Count, Is.EqualTo(logged + 1), "the log has it once");
+                if (!headset)
+                {
+                    Assert.That(flow.MessageShown!.Text, Does.StartWith("You restart at"));
+                    return;
+                }
+                var again = flow.MessageShown!;
+                Assert.That(again.Kind, Is.EqualTo("danger"));
+                Assert.That(first, Does.StartWith(again.Text));
+                Assert.That(again.Text, Does.EndWith("A flashover needs no contact."));
+                flow.Tick(MessageLog.ReadingSeconds(again.Text) - 0.05);
+                Assert.That(flow.MessageShown, Is.SameAs(again), "long enough to read");
+                flow.Tick(FlashSchedule.DeathFadeSeconds + 0.1);
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("You restart at"), "then where the player is");
+                flow.Tick(4.8);
+                Assert.That(flow.MessageShown, Is.Not.Null, "with its whole time");
+                flow.Tick(20);
+                Assert.That(flow.MessageShown, Is.Null);
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        /// <summary>The rules' message of a burn only advises; what is said again names the fire. The advice follows with the restart.</summary>
+        [Test]
+        public void InAHeadsetABurnsCauseIsNamedAfterTheRespawn()
+        {
+            var pool = TestRuns.Pool;
+            var (kase, station) = (pool.Cases.Single(c => c.Id == "C11"), TestRuns.Station(pool.Cases.Single(c => c.Id == "C11")));
+            station.Fire = new StationFire { Label = "burning cabinet", Out = "fire_base", Box = new Box(new Vec3 { X = -0.4, Y = 0.2, Z = -0.3 }, new Vec3 { X = 0.4, Y = 1, Z = 0 }) };
+            station.Approach = new FloorPoint(0, 3);
+            var emergency = pool.Emergencies.First();
+            var game = new Game(pool, new[] { kase }, new[] { station }, 7, new FloorPoint(0, 3), emergency: emergency, emergencyStation: TestRuns.Station(emergency));
+            using var flow = Flow(game);
+            Wording.InHeadset = true;
+            try
+            {
+                flow.Start();
+                game.Update(0.02, 0, 3);
+                game.Update(0.02, 0, 0.1);
+                Assert.That(game.Burning);
+                for (var i = 0; i < 1000 && game.Dying; i++)
+                {
+                    game.Update(0.02, 0, 0.1);
+                    flow.Tick(0.02);
+                }
+                Assert.That(flow.MessageShown!.Text, Is.EqualTo(
+                    "CLOTHES ON FIRE: you got into the flames of the burning cabinet and your clothes caught fire. Keep away from flames."));
+                flow.Tick(12);
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("You restart at").And.Contain(Game.BurnAdvice));
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        [Test]
+        public void InAHeadsetANewMessageReplacesTheRepeatedCause()
+        {
+            var log = new MessageLog();
+            log.Add("You restart here.", "info", 5, 1);
+            log.Before("ELECTROCUTED.", "danger", 0);
+            log.Add("Warning.", "warning", 2, 1);
+            Assert.That(log.Current!.Text, Is.EqualTo("Warning."));
+            log.Tick(2.1);
+            Assert.That(log.Current, Is.Null, "what waited is old by then");
+        }
+
+        private const string Vicinity = "Vicinity zone of the busbar: keep at least 1.5 m unless your task needs you here.";
+
+        // Runs what a headset's player does; the flag is static.
+        private static void InTheHeadset(Game game, Action<UiFlow> play, bool headset = true)
+        {
+            using var flow = Flow(game);
+            Wording.InHeadset = headset;
+            try
+            {
+                flow.Start();
+                Arrive(game);
+                play(flow);
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+        }
+
+        private static void Pick(UiFlow flow, params string[] ids)
+        {
+            flow.ToggleInventory();
+            foreach (var id in ids)
+            {
+                flow.PickItem(id);
+            }
+            flow.ToggleInventory();
+        }
+
+        [Test]
+        public void AfterTheItemIsPutOnTheHeadsetNoLongerAsksForIt([Values] bool headset)
+        {
+            var kase = TestRuns.Pool.Cases.First(c => c.Steps.OfType<InteractStep>().Any(i => i.Requires.Count > 0));
+            InTheHeadset(TestRuns.Pair(kase.Id), flow =>
+            {
+                var game = flow.Game;
+                while (!(game.Step is InteractStep { Requires: { Count: > 0 } }))
+                {
+                    game.CompleteStep();
+                }
+                Assert.That(game.Equipped, Is.Empty);
+                game.Interact(0, 0);
+                var need = ((InteractStep)game.Step!).Requires[0];
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("You need: "));
+                Pick(flow);
+                Assert.That(flow.MessageShown?.Text, Does.StartWith("You need: "), "nothing was taken");
+                flow.ToggleInventory();
+                game.Equipped.Add(need); // as PickItem, without the message about a tool in the hand
+                flow.Escape();
+                Assert.That(flow.MessageShown == null, Is.EqualTo(headset), "the desktop shows it beside the inventory, as before");
+            }, headset);
+        }
+
+        [Test]
+        public void AfterTheUnsuitableItemIsPutDownTheHeadsetNoLongerAsksForThat()
+        {
+            var kase = TestRuns.Pool.Cases.First(c => c.Steps.OfType<InteractStep>().Any(i => i.Requires.Count > 0));
+            InTheHeadset(TestRuns.Pair(kase.Id), flow =>
+            {
+                var game = flow.Game;
+                while (!(game.Step is InteractStep { Requires: { Count: > 0 } }))
+                {
+                    game.CompleteStep();
+                }
+                var broom = game.Items.First(i => i.Value.Unsafe != null).Key;
+                game.Equipped.Add(broom);
+                game.Interact(0, 0);
+                Assert.That(flow.MessageShown!.Text, Does.StartWith("Remove unsuitable items first: ").And.EndWith("(press I)."));
+                Pick(flow, TestRuns.Pool.Voltages["hv24"].RequiredPpe[0]);
+                Assert.That(flow.MessageShown?.Text, Does.StartWith("Remove unsuitable"), "something else was taken");
+                Pick(flow, broom);
+                Assert.That(flow.MessageShown, Is.Null);
+            });
+        }
+
+        /// <summary>What a step has done may carry a warning: "Keep treating the cabinet as live".</summary>
+        [Test]
+        public void ASuccessStaysAfterTheInventoryAndAQuestion()
+        {
+            void Stays(UiFlow flow, string words)
+            {
+                Assert.That((flow.MessageShown?.Text, flow.MessageShown?.Kind), Is.EqualTo((words, "success")));
+                Pick(flow, flow.Game.Pool.Voltages["hv24"].RequiredPpe[0]);
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(words), "after the inventory");
+                flow.Game.Interact(0, 0);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+                flow.AnswerQuestion(0);
+                flow.ContinueQuestion();
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(words), "after the question");
+            }
+            InTheHeadset(TestRuns.Pair("C11"), flow =>
+            {
+                while (flow.Game.Step!.Id != "c11-how")
+                {
+                    flow.Game.CompleteStep();
+                }
+                var isolated = (InteractStep)flow.Game.Kase!.Steps.Single(s => s.Id == "c11-isolate");
+                Assert.That(isolated.DoneText, Does.Contain("as live"));
+                Stays(flow, isolated.DoneText);
+            });
+            var pool = TestRuns.Pool;
+            var ash = pool.Weather.Single(w => w.Id == "volcanic_ash");
+            var kase = pool.Cases.First(c => c.Steps[0] is ChooseStep && Game.WeatherQuestion(c, ash) != null);
+            InTheHeadset(new Game(pool, new[] { kase }, new[] { TestRuns.Station(kase) }, 7, new FloorPoint(0, 0), weather: ash), flow =>
+            {
+                flow.Game.Interact(0, 0);
+                flow.AnswerQuestion(0);
+                flow.ContinueQuestion(); // the ash stops here
+                Stays(flow, ash.StopText!);
+            });
+            InTheHeadset(TestRuns.Pair(), flow =>
+            {
+                var over = pool.Weather.Single(w => w.Storm != null).Storm!.OverText;
+                flow.Say(over, "success", 8); // as Game.LeaveShelter
+                Stays(flow, over);
+            });
+        }
+
+        [Test]
+        public void TheAdviceToPutThePpeOnGoesWhenAllOfItIsOn()
+        {
+            InTheHeadset(TestRuns.Pair(), flow =>
+            {
+                var level = flow.Game.Pool.Voltages["hv24"];
+                Assert.That(level.RequiredPpe, Has.Count.GreaterThan(1));
+                var part = new LivePart { Label = "busbar", Voltage = "hv24", Box = new Box(new Vec3 { X = -0.1, Y = 0, Z = -0.1 }, new Vec3 { X = 0.1, Y = 3, Z = 0.1 }) };
+                flow.Game.NoPpe(part, level);
+                Assert.That(flow.MessageShown!.Text, Does.EndWith("Step back and put the PPE on."));
+                foreach (var id in level.RequiredPpe)
+                {
+                    Assert.That(flow.MessageShown, Is.Not.Null, "still in the zone without all of it");
+                    Pick(flow, id);
+                }
+                Assert.That(flow.MessageShown, Is.Null);
+            });
+        }
+
+        [Test]
+        public void AWarningAndTheCauseOfAnAccidentStayAfterTheInventory()
+        {
+            InTheHeadset(TestRuns.Pair(), flow =>
+            {
+                const string cause = "ELECTROCUTED (24 kV): you came too close.";
+                var item = flow.Game.Pool.Voltages["hv24"].RequiredPpe[0]; // no tool: that would say what is in the hand
+                flow.Say(Vicinity, "warning", 3);
+                Pick(flow, item);
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(Vicinity));
+                flow.Say("You restart at this station. Press I and equip: x.", "info", 5);
+                flow.Messages.Before(cause, "danger", 0);
+                Pick(flow, item);
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(cause));
+                flow.Tick(MessageLog.ReadingSeconds(cause) + 0.1);
+                Assert.That(flow.MessageShown, Is.Null, "what to put on is settled");
+                flow.Say($"You restart at this station. {Game.BurnAdvice} Press I and equip: x.", "info", 9);
+                Pick(flow, item);
+                Assert.That(flow.MessageShown?.Text, Does.Contain(Game.BurnAdvice));
+            });
+        }
+
+        [Test]
+        public void WhatIsSaidInTheInventoryStays()
+        {
+            InTheHeadset(TestRuns.Pair(), flow =>
+            {
+                string First(bool isUnsafe) => flow.Game.Items.First(i => i.Value.Kind == "tool" && (i.Value.Unsafe != null) == isUnsafe).Key;
+                Pick(flow, First(false));
+                Assert.That(flow.MessageShown?.Text, Does.StartWith("In hand ("));
+                Pick(flow, First(true));
+                Assert.That(flow.MessageShown?.Text, Does.StartWith("Unsuitable: "));
+            });
+        }
+
+        [Test]
+        public void TheHeadsetDoesNotAskTheQuestionAgainAfterItsAnswer([Values] bool warned)
+        {
+            InTheHeadset(TestRuns.Pair(), flow =>
+            {
+                var question = (ChooseStep)flow.Game.Step!;
+                flow.Game.OutOfOrder(flow.Game.Kase!.Steps.OfType<InteractStep>().First());
+                Assert.That(flow.MessageShown!.Text, Does.EndWith($"Now: {question.Text}."));
+                if (warned)
+                {
+                    flow.Say(Vicinity, "warning", 3);
+                }
+                flow.Game.Interact(0, 0);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Question));
+                flow.AnswerQuestion(question.Answer);
+                Assert.That(flow.MessageShown, Is.Not.Null);
+                flow.ContinueQuestion();
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(warned ? Vicinity : null));
+            });
+        }
+
+        [Test]
+        public void InAHeadsetTheCardSaysWhichOfTheStationsQuestionsItIs([Values] bool headset)
+        {
+            var kase = TestRuns.Pool.Cases.First(c => c.Steps.Count(s => s is ChooseStep) > 1);
+            var all = kase.Steps.OfType<ChooseStep>().ToList();
+            Assert.That(QuestionModel.HeadingOf(all[1], kase), Is.EqualTo($"Question 2 of {all.Count}"));
+            Assert.That(QuestionModel.HeadingOf(all[1], null), Is.EqualTo("Question"), "not the station's");
+            InTheHeadset(TestRuns.Pair(kase.Id), flow =>
+            {
+                while (!(flow.Game.Step is ChooseStep))
+                {
+                    flow.Game.CompleteStep();
+                }
+                flow.Game.Interact(0, 0);
+                Assert.That(flow.Question!.Heading, Is.EqualTo(headset ? $"Question 1 of {all.Count}" : "Question"));
+            }, headset);
+        }
+
+        [Test]
+        public void TheLastStationsSuccessIsNotShownAfterItsSummary([Values] bool warned)
+        {
+            var pool = TestRuns.Pool;
+            var cases = pool.Cases.Take(3).ToList();
+            var emergency = pool.Emergencies.First();
+            var run = new Game(pool, cases, cases.Select(TestRuns.Station).ToList(), 7, new FloorPoint(0, 0), emergency: emergency, emergencyStation: TestRuns.Station(emergency));
+            Assert.That(run.EmergencyIndex, Is.Not.EqualTo(1), "its alarm would be the next message");
+            InTheHeadset(run, flow =>
+            {
+                while (!run.Results[0].Completed)
+                {
+                    run.CompleteStep();
+                }
+                Assert.That(flow.MessageShown!.Kind, Is.EqualTo("success"));
+                if (warned)
+                {
+                    flow.Say(Vicinity, "warning", 3);
+                }
+                flow.Tick(UiFlow.SummaryDelaySeconds + 0.1);
+                Assert.That(flow.Dialog, Is.EqualTo(Dialog.Summary));
+                Assert.That(flow.MessageShown, Is.Not.Null);
+                flow.ContinueSummary();
+                Assert.That(flow.MessageShown?.Text, Is.EqualTo(warned ? Vicinity : null));
+            });
+        }
+
+        [Test]
+        public void TheHeadsetsSummaryRepeatsWhatTheLastStepSaid([Values] bool headset, [Values("C01", "C02", "C09")] string id)
+        {
+            InTheHeadset(TestRuns.Pair(id), flow =>
+            {
+                while (!flow.Game.Results[0].Completed)
+                {
+                    flow.Game.CompleteStep();
+                }
+                var said = id == "C01" ? "" : flow.MessageShown!.Text; // C01 ends with a question
+                flow.Tick(UiFlow.SummaryDelaySeconds + 0.1);
+                Assert.That(flow.Summary!.Last, Is.EqualTo(headset ? said : ""));
+                Assert.That(said, id == "C01" ? Is.Empty : Does.Contain("earths"));
+            }, headset);
+        }
+
         [Test]
         public void QuestionOpensAnswersOnceAndContinues()
         {
