@@ -436,6 +436,10 @@ dotnet test HvGame.csproj --list-tests   # lists the Godot-runtime tests; they r
 
 The `tests/test_godot*.py` files (part of pytest) check the project files, the asset copy, the UI colours and the
 workflow without .NET.
+In CI `scripts/runtime_tests.py` runs the Godot-runtime tests and stops one that does not end 30 s after its own limit (90 s without one); the log then says its name and where
+its last wait began (`godot/runtime_tests/Watchdog.cs` notes both). The limit is kept outside Godot, because a hang also stops gdUnit4's limits and .NET's other threads. Wait for frames with `RuntimeWorld.Drawn`, `Frames`, `Until` or
+`PostDraw`, never with `ToSignal` directly, so that the place is known. A scrolling panel uses `UiTheme.ScrollBar`: a bar that takes its room only while it shows can
+switch itself on and off without end (T-545).
 To look at the game, download CI's Windows build ([user guide](user-guide.md#getting-the-windows-build)) or its
 screenshots.
 

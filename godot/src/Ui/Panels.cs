@@ -30,7 +30,7 @@ namespace HvGame.Ui
         /// <summary>The scrolling part of the card.</summary>
         public ScrollContainer Scroll { get; } = new ScrollContainer
         {
-            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            Name = "Scroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = UiTheme.ScrollBar,
             SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true, // Tab scrolls to the focused control
         };
 

@@ -19,13 +19,7 @@ namespace HvGame.RuntimeTests
     [RequireGodotRuntime]
     public class QuitRuntimeTests
     {
-        private static async Task Frames(int n = 3)
-        {
-            for (var i = 0; i < n; i++)
-            {
-                await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
-            }
-        }
+        private static Task Frames(int n = 3) => RuntimeWorld.Drawn(n);
 
         private static void Press(UiRoot ui, Dialog dialog, string text) =>
             RuntimeWorld.All<Button>(ui.PanelOf(dialog)).Single(b => b.Text == text && b.IsVisibleInTree())

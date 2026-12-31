@@ -281,8 +281,10 @@ namespace HvGame.RuntimeTests
             AssertThat(main.Ui.Flash.Edge).IsGreater(0.2);
             var (low, high, turned, covered) = (9f, -9f, false, false);
             await Until(world, BurnLook.GroundAt);
+            var left = 3000; // physics frames, far more than he needs
             while (world.Rig.Struck.Elapsed is >= 0 and < BurnLook.RolledAt)
             {
+                AssertThat(--left).OverrideFailureMessage($"he does not roll on: {world.Rig.Struck.Elapsed} s").IsGreater(0);
                 await RuntimeWorld.PhysicsFrames(1);
                 (low, high) = (Mathf.Min(low, HeadHeight(world)), Mathf.Max(high, HeadHeight(world)));
                 covered |= HandsAtTheFace(world);
@@ -404,6 +406,7 @@ namespace HvGame.RuntimeTests
             var seen = 0;
             while (main.Ui.Flash.Violation > 0)
             {
+                AssertThat(seen).OverrideFailureMessage("the flash does not end").IsLess(2000);
                 AssertThat(kiosk.LampLit).IsEqual(lit);
                 seen++;
                 await RuntimeWorld.Frames(1);
