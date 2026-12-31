@@ -289,6 +289,8 @@ NO_PICTURE = "OpenXR: No viewport was marked with use_xr"
 MOST_NO_PICTURE = 3
 PROMPTED = ("-approach", "-step-aimed")
 """Pictures that show a prompt: without one the check that nothing covers it would say nothing."""
+SUMMARIES = ("C02", "C10")
+"""Stations whose summary a tour keeps, as in ``SimulatedRun.Tour.cs``."""
 MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
 """For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
@@ -299,12 +301,13 @@ def tour_views(seed: int, weather: str | None = None) -> list[str]:
     if weather is not None:  # the run stops after its first station, in a thunderstorm after the storm
         first = [f"{cases[0].id}-approach", f"{cases[0].id}-"]
         return [*first, "storm", "in-the-van"] if weather == "thunderstorm" else first
-    return [f"{case.id}-{view}" for case in (*cases, emergency) for view in ("approach", "")] + ["scada"]
+    views = [f"{case.id}-{view}" for case in (*cases, emergency) for view in ("approach", "")]
+    return [*views, *(f"{case.id}-summary" for case in cases if case.id in SUMMARIES), "scada"]
 
 
 def _beyond(start: str, seen: dict[str, re.Match[str]]) -> bool:
-    """A picture of the station besides the one from the approach."""
-    return any(name.startswith(start) and name != f"{start}approach" for name in seen)
+    """A picture of the station besides the one from the approach and the summary."""
+    return any(name.startswith(start) and name not in (f"{start}approach", f"{start}summary") for name in seen)
 
 
 def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = None) -> list[str]:

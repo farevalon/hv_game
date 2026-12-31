@@ -29,6 +29,7 @@ In the VR app and in the next desktop builds:
 
 For the project:
 
+- The simulated headset on GitHub also takes a picture of two summaries, C02's and C10's, whose texts are the longest.
 - The desktop's package is as before. It holds the same unused pictures (T-544).
 - `scripts/usage.py` finds the sessions from a git worktree too. Without a session it warns and writes no line.
 

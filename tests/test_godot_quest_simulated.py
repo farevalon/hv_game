@@ -161,6 +161,8 @@ def test_a_tour_needs_its_views_and_every_target_in_reach():
     assert quest.simulated_problems(TOUR, SEEN, views) == []
     without = TOUR.replace(PICTURE.format("C08-lv_tester"), "")
     assert quest.simulated_problems(without, SEEN, views) == ["no picture C08-..."]
+    only = TOUR.replace("C08-lv_tester", "C08-summary")  # the summary is no view of the station
+    assert quest.simulated_problems(only, {"C08-approach.png", "C08-summary.png"}, views) == ["no picture C08-..."]
     assert quest.simulated_problems(TOUR, SEEN, [*views, "scada"]) == ["no picture scada"]
     assert quest.simulated_problems(TOUR, {"C08-approach.png"}, views) == ["no picture C08-lv_tester"]
     missed = f"[Sim] out of reach: C08 c08-prove proving_unit\n{TOUR}"
@@ -188,7 +190,11 @@ def test_the_tours_of_the_workflow_show_every_station_and_every_extreme_weather(
     weathers = {tour.split(":")[1] for tour in tours if ":" in tour}
     assert {"heavy_rain", "snow", "volcanic_ash", "thunderstorm"} == weathers
     assert quest.tour_views(9, "thunderstorm") == ["C03-approach", "C03-", "storm", "in-the-van"]
-    assert quest.tour_views(4)[-3:] == ["E03-approach", "E03-", "scada"]
+    assert quest.tour_views(4)[-4:] == ["E03-approach", "E03-", "C02-summary", "scada"]
+    kept = [view for seed in seeds for view in quest.tour_views(seed) if view.endswith("-summary")]
+    assert sorted(kept) == [f"{case}-summary" for case in quest.SUMMARIES]  # each in one part only
+    code = (GODOT / "runtime_tests" / "simulated" / "SimulatedRun.Tour.cs").read_text(encoding="utf-8")
+    assert re.findall(r'"(\w+)"', re.search(r"Summaries = \{(.*?)\}", code)[1]) == list(quest.SUMMARIES)
 
 
 def test_a_missing_picture_fails_the_run():

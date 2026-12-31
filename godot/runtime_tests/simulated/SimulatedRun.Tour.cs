@@ -18,7 +18,7 @@ namespace HvGame.Simulated
     /// The pictures of every station (T-525): <c>--tour=stations</c>. The play-through's bot (<see cref="PlaythroughBot"/>) plays the run with the
     /// rules' own calls and without drawing. In front of each station and at each step that needs a hand, the simulated headset
     /// stands where the bot's feet are and takes the view: from the approach, then once with every tool, the right hand pointing at the
-    /// step's target. Every such step also asks whether the hand's ray finds the target from the working spot.
+    /// step's target; of two stations also the summary. Every such step also asks whether the hand's ray finds the target from the working spot.
     /// <c>--tour=weather</c> stops after the first station's pictures, in a thunderstorm after those of the storm.
     /// "Reduce flashing" is on.
     /// </summary>
@@ -26,6 +26,9 @@ namespace HvGame.Simulated
     {
         /// <summary>Working spots tried with the hand before a target counts as out of its reach.</summary>
         private const int HandSpots = 4;
+
+        /// <summary>Stations whose summary is kept (T-536): C10's has the longest texts and the longest last step, C02's says that the earths stay on.</summary>
+        private static readonly string[] Summaries = { "C02", "C10" };
 
         /// <summary>The tour has all its pictures.</summary>
         private sealed class TourOver : Exception;
@@ -60,6 +63,17 @@ namespace HvGame.Simulated
             Save(name, bothEyes);
             Covered(name);
             PictureSize(small: true);
+        }
+
+        /// <summary>The board of the open dialog, from its middle.</summary>
+        private async Task KeepBoard(string name)
+        {
+            _look = null;
+            Require(await Until(() => Rig.Screen!.Dialogs.Visible), $"no board for {name}");
+            await Frames(3);
+            _look = Rig.Screen!.Dialogs.GlobalPosition;
+            await Frames(6);
+            await Keep(name);
         }
 
         /// <summary>The head over the feet, looking at <paramref name="goal"/>, after the short fade.</summary>
@@ -125,6 +139,11 @@ namespace HvGame.Simulated
                         Flow.ContinueQuestion();
                         break;
                     case PlayButton.ContinueSummary:
+                        if (Flow.Game.Kase is { } done && Summaries.Contains(done.Id))
+                        {
+                            Require(Flow.Summary is { Last.Length: > 0 }, $"the summary of {done.Id} does not repeat what the last step said");
+                            await run.KeepBoard($"{done.Id}-summary");
+                        }
                         Flow.ContinueSummary();
                         break;
                     case PlayButton.Card:
@@ -235,12 +254,7 @@ namespace HvGame.Simulated
                 {
                     case "06-scada":
                     case "11-in-the-van":
-                        run._look = null;
-                        Require(await run.Until(() => run.Rig.Screen!.Dialogs.Visible), $"no board for {name}");
-                        await run.Frames(3);
-                        run._look = run.Rig.Screen!.Dialogs.GlobalPosition;
-                        await run.Frames(6);
-                        await run.Keep(name[3..]);
+                        await run.KeepBoard(name[3..]);
                         if (name.EndsWith("van"))
                         {
                             throw new TourOver();
