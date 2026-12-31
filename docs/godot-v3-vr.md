@@ -39,15 +39,17 @@ Plug the headset in with a USB-C cable that carries data, and put it on. It asks
 
 ### 4. Get the app
 
-**The easy way:** download [test build 1](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no GitHub login) and unpack it into a folder `~/quest`, so that `HvGameVR.apk` lies in `~/quest`:
+**The easy way:** download [test build 4](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test4/HV-Safety-Trainer-VR-Quest3-test4.zip) (53 MB, no GitHub login) and unpack the app into a folder `~/quest`, so that `HvGameVR.apk` lies in `~/quest`:
 
 ```bash
 mkdir -p ~/quest && cd ~/quest
-wget -O HvGameVR.zip https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip
-unzip -o HvGameVR.zip
+wget -O HvGameVR.zip https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test4/HV-Safety-Trainer-VR-Quest3-test4.zip
+unzip -oj HvGameVR.zip '*/HvGameVR.apk'
 ```
 
-It lies in the repository, in `builds/v3.1.0-test1/`, and does not change. **A newer build** comes from GitHub, which keeps each for 7 days and gives it only to people who are signed in: on the repository's
+**Do not use test build 1 any more** (`builds/v3.1.0-test1/`): it is out of date and can freeze on the way to a station.
+
+Test build 4 lies in the repository, in `builds/v3.1.0-test4/`, and does not change. **A newer build** comes from GitHub, which keeps each for 7 days and gives it only to people who are signed in: on the repository's
 page *Actions*, *Godot Quest*, the newest green run of `main`, at the bottom *godot-quest-apk*. That download is a zip file too. Or with GitHub's program `gh` (not in Ubuntu 20.04's own packages:
 [how to install it](https://github.com/cli/cli/blob/trunk/docs/install_linux.md); once: `gh auth login`):
 
@@ -98,7 +100,7 @@ Use only one of them at a time. Two copies of `adb` on one PC can disturb each o
 **The driver for Windows.** Meta asks for it on Windows ([Meta: device setup][setup]): download the [Oculus ADB Drivers][driver] (version 2.0 of 2019), unzip the file, right-click `android_winusb.inf` and choose **Install**. On Windows 11 the entry may
 be under *Show more options* *(not confirmed)*. Meta's page about the Hub does not name the driver, so with way A try it without first *(not confirmed)*.
 
-**The app.** Download [test build 1](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no login), or use the newer zip file that the maintainer gave you. Right-click it, *Extract All*. You get `HvGameVR.apk`. Take app files
+**The app.** Download [test build 4](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test4/HV-Safety-Trainer-VR-Quest3-test4.zip) (53 MB, no login), or use the newer zip file that the maintainer gave you. Right-click it, *Extract All*. You get a folder with `HvGameVR.apk` and short instructions; read `1 READ FIRST.txt` first. Take app files
 only from the maintainer or this repository: developer mode installs whatever it is given.
 
 ### 3a. Way A: Meta VR Developer Hub
@@ -133,7 +135,7 @@ only from the maintainer or this repository: developer mode installs whatever it
     It must end with `Success`. An error with the words `UPDATE_INCOMPATIBLE` should mean that an older build is still there *(not confirmed)*.
 
 To check that the file is the right one, compare the long number of `certutil -hashfile HvGameVR.apk SHA256` ([Microsoft][certutil]) with the one in the `README.txt` of the build.
-For test build 1 it is `f684941090d7f0002abfe128bb521b6a11b86af9af8261a49ba68cc3986417cb`.
+For test build 4 it is `d761412b9903aa0c82b58506b59741693619040e00f96de34d2aab67535603af`.
 
 ### 4. Start the app
 
@@ -152,7 +154,7 @@ Its settings go with it. When all tests are over, turn **Developer Mode** off ag
 
 ### 6. Fetch the log
 
-The log tells how fast the app ran. Its lines `[Speed]` name no person, no answers and no points; test build 1 does not write them yet. `[Speed]` is explained [below](#first-try-with-the-headset-t-461).
+The log tells how fast the app ran. Its lines `[Speed]` name no person, no answers and no points; test build 1 did not write them yet. `[Speed]` is explained [below](#first-try-with-the-headset-t-461).
 
 **With adb, without a cable while you play.** The headset keeps its last messages itself, but normally only the last seconds of them, so make that store larger first ([Meta: haptics troubleshooting][buffer]).
 
@@ -564,7 +566,7 @@ Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnec
 - the lines of `VrApi`, one a second ([Meta: meaning][logcat]): `FPS=72/72` is good; `Stale` above 0 for many seconds is not; `App` is the time of the graphics chip for one picture
   and must stay below 13.9 ms; `Fov` is the foveation; `SF` compares the picture's size with the recommended one.
 - the lines `[Speed]` of the game itself (T-511): one for every 30 seconds of play, one when you change the graphics quality, `run so far` when the app goes to the background and `run` at the end of a run. Dialogs and the first
-  two seconds do not count. The test build 1 (`builds/v3.1.0-test1`) does not write them yet; take a newer build of the *Godot Quest* workflow for them. An example with invented numbers:
+  two seconds do not count. Test build 4 writes them, test build 1 did not. An example with invented numbers:
 
   `[Speed] 30 s of play, quality medium: 71.9 pictures a second, 12 late (0.6 %), worst 41.7 ms 8 s ago (tool changed, event stationStarted); 640 draw calls (most 820), 410000 triangles (most 520000), 2016 x 2112 pixels for each eye; garbage 6.1 MB, collected 2 small, 0 full`
 

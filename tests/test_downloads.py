@@ -39,6 +39,8 @@ UNITY = (
     "licences/unity-render-pipelines-universal-NOTICES.txt",
 )
 VERSIONS = [("3.3.1", "Godot", "v3", "HvGame.exe", GODOT), ("4.0.1", "Unity", "v4", "HvSafetyTrainer.exe", UNITY)]
+QUEST = "builds/v3.1.0-test4/HV-Safety-Trainer-VR-Quest3-test4.zip"
+QUEST_LICENCES = ("godot", "dotnet", "newtonsoft-json", "godot-openxr-vendors", "openxr-loader")
 each_version = pytest.mark.parametrize(
     ("version", "engine", "major", "program", "files"), VERSIONS, ids=[v[0] for v in VERSIONS]
 )
@@ -96,3 +98,31 @@ def test_the_zip_file_is_complete(version: str, engine: str, major: str, program
         assert f"version {version}".encode() in packed.read(f"{top}/README.txt")
         starter = packed.read(f"{top}/Play HV Safety Trainer {major}.cmd")
         assert f'"%~dp0game\\{program}"'.encode() in starter
+
+
+def test_the_quest_app_is_complete_and_says_that_nobody_has_tried_it() -> None:
+    file = ROOT / QUEST
+    assert RAW + QUEST in [link for link, _ in links("README.md")]
+    assert "never tried on a real headset yet" in table("README.md").lower()
+    assert file.stat().st_size < GITHUB_LIMIT
+    digest = hashlib.sha256(file.read_bytes()).hexdigest()
+    assert (file.parent / "SHA-256.txt").read_text(encoding="utf-8").split() == [digest, file.name]
+    with zipfile.ZipFile(file) as packed:
+        assert packed.testzip() is None
+        assert {PurePosixPath(name).parts[0] for name in packed.namelist()} == {file.stem}
+        app = hashlib.sha256(packed.read(f"{file.stem}/HvGameVR.apk")).hexdigest()
+        first = packed.read(f"{file.stem}/1 READ FIRST.txt").decode()
+        install = packed.read(f"{file.stem}/2 Install from Windows.txt").decode()
+        assert packed.getinfo(f"{file.stem}/3 Check sheet Quest 3.txt").file_size > 0
+        for part in QUEST_LICENCES:
+            assert packed.getinfo(f"{file.stem}/licences/{part}-LICENSE.txt").file_size > 0, part
+    for text in (first, (file.parent / "README.txt").read_text(encoding="utf-8")):
+        assert app in text
+        assert "FLASHING LIGHT HAS EVER MADE YOU UNWELL, DO NOT TRY THE APP" in text
+    assert "adb shell pm uninstall hvgame.safetytrainer.vr" in install
+
+
+def test_nothing_offers_the_first_quest_build_that_can_freeze() -> None:
+    old = RAW + "builds/v3.1.0-test1/"
+    pages = [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]
+    assert [page.name for page in pages if old in page.read_text(encoding="utf-8")] == []

@@ -45,7 +45,7 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 
 | Engine | Desktop | VR: Meta Quest 3 |
 |---|---|---|
-| **Godot** | [Version 3.3.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v3.3.1/HV-Safety-Trainer-3.3.1-Godot-Windows.zip) (92 MB).<br>Needs a PC with 64-bit Windows | Test build 4: the link follows.<br>Never tried on a real headset yet. Needs a Meta Quest 3, a USB-C cable and a computer to install it |
+| **Godot** | [Version 3.3.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v3.3.1/HV-Safety-Trainer-3.3.1-Godot-Windows.zip) (92 MB).<br>Needs a PC with 64-bit Windows | [Test build 4](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test4/HV-Safety-Trainer-VR-Quest3-test4.zip) (53 MB).<br>Never tried on a real headset yet. Needs a Meta Quest 3, a USB-C cable and a computer to install it |
 | **Unity** | [Version 4.0.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v4.0.1/HV-Safety-Trainer-4.0.1-Unity-Windows.zip) (48 MB).<br>Needs a PC with 64-bit Windows | planned |
 | **Unreal** | Version 5.0.0 for Linux: private, no download | planned |
 

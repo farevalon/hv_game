@@ -6,11 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows (T-547) ([#122](https://github.com/farevalon/hv_game/pull/122))
+### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows, test build 4 for the Quest 3 (T-547) ([#122](https://github.com/farevalon/hv_game/pull/122))
 
 - Both corrected desktop games are finished and frozen. Each is **one zip file**, downloaded with one click and without a GitHub account: a table in the README and on the page
   [Versions](docs/versions.md#downloads) shows engine, version, platform, size and what one needs.
 - Godot 3.3.0 and older can freeze on the way to a station: please use 3.3.1.
+- The app for the Meta Quest 3 is there as **test build 4**, one zip file with instructions for Windows and a check sheet. It has never been tried on a real headset yet. Test build 1 is out of date and can freeze: please do not use it any more.
 - A test checks that every link in the table is a file in the repository, that its size is right and that the zip files are complete.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
