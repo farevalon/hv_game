@@ -170,6 +170,28 @@ namespace HvGame.Player
             };
         }
 
+        /// <summary>How far a sleeve on a hand of its own reaches behind the wrist, metres: where the elbow is, a headset does not know.</summary>
+        public const float SleeveM = 0.16f;
+
+        /// <summary>The sleeve of <see cref="ViewArm"/> with a closed end <see cref="SleeveM"/> behind the wrist (T-534): what lies further back is drawn in to a flat lid.</summary>
+        public ArmPart ShortSleeve(ArmPart sleeve)
+        {
+            var (wrist, back) = (ViewWrist, ViewBack);
+            var most = sleeve.Points.Max(p => Vector3.Dot(p - wrist, back));
+            var (points, normals) = ((Vector3[])sleeve.Points.Clone(), (Vector3[])sleeve.Normals.Clone());
+            for (var i = 0; i < points.Length; i++)
+            {
+                var behind = Vector3.Dot(points[i] - wrist, back);
+                if (behind > SleeveM)
+                {
+                    var aside = points[i] - wrist - back * behind;
+                    points[i] = wrist + back * SleeveM + aside * ((most - behind) / (most - SleeveM));
+                    normals[i] = back;
+                }
+            }
+            return sleeve with { Points = points, Normals = normals };
+        }
+
         /// <summary>
         /// The right forearm (a sleeve) and hand of the first-person view, from the rounded parts of the body: the elbow is
         /// turned down, and the forearm runs on far enough behind the hand that its end is out of the picture.

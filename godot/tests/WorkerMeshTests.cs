@@ -261,6 +261,26 @@ namespace HvGame.GodotTests
             Assert.That(Front(hand), Is.EqualTo(Front(arm[1])).Within(0.001), "the same side of the triangles is the front");
         }
 
+        /// <summary>T-534: the sleeve of the arc suit on a hand of its own begins at the hand and ends closed, a little behind the wrist.</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ASleeveOfItsOwnIsShortAndClosed(bool left)
+        {
+            var hold = new WorkerHold(Glb.Pose("Idle", 0), true);
+            var arm = hold.ViewArm(Meshes["Worker_Body"].After, Glb.ToModel, Glb.Bones, j => j);
+            var (sleeve, hand) = (WorkerHold.HandOf(hold.ShortSleeve(arm[0]), left), WorkerHold.HandOf(arm[1], left));
+            Assert.That(sleeve.Points.Max(p => p.Length()), Is.LessThan(0.32));
+            Assert.That(sleeve.Points.Min(p => p.Z), Is.LessThan(hand.Points.Max(p => p.Z)), "no gap between hand and sleeve");
+            var end = sleeve.Points.OrderByDescending(p => p.Z).First();
+            Assert.That(end.Z, Is.GreaterThan(hand.Points.Max(p => p.Z) + 0.05), "it covers what was bare");
+            // The lid: seen from behind, a front lies over the middle of the sleeve's end.
+            var lid = sleeve.Points.Where((_, i) => Vector3.Dot(sleeve.Normals[i], Vector3.UnitZ) > 0.8f).ToList();
+            var middle = lid.Aggregate(Vector3.Zero, (sum, p) => sum + p / lid.Count);
+            Assert.That(lid.Min(p => Vector3.Distance(p, middle)), Is.LessThan(0.015), "closed up to its middle");
+            Assert.That(lid.Max(p => Vector3.Distance(p, middle)), Is.InRange(0.03, 0.09), "as wide as the sleeve");
+            TestContext.Out.WriteLine($"{sleeve.Index.Length / 3} triangles, end {end}, middle {middle}, widest {lid.Max(p => Vector3.Distance(p, middle)):0.000}");
+        }
+
         [TestCaseSource(typeof(HandTools), nameof(HandTools.Known))]
         public void TheWorkingEndIsInTheFirstPersonViewAndTheCrosshairFree(string id)
         {

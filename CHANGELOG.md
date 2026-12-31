@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve (T-531, T-532, T-534, T-536)
+
+Only in the VR app; the desktop game is unchanged.
+
+- A message keeps its time while a dialog hides it. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
+- The SCADA picture fills its board, and its smallest letters are one degree high instead of about two thirds.
+- The blue outline of a target close to the eyes is thin instead of centimetres thick.
+- The clocks have no pale symbol any more; the words below say which clock it is.
+- With the arc suit or the fleece worn, both hands have its sleeve.
+- Kept on purpose: the thermographic camera's picture stays while the camera is in the hand, as on the desktop. It shows the heat of the whole site, and taking another tool puts it away.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: the prompt never stays below the view (T-541, T-526)
 
 - Corrected in the VR app: the prompt could stay 49 degrees below the gaze, just under the edge of a Quest 3's view, if its free place had been chosen while the player still looked elsewhere. A place more than 42 degrees from the gaze is no longer

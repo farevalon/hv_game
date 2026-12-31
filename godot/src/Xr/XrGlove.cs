@@ -14,6 +14,7 @@ namespace HvGame.Xr
     {
         private readonly MeshInstance3D _hand = new() { Name = "Hand", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         private readonly MeshInstance3D _cuff = new() { Name = "Cuff", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        private readonly MeshInstance3D _sleeve = new() { Name = "Sleeve", CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
         private bool _left;
 
         /// <summary>The look worn, or null before the first <see cref="Dress"/>.</summary>
@@ -22,12 +23,16 @@ namespace HvGame.Xr
         /// <summary>The mesh of the hand.</summary>
         public Mesh? Shape => _hand.Mesh;
 
+        /// <summary>The colour of the sleeve at the wrist, of the arc suit or the fleece; null: the workwear's sleeves are short (T-534).</summary>
+        public uint? Sleeve { get; private set; }
+
         /// <summary>The left or the right hand.</summary>
         public static XrGlove Of(bool left)
         {
             var glove = new XrGlove { Name = "Glove", _left = left, Rotation = new Vector3(-Mathf.Pi / 2, 0, 0) };
             glove.AddChild(glove._hand);
             glove.AddChild(glove._cuff);
+            glove.AddChild(glove._sleeve);
             return glove;
         }
 
@@ -39,15 +44,18 @@ namespace HvGame.Xr
                 return;
             }
             Look = look;
+            Sleeve = look.LongSleeves ? look.SuitColour : null;
             if (WorkerMeshes.Hand(_left) is not { } made) // no copy of web/assets, or headless
             {
                 (_hand.Mesh, _hand.MaterialOverride, _cuff.Visible) = (ToolNodes.PlainHand(look), ToolNodes.Material, false);
+                _sleeve.Visible = false;
                 return;
             }
             var material = WorkerMeshes.GloveOf(look);
             (_hand.Mesh, _hand.MaterialOverride) = (made.Hand, material);
             (_cuff.Mesh, _cuff.MaterialOverride) = (made.Cuff, material);
             _cuff.Visible = look.Gloves != WorkerGloves.Bare;
+            (_sleeve.Mesh, _sleeve.MaterialOverride, _sleeve.Visible) = (made.Sleeve, WorkerMeshes.SleeveOf(look), look.LongSleeves);
         }
     }
 }

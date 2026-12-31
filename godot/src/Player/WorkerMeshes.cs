@@ -22,8 +22,8 @@ namespace HvGame.Player
         private static readonly Dictionary<bool, ImageTexture> Faces = new();
         private static ImageTexture? _cloth, _band;
         private static ArrayMesh? _arm, _cuff;
-        private static (WorkerHold.ArmPart Hand, WorkerHold.ArmPart Cuff)? _parts;
-        private static readonly Dictionary<bool, (ArrayMesh Hand, ArrayMesh Cuff)> Hands = new();
+        private static (WorkerHold.ArmPart Hand, WorkerHold.ArmPart Cuff, WorkerHold.ArmPart Sleeve)? _parts;
+        private static readonly Dictionary<bool, (ArrayMesh Hand, ArrayMesh Cuff, ArrayMesh Sleeve)> Hands = new();
         private static readonly Dictionary<(uint, WorkerFinish), StandardMaterial3D> ArmMaterials = new();
         private static bool _relief;
 
@@ -33,8 +33,8 @@ namespace HvGame.Player
         /// <summary>The rolled cuff of a glove on <see cref="Arm"/>.</summary>
         public static ArrayMesh? Cuff => _cuff;
 
-        /// <summary>The hand of <see cref="Arm"/> alone with its cuff (<see cref="WorkerHold.HandOf"/>), or null as long as nobody made the arm.</summary>
-        public static (ArrayMesh Hand, ArrayMesh Cuff)? Hand(bool left)
+        /// <summary>The hand of <see cref="Arm"/> alone with its cuff and a short sleeve (<see cref="WorkerHold.HandOf"/>), or null as long as nobody made the arm.</summary>
+        public static (ArrayMesh Hand, ArrayMesh Cuff, ArrayMesh Sleeve)? Hand(bool left)
         {
             if (_parts is not { } parts)
             {
@@ -42,7 +42,7 @@ namespace HvGame.Player
             }
             if (!Hands.TryGetValue(left, out var made))
             {
-                Hands[left] = made = (MeshOf(WorkerHold.HandOf(parts.Hand, left)), MeshOf(WorkerHold.HandOf(parts.Cuff, left)));
+                Hands[left] = made = (MeshOf(WorkerHold.HandOf(parts.Hand, left)), MeshOf(WorkerHold.HandOf(parts.Cuff, left)), MeshOf(WorkerHold.HandOf(parts.Sleeve, left)));
             }
             return made;
         }
@@ -197,7 +197,7 @@ namespace HvGame.Player
             _arm = arm;
             var roll = WorkerKit.Cuff(pieces, hold.ViewWrist, hold.ViewBack);
             _cuff = MeshOf(roll);
-            _parts = (pieces.Single(p => p.Name == WorkerHands.GloveMaterial), roll);
+            _parts = (pieces.Single(p => p.Name == WorkerHands.GloveMaterial), roll, hold.ShortSleeve(pieces.Single(p => p.Name == WorkerShape.Skin)));
         }
 
         private static global::Godot.Collections.Array Arrays(System.Numerics.Vector3[] points, System.Numerics.Vector3[] normals, System.Numerics.Vector3[] right,

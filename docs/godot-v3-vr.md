@@ -242,11 +242,16 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
   a game over the view stays black and the report stands in it.
 - **The cone above a target** never looks wider than 7 degrees and goes while the hand aims at the target, which has its outline then (T-520, `XrCone`). The desktop's cone keeps its size.
+- **The blue outline** of the target is thinner the nearer it is: no bar looks thicker than half a degree from its nearest point (T-532, `BoxEdges.Thickness`).
+- **Messages** wait while a dialog hides them, so each has its whole time to be read. After an accident the view turns black over the rules' message; so once the player is back at the station the cause is said again, long enough to be read, and
+  then where the player is (T-536).
+- **The SCADA picture** fills its board, and its smallest letters are one degree high (T-531, `ScadaPanel.Enlarge`). The kiosk's own screen in the scene stays as on the desktop.
+- **The thermographic camera's picture** is there as long as the camera is in the hand, at every station, as on the desktop: it shows the heat of the whole site, and another tool puts it away.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
   reaches through that board.
 - **Tools in the hand** point where the ray does and lie in the hand as in the desktop's first person, but at their real size. So the insulating cover and the ladders hang below the ray, held by their upper edge, and the
   insulated screwdriver leans forwards (T-529, `XrTools`).
-- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The
+- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose, and with a short sleeve while the arc suit or the fleece is worn (T-534). The
   tool in hand is in the right one and points where the ray does.
 - **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
   edges and the vibration; no window, resolution, view or mouse. The seed is typed with buttons.
@@ -417,7 +422,7 @@ On a real headset **nothing** of this has been tried.
 | Thermographic camera with the heat picture of everything | yes, above the right hand, looks where the hand points | test: in every weather |
 | Sounds of weather, plant, steps | yes; steps go by the length of a step | the desktop's sound code and tests |
 | The worker's mood | voice only: the body is out of sight, so no gestures | the desktop's tests of the voice |
-| Dust mask, goggles and other PPE on the body | not seen, only gloves; the voice in ash sounds through the mask | test: gloves |
+| Dust mask, goggles and other PPE on the body | not seen, only gloves and the sleeves of the arc suit and the fleece; the voice in ash sounds through the mask | test: gloves, sleeves |
 | Shimmering air in extreme heat | no, on purpose: it needs the finished picture and may cause nausea | test |
 | Electrocution | a gentle flash, arc, vibration and fade; no fall and no camera movement | test: the view stands still, both hands vibrate, the way back is in the dark |
 | Burning clothes | glow at the edge of the view, flames around the body, vibration and fade; no fall, the gloves do not burn | test: the same as for the electrocution |

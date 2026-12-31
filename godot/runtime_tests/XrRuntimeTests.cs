@@ -486,6 +486,11 @@ namespace HvGame.RuntimeTests
             flow.Start();
             ui.OpenScada();
             Shown(Dialog.Scada);
+            await RuntimeWorld.Frames(3);
+            var diagram = ((ScadaPanel)ui.PanelOf(Dialog.Scada)).Diagram; // as large as the pure test draws it (T-531)
+            AssertThat(diagram.Size.X).IsEqualApprox(1049f, 2f);
+            AssertThat(diagram.Size.Y).IsEqualApprox(540f, 2f);
+            AssertThat(diagram.LeastText).IsEqual((double)XrBoards.ScadaText);
             ui.Command(UiKey.Interact);
             Shown(Dialog.None);
 
@@ -807,6 +812,15 @@ namespace HvGame.RuntimeTests
             rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, eyes + new Vector3(0, -0.3f, 0)).LookingAt(middle, Vector3.Forward);
             AssertThat(await RuntimeWorld.Until(() => rig.AimedHit?.Target == target, 60)).IsTrue();
             AssertThat(await RuntimeWorld.Until(() => !cone.Visible, 120)).IsTrue();
+
+            // The outline is thinner the nearer it is (T-532).
+            float Thinnest(Vector3 eye)
+            {
+                world.Cues.Mark.Show(area, eye);
+                return world.Cues.Mark.GetChildren().OfType<MeshInstance3D>().Min(b => Mathf.Min(b.Scale.X, Mathf.Min(b.Scale.Y, b.Scale.Z)));
+            }
+            AssertThat(Thinnest(middle + Vector3.Up * 5)).IsEqualApprox((float)BoxEdges.EdgeM, 1e-4f);
+            AssertThat(Thinnest(middle)).IsLess(0.012f);
         }
 
         [TestCase]
@@ -897,6 +911,11 @@ namespace HvGame.RuntimeTests
             AssertThat(tool == ToolNodes.Tool("hv_detector").Mesh).IsTrue();
             AssertThat(left.Look!.Gloves == WorkerGloves.Insulating && right.Look!.Gloves == WorkerGloves.Insulating).IsTrue();
             AssertThat(left.Shape != null && right.Shape != null).IsTrue();
+            AssertThat(left.Sleeve == null && right.Sleeve == null).IsTrue(); // the workwear's are short
+            game.ToggleItem("arc_suit");
+            await RuntimeWorld.Frames(3);
+            var suit = new WorkerLook(WorkerSuit.Arc, false, false, WorkerGloves.Bare, false, null).SuitColour;
+            AssertThat(left.Sleeve == suit && right.Sleeve == suit).IsTrue();
         }
 
         [AfterTest]
