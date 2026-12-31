@@ -358,7 +358,8 @@ type passwords while it runs if you want to be sure.
 
 **What it shows:** the app on real OpenXR with the bindings of the Touch controllers, all buttons, the boards, the hands, the teleport, and with `--picture monado` both eyes.
 
-**What it does not show:** speed on the Quest, comfort, how sharp and how large things look in the headset, vibration, how a hand feels at a real controller, the Quest's own system, and the Android package. For these you need the headset. The mouse also makes it
+**What it does not show:** speed on the Quest, comfort, how sharp and how large things look in the headset, vibration, how a hand feels at a real controller, the Quest's own system, and the Android package. For these you need the headset. A window shows less than the headset, so here
+a dialog opens in the middle of the picture and comes round again as soon as you look 25 degrees past it (75 in the headset), and a double click on it counts once. The mouse also makes it
 easier than it is: a real hand trembles, and a real room has walls after two or three metres.
 
 ## The picture
