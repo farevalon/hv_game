@@ -39,7 +39,7 @@ chmod +x "$base/game/HvGameQuest.x86_64"
 logs="$base/logs/$(date +%Y-%m-%d_%H-%M-%S)"
 mkdir -p "$logs" "$base/settings"
 
-box=(--unshare-user --unshare-pid --unshare-net --die-with-parent --ro-bind "$base/root" / --proc /proc --dev /dev --tmpfs /tmp
+box=(--unshare-user --unshare-pid --unshare-net --new-session --die-with-parent --ro-bind "$base/root" / --proc /proc --dev /dev --tmpfs /tmp
   --dir /tmp/.X11-unix --bind "$logs" /logs --ro-bind "$base/game" /game --ro-bind "$here" /work
   --setenv PATH /usr/bin:/bin --setenv LC_ALL C.UTF-8 --chdir /tmp)
 
@@ -89,11 +89,23 @@ fi
 
 if [ -z "$mouse" ]; then # asked here, since inside nobody sees the PC's programs
   if [ "$card" = none ]; then mouse=remote; else
-    mouse="$(env -i /usr/bin/env bwrap --unshare-user --unshare-net --die-with-parent --ro-bind "$base/root" / --ro-bind /proc /proc --dev /dev \
+    mouse="$(env -i /usr/bin/env bwrap --unshare-user --unshare-net --new-session --die-with-parent --ro-bind "$base/root" / --ro-bind /proc /proc --dev /dev \
       --ro-bind "$here" /work python3 -I -B /work/remote_mouse.py "${DISPLAY:-}" "${XRDP_SESSION:-}")" || mouse=capture
   fi
 fi
 session+=(--mouse "$mouse")
 
 echo "Logs: $logs"
-exec env -i /usr/bin/env bwrap "${box[@]}" python3 -B /work/session.py "${session[@]}" -- "${game[@]}"
+# session.py reads from a pipe that only this script holds open. Ctrl+C, a closed terminal or this script's end closes it, and
+# session.py then ends its programs in order; bwrap alone would only kill them.
+again=
+exec 3>&1
+coproc BOX { trap '' INT HUP; exec env -i /usr/bin/env bwrap "${box[@]}" python3 -B /work/session.py --stop-with-input "${session[@]}" -- "${game[@]}" >&3 3>&-; }
+box_id=$BOX_PID pipe=${BOX[1]}
+trap 'again=1; exec {pipe}>&-; trap "again=1" INT TERM HUP' INT TERM HUP
+while :; do
+  code=0
+  wait "$box_id" || code=$?
+  [ -n "$again" ] || exit "$code"
+  again=
+done

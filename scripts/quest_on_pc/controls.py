@@ -115,6 +115,10 @@ def picture_scale(size: tuple[float, float], view: tuple[float, float]) -> float
     return max(size[0] / (2 * view[0]), size[1] / (2 * view[1]))
 
 
+def _depth(told: float) -> float:
+    return max(NEAREST_M, float(told) or MEET_M)
+
+
 def _clamp(value: float, limit: float) -> float:
     return max(-limit, min(limit, value))
 
@@ -138,6 +142,7 @@ class Controls:
     held: set[str] = field(default_factory=set)
     _until: dict[str, float] = field(default_factory=dict)
     _from: dict[str, float] = field(default_factory=dict)
+    _goal: Vector | None = None  # what the last click meant, in the room
     _spot: tuple[float, float] = (0.0, 0.0)  # where the hand points in the picture, as tangents: right, up
     _drag: tuple[int, int] | None = None  # the held pointer's last place
     _click: bool = False  # it has not moved since the press
@@ -157,7 +162,7 @@ class Controls:
             return
         self.active = True
         keys = set(news.get("keys", ()))
-        self.depth = max(NEAREST_M, float(news.get("depth", 0)) or MEET_M)
+        self.depth = _depth(news.get("depth", 0))
         if self.remote:
             self._point(news.get("pointer", ()), news.get("size", (1, 1)), keys)
             if not self._inside:
@@ -175,11 +180,12 @@ class Controls:
     def _point(self, events: list, size: tuple[int, int], keys: set[str]) -> None:
         """What the free pointer did. Leaving the picture lets go; only a new press takes hold again."""
         scale = picture_scale(size, self.view)
-        for what, x, y in events:
+        for what, x, y, *ahead in events:
             self._inside = 0 <= x < size[0] and 0 <= y < size[1]
             if not self._inside:
                 self._drag, self._spot = None, (0.0, 0.0)
                 continue
+            self._spot = ((x - size[0] / 2) / scale, (size[1] / 2 - y) / scale)
             if what == "press":
                 self._drag, self._click = (x, y), True
             elif self._drag and what in ("drag", "release"):
@@ -193,10 +199,8 @@ class Controls:
                 if what == "release" and self._drag and self._click:
                     self._from["MouseLeft"] = self.now + self.settle_s
                     self._until["MouseLeft"] = self.now + self.settle_s + self.tap_s
-                    self._spot = ((x - size[0] / 2) / scale, (size[1] / 2 - y) / scale)
+                    self._goal = self._ahead(_depth(ahead[0]) if ahead else self.depth)
                 self._drag = None
-            if "MouseLeft" not in self._until:  # else the hand stays at the clicked place
-                self._spot = ((x - size[0] / 2) / scale, (size[1] / 2 - y) / scale)
 
     def _mouse(self, dx: float, dy: float, wheel: int, keys: set[str]) -> None:
         """The view turns, or with Ctrl a hand moves."""
@@ -259,15 +263,19 @@ class Controls:
             z - right * math.sin(yaw) + back * math.cos(yaw),
         )
 
-    def right_hand(self) -> Hand:
-        """At the hip's height; it points at the place in the middle of the view, or under the free pointer."""
-        at = self._beside(tuple(a + b for a, b in zip(RIGHT_AT, self.moved["right"], strict=True)), self.yaw)
-        meet = self.depth
+    def _ahead(self, meet: float) -> Vector:
+        """The place in the room that is seen in the middle of the picture, or under the free pointer."""
         across, up = (meet * tangent for tangent in self._spot)
         eye = -EYES_M / 2  # the window shows what the left eye sees
         level = meet * math.cos(self.pitch) - up * math.sin(self.pitch)
         rise = meet * math.sin(self.pitch) + up * math.cos(self.pitch)
-        goal = self._beside((across + eye, rise, -level), self.yaw)
+        return self._beside((across + eye, rise, -level), self.yaw)
+
+    def right_hand(self) -> Hand:
+        """At the hip's height; it points at what is seen there, and at a clicked thing until the trigger is let go."""
+        at = self._beside(tuple(a + b for a, b in zip(RIGHT_AT, self.moved["right"], strict=True)), self.yaw)
+        clicked = self._goal if self.remote and "MouseLeft" in self._until else None
+        goal = clicked or self._ahead(self.depth)
         dx, dy, dz = (g - a for g, a in zip(goal, at, strict=True))
         return Hand(
             at=at,

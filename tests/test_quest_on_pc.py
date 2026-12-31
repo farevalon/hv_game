@@ -296,6 +296,25 @@ def test_the_hand_points_at_what_lies_under_the_pointer(place, pitch):
     assert (x, y) == pytest.approx(place, abs=0.01)
 
 
+def test_a_click_means_what_was_under_the_pointer_then():
+    """A board at 1 m is clicked; then the pointer is over something 4 m away and the view turns."""
+    player = _remote(("press", 440, 817), ("release", 440, 817, 1.0), ("hover", 1200, 300), depth=4.0)
+    direction = player.right_hand().turn
+    still = _remote(("hover", 440, 817), depth=1.0)
+    assert direction == pytest.approx(still.right_hand().turn)
+    player.take({"active": True, "keys": [], "pointer": [["hover", 1300, 200]], "size": list(SIZE), "depth": 6.5})
+    _wait(player, controls.SETTLE_S + 0.02)
+    assert player.right_hand().trigger == 1 and player.right_hand().turn == direction
+    _remote(("press", 900, 500), ("drag", 1000, 500), player=player, depth=2.0)
+    hand = player.right_hand()
+    goal = still._ahead(1.0)
+    way = [g - a for g, a in zip(goal, hand.at, strict=True)]
+    assert hand.trigger == 1 and player.yaw != 0
+    assert _ahead(hand.turn) == pytest.approx([w / math.hypot(*way) for w in way])
+    _wait(player, controls.SHORTEST_PRESS_S)
+    assert player.right_hand().trigger == 0 and player.right_hand().turn != hand.turn
+
+
 def test_a_far_jump_of_the_held_pointer_is_no_movement():
     player = _remote(("press", 100, 500), ("drag", 1200, 900), ("drag", 1210, 900))
     assert player.yaw == pytest.approx(-10 * controls.LOOK_PER_PIXEL)

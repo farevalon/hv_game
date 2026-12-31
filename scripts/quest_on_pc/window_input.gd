@@ -22,7 +22,7 @@ var _active := false
 var _down := {}
 var _tapped := {}
 var _move := Vector2.ZERO
-var _pointer := []  # what the free pointer did, in order: [what, x, y] in the window's pixels
+var _pointer := []  # what the free pointer did, in order: [what, x, y] in the window's pixels; a release also has the distance
 var _place := Vector2(-1, -1)  # where the free pointer is; before the first event, and for a captured mouse, the middle
 var _view := Vector2.ZERO  # half of the picture's width and height, as tangents
 var _depth := 0.0
@@ -76,10 +76,13 @@ func _process(_delta: float) -> void:
 ## How far ahead the thing is that the player sees under the pointer (0: nothing). The hand is beside the eye, so its ray
 ## meets the pointer at one distance only.
 func _physics_process(_delta: float) -> void:
-	_depth = 0.0
+	_depth = _ahead()
+
+
+func _ahead() -> float:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or _view == Vector2.ZERO:
-		return
+		return 0.0
 	var size := Vector2(get_window().size)
 	var from_middle := (_place - size / 2) if _place.x >= 0 else Vector2.ZERO
 	var scale := maxf(size.x / (2 * _view.x), size.y / (2 * _view.y))  # controls.py's picture_scale
@@ -87,20 +90,22 @@ func _physics_process(_delta: float) -> void:
 	var way := camera.global_basis * Vector3(from_middle.x / scale, -from_middle.y / scale, -1)
 	if not is_instance_valid(_boards):  # a new run builds a new world
 		_boards = get_tree().root.find_child("XrScreen", true, false)
+	var nearest := 0.0
 	for board: String in BOARDS:
 		var face: MeshInstance3D = null
 		if _boards != null:
 			face = _boards.get_node_or_null(board + "/Face") as MeshInstance3D
 		if face != null and face.is_visible_in_tree():
 			var depth := _on_board(face, eye, way)
-			if depth > 0 and (_depth == 0 or depth < _depth):
-				_depth = depth
-	if _depth == 0:
+			if depth > 0 and (nearest == 0 or depth < nearest):
+				nearest = depth
+	if nearest == 0:
 		var ray := PhysicsRayQueryParameters3D.create(eye, eye + way * FAR_M, THINGS)
 		ray.collide_with_areas = true
 		var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
 		if not hit.is_empty():
-			_depth = eye.distance_to(hit.position) / way.length()
+			nearest = eye.distance_to(hit.position) / way.length()
+	return nearest
 
 
 func _on_board(face: MeshInstance3D, eye: Vector3, way: Vector3) -> float:
@@ -117,6 +122,8 @@ func _on_board(face: MeshInstance3D, eye: Vector3, way: Vector3) -> float:
 
 func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()  # the headset's hands play, not the desktop's keys
+	if event is InputEventMouse:
+		_let_go_of_modifiers(event)
 	if event is InputEventMouseButton:
 		_button(event)
 	elif event is InputEventMouseMotion and _active:
@@ -160,10 +167,20 @@ func _point(what: String, event: InputEventMouse) -> void:
 	# The window's pixels. Neither the visible rectangle nor the window's mouse_exited helps: with OpenXR both mean the
 	# headset's picture. While a button is held, places outside the window come too.
 	var at := get_viewport().get_final_transform() * event.position
-	_place = at
+	_place = at if Rect2(Vector2.ZERO, get_window().size).has_point(at) else Vector2(-1, -1)
 	if what == "hover" and not _pointer.is_empty() and _pointer[-1][0] == "hover":
 		_pointer.pop_back()  # only the last place counts
 	_pointer.append([what, roundi(at.x), roundi(at.y)])
+	if what == "release":  # a click: how far away the thing at this place is, not what the pointer meets later
+		_pointer[-1].append(_ahead())
+
+
+## Ctrl and Shift, if their release never came: every event of the mouse says whether they are down.
+func _let_go_of_modifiers(event: InputEventMouse) -> void:
+	if not event.ctrl_pressed:
+		_down.erase("Ctrl")
+	if not event.shift_pressed:
+		_down.erase("Shift")
 
 
 func _press(key: String, down: bool) -> void:

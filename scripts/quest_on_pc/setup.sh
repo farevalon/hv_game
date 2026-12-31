@@ -43,6 +43,8 @@ rm -f "$root/etc/resolv.conf" && : > "$root/etc/resolv.conf"
 
 apt=(apt-get -o APT::Sandbox::User=root -o Dir::Cache::archives=/download/debs)
 inside "${apt[@]}" update -qq
+# a second run: packages of the first one would be unpacked again, over newer ones
+find "$download/debs" -maxdepth 1 -type f -name "*.deb" -delete
 inside "${apt[@]}" install -y --no-install-recommends --download-only "${packages[@]}"
 
 # --keep-directory-symlink: a package that still carries /lib or /bin must land behind the folder's links to /usr

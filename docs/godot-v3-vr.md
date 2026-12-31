@@ -350,7 +350,11 @@ cannot open a window on the graphics card (20 pictures a second at most). `--sof
 in `<folder>/logs`.
 
 **How it works:** `session.py` starts Monado, the list of keys and the game in bubblewrap, and ends all of them when one ends. They have no network, and of your files they see only `<folder>`; that also keeps the port of Monado's
-remote driver, which obeys anyone, inside. `window_input.gd`, which only this build of the game contains, reports mouse and keys to `bridge.py`. `controls.py` makes the places of head and hands of them, `headset.py` the packets for Monado.
+remote driver, which obeys anyone, inside. **They are not shut off from your screen and sound:** see below. `window_input.gd`, which only this build of the game contains, reports mouse and keys to `bridge.py`. `controls.py` makes the places of head and hands of them, `headset.py` the packets for Monado.
+
+**What the programs inside could do.** X11 does not separate programs from each other. Whatever has access to the screen can read the whole screen and every key you press, and can type and click in other windows. With sound on, a program can
+also reach the microphone, as PulseAudio has one permission for both; `--no-sound` leaves out both. The game, Monado and the list of keys do none of this, but the box would not stop a program that did. So use only the game's build from this repository, and don't
+type passwords while it runs if you want to be sure.
 
 **What it shows:** the app on real OpenXR with the bindings of the Touch controllers, all buttons, the boards, the hands, the teleport, and with `--picture monado` both eyes.
 

@@ -20,6 +20,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -194,6 +195,13 @@ def play(session: Session, options: argparse.Namespace) -> int:
     return 1
 
 
+def end_with_input() -> None:
+    """``play.sh`` has let go of the pipe, or is gone."""
+    while os.read(0, 1024):
+        pass
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--picture", choices=PICTURES, default="game")
@@ -201,6 +209,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--screen", default="1920x1080")
     parser.add_argument("--software", action="store_true")
     parser.add_argument("--try-out", action="store_true")
+    parser.add_argument("--stop-with-input", action="store_true", help="end when nobody holds the input's pipe open")
     parser.add_argument("--sound", action="store_true")
     parser.add_argument("game", nargs="*")
     options = parser.parse_args(arguments)
@@ -208,9 +217,12 @@ def main(arguments: list[str] | None = None) -> int:
     os.environ["XDG_RUNTIME_DIR"] = str(RUNTIME)
 
     def interrupted(*_: object) -> None:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # once is enough: the programs are being ended
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, interrupted)
+    if options.stop_with_input:
+        threading.Thread(target=end_with_input, daemon=True).start()
     session = Session()
     try:
         return play(session, options)
