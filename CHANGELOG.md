@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 - The automatic sharpness of the 3D picture: a late picture now and then no longer keeps it blurred for long (T-505), and a graphics driver that tells its time only
   now and then no longer confuses it (T-506). Still open: a card near its limit changes the sharpness often when the view changes (T-507), and panels that are too much for a card whose driver tells no time (T-503).
 - The check whether the player can walk on throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Measured on a graphics card: after the first picture of a run, which ends the loading, none of the first two seconds took longer than 8 ms, before up to 173 ms in haze.
+- The version number is 4.0.1; it has no tag and no build in the repository yet (T-547).
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
@@ -28,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 - The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back. The pictures of the needed items now stand above the words "Needs: ..." (T-518). The panel above the hand in the VR app does the same.
 - The smoke over the kiosk's panel is soft, not dark squares (T-528).
 - The frozen builds up to 3.3.0 keep these faults, the freeze too; a build of 3.3.1 comes with its release.
+- The version number is 3.3.1 (T-547).
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
