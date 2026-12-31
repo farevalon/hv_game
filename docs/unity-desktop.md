@@ -138,14 +138,12 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
   Unity took whatever the computer had, so that ticks and warning signs were missing. Bold is a file, never `-unity-font-style: bold`. White words on a dark fill have the thinner files `OnDark`, because Unity mixes
   light. `PanelFonts` gives the kiosk's screen and the banner the same letters, and `SceneView.SignFont` the signs in the world (T-482). A new symbol is drawn in the script; `tests/test_unity_font.py` fails when a character of a panel is missing.
 - **Automatic 3D resolution (T-435, T-501, T-502):** every run begins at 100 %, and nothing is stored for the next one. `AutomaticPicture` (pure) says which frames count: play only, after the first 2 s of a run, not
-  while materials are being prepared. If the driver tells the graphics card's time, version 3's rule takes the picture down (`PictureScale`), with the longer waits below on top of it. If it does not, late frames alone prove nothing, as other work
+  while materials are being prepared. If the driver tells the graphics card's time, version 3's rule takes the picture down (`PictureScale`). If it does not, late frames alone prove nothing, as other work
   on the PC delays them too: then `DesktopDisplay` draws one picture at 100 % beside the window, without waiting for the screen. If it needs at most three quarters of a refresh, the card is not the cause and the picture stays
   sharp. Only if it is too slow in three measurements in a row, about a second apart, the picture gets coarser, at once to the step that fits.
   To get sharp again the same picture is drawn after 2 s of even play, then after 3, 5, 10, 20, 40, 80, 160 and every 300 s (`PictureProbe`; a late frame takes one second from the wait, T-505), and if it fits, the 3D picture goes up at once. On a slow card
   that is a jerk each time, so it is rare; it is also drawn once in each dialog or pause, where nobody sees it, and 2 s after V. If the driver tells the time and that already rules out 100 %, it is not drawn.
-  A step up after a picture that filled more than a quarter of the refresh, and too much soon after, is not repeated for 60 s, then 120, 240 and 300 s: such a card is near its limit, and another direction of view decides. Soon is within
-  120 s with the driver's time and within 30 s without (T-507). In the simulation of two directions of view that alternate every 6 to 90 s for 10 minutes, one of them a little too much (17 to 18.5 ms), a card with the driver's time
-  changes at most 7 times, before up to 17; with 22 ms 13 times, before 21. Without the time it is 9 instead of up to 99, except every 35 s, where it stays 17. The price: such a card stays coarse longer after other work has slowed it down.
+  A step up after a picture that nearly filled the refresh, and too much within 30 s, is not repeated for 60 s, then 120, 240 and 300 s: such a card is near its limit.
   A driver may tell its time only now and then: a second without one says nothing; after
   3 s of play without one it counts as a driver without a clock until the next (T-506). All this is Unity's own and works only where a picture beside the window can be asked for; the common rules are still version 3's, compared by test.
   Known limit: the measured picture has no panels. If the driver tells no time, a card that manages the scene but not scene and panels together stays sharp and late (T-503); a fixed, coarser choice in the options helps. If it tells its time, the panels are in it and count.
@@ -299,10 +297,13 @@ movements are compared as numbers (`MoodTests`).
 
 - **Windows:** started and played by GitHub after every build (T-504): double-click, keys, whole plays, F11. The pictures there are drawn by the processor. No person has tried it on Windows yet.
 - **Automatic 3D resolution:** on a graphics card whose driver tells no time and that manages the scene but not scene and panels together, the picture stays sharp and late (T-503). A fixed resolution in the options avoids it.
+- **Near the limit**, where one direction of view fits and another is a little too much, the sharpness still changes often, as in 4.0.0: about 20 times in 10 minutes in the simulation if the driver tells its time, more often without it and with quick turns (T-507).
+  Since T-505 and T-506 this is also so with a late picture now and then or a driver with gaps; in 4.0.0 such a card stayed coarse for good instead.
+  Longer waits were tried and taken out again: they left the picture coarse for minutes although a sharp one would have fitted.
 - Rows with "new picture" in the table of the comparison were not looked at again beside Godot's pictures after the last corrections (T-515).
 
 Corrected since 4.0.0: the sound after a change of the device (T-508), a misspelled option is named on the start screen (T-509), F11 and the option "Full screen" on a small screen such as 1366 x 768 (T-512; `scripts/unity_window.py` measures the window on
-GitHub's Windows machine), the lines of the task panel stay where they are when a station is reached (T-518), and the automatic 3D resolution (T-505 to T-507).
+GitHub's Windows machine), the lines of the task panel stay where they are when a station is reached (T-518), and the automatic 3D resolution after late frames and with gaps in the driver's time (T-505, T-506).
 
 ### Speed on a graphics card
 

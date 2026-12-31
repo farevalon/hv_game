@@ -239,49 +239,6 @@ namespace HvGame.UnityUi.Tests
             Assert.That(tries, Is.LessThan(60));
         }
 
-        // How often 4.0.0 changed the resolution in 10 minutes, for views that alternate every 6, 10, 15, 25, 35, 45, 60 and 90 s: calculated with its own classes.
-        private static int[] Before(double fullMs, double hardMs, double gpuClock) =>
-            gpuClock == 0 ? (fullMs < 9 ? new[] { 99, 59, 39, 23, 17, 13, 9, 5 } : new[] { 9, 9, 9, 9, 17, 9, 9, 5 })
-            : hardMs < 20 ? new[] { 5, 5, 5, 5, 17, 13, 9, 6 }
-            : fullMs < 5 ? new[] { 11, 11, 11, 11, 21, 17, 13, 8 } : new[] { 12, 12, 12, 12, 20, 16, 13, 9 };
-
-        /// <summary>
-        /// Two directions of view, of which one is too much for the card (T-507): never more changes than in 4.0.0, for easy views from 3 ms on, and clearly fewer where it swung. The first version of
-        /// 4.0.1 was tested from 9 ms on only, and went from 5 to 99 changes below.
-        /// </summary>
-        [Test]
-        public void TwoDirectionsOfViewChangeTheResolutionNoMoreThanBefore([Values(6, 10, 15, 25, 35, 45, 60, 90)] int every, [Values(3, 5, 6, 7.5, 8.3, 9, 10, 11.5)] double fullMs,
-            [Values(17, 18.5, 22)] double hardMs, [Values(0, 1)] double gpuClock)
-        {
-            var (lines, _, changes) = Play(fullMs, t => t % (2 * every) < every ? 1 : hardMs / fullMs, 600, gpuClock);
-            var before = Before(fullMs, hardMs, gpuClock)[Array.IndexOf(new[] { 6, 10, 15, 25, 35, 45, 60, 90 }, every)];
-            Assert.That(changes, Is.LessThanOrEqualTo(before));
-            if (fullMs < 5)
-            {
-                return; // so fast a card is never held back: what slows it down is other work on the computer
-            }
-            Assert.That(changes, Is.LessThanOrEqualTo(gpuClock == 0 ? (every == 35 ? 17 : 9) : hardMs < 20 ? 7 : 13));
-            var late = Enumerable.Range(10, 590).Count(t => t % (2 * every) >= every && hardMs * lines[t] * lines[t] / 1080 / 1080 > 1000 / 60.0);
-            Assert.That(late, Is.LessThan(60), "late seconds");
-        }
-
-        /// <summary>
-        /// T-507's longer waits are for a card near its limit only: a fast one that other work slowed down now and then is sharp again at once. If the work comes back within 30 s twice, version 3's rule
-        /// gives the sharp step up for this run, as in 4.0.0: without it such a card swung up to 99 times in 10 minutes.
-        /// </summary>
-        [Test]
-        public void AFastCardWithADriversTimeIsNotHeldBack([Values(40, 70)] int every)
-        {
-            var (lines, _, _) = Play(2.7, t => t % every > every - 3 ? 22 / 2.7 : 1, 600, 1);
-            for (var t = 0; t < lines.Count; t++)
-            {
-                if (t % every >= 5 && t % every < every - 3)
-                {
-                    Assert.That(lines[t], Is.EqualTo(1080), $"{t} s");
-                }
-            }
-        }
-
         /// <summary>T-505: a late frame now and then took the wait for the next try back to its beginning, so the picture stayed coarse.</summary>
         [Test]
         public void ALateFrameNowAndThenDoesNotKeepAFastCardCoarse([Values(1.6, 2, 3, 5, 9)] double every, [Values(5, 20, 30)] int busy, [Values(0, 1)] double gpuClock)

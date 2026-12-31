@@ -14,7 +14,7 @@ namespace HvGame.Game
     /// too slow is tried once more after a minute, then never again. If the lowest step is still uneven it stays there: a cap at half the rate would be steady
     /// but answer every movement later, and switching it on and off would be one more jerk. Outside play (dialogs, the
     /// death sequence) nothing is measured or changed. Pure, without allocations per frame. Version 3's class of the same name (T-420); a test
-    /// runs both side by side: change them together. Only here (T-501, T-502, T-506, T-507): <see cref="Sharpen"/>, and
+    /// runs both side by side: change them together. Only here (T-501, T-502, T-506): <see cref="Sharpen"/>, and
     /// what <see cref="Frame"/> does if it may ask for a frame at full resolution; without one it is version 3's.
     /// </summary>
     public sealed class PictureScale
@@ -47,10 +47,9 @@ namespace HvGame.Game
         private const double ClearedS = 5;
         private const int SlowTimes = 3;
 
-        // A step up after a frame of more than this share of a refresh, too much within SoonS, is not repeated for RetryS, then twice as long each time: such a card is near
-        // its limit, and another direction of view decides. After a faster frame it was other work on the computer. With the driver's time these waits come on top of version 3's
-        // rule (Lower), and the step is watched for NearS, longer than one looks at a station (T-507).
-        private const double PlentyShare = 0.25, LongestS = 300, NearS = 120;
+        // A step up after a frame of more than this share of a refresh, too much within SoonS, is not repeated for RetryS, then twice as long each time: such a card is
+        // near its limit, and another direction of view decides. After a faster frame it was other work on the computer.
+        private const double PlentyShare = 0.5, LongestS = 300;
 
         // A driver may tell its time only now and then: seconds without one say nothing until there are this many; then it has no clock (T-506).
         private const double SilentS = 3;
@@ -114,7 +113,7 @@ namespace HvGame.Game
             (_lines, _good, _since, _blocked, _raised) = (windowLines, 0, 0, 0, false);
             (_doubt, _sharpened) = (0, false);
             (_cleared, _unmeasured) = (0, false);
-            (_near, _full, _whole, _silent, _hasClock) = (0, 0, 0, 0, false);
+            (_near, _whole, _silent, _hasClock) = (0, 0, 0, false);
             (_uneven, _slow) = (0, 0);
             Forget(SettleS);
         }
@@ -138,7 +137,11 @@ namespace HvGame.Game
             {
                 return false;
             }
-            var step = Fitting(fullMs);
+            var step = 0;
+            while (step < _index && (fullMs * _steps[step] * _steps[step] > RoomShare * _refresh || Failures(step) >= 2))
+            {
+                step++;
+            }
             if (step >= _index)
             {
                 return false;
@@ -199,7 +202,7 @@ namespace HvGame.Game
             {
                 (_good, _uneven) = (0, _uneven + 1);
                 return _index < _steps.Length - 1 && _since >= LowerAfterS && (_uneven >= 2 || late > Bad)
-                    && (gpu == 0 || gpu >= GpuBoundShare * _refresh) && (full == null ? Lower(mean, gpu) : gpu == 0 ? Ask(full, mean) : Lower(mean, gpu, true));
+                    && (gpu == 0 || gpu >= GpuBoundShare * _refresh) && (gpu == 0 && full != null ? Ask(full, mean) : Lower(mean, gpu));
             }
             (_uneven, _slow) = (0, 0);
             if (gpu == 0 && full != null && !_unmeasured)
@@ -212,13 +215,11 @@ namespace HvGame.Game
                 return false;
             }
             _good += time;
-            if (_good < (gpu > 0 ? RaiseAfterS : GuessAfterS) || _blocked > 0 || _doubt > 0 || Failures(_index - 1) >= 2)
+            if (_good < (gpu > 0 ? RaiseAfterS : GuessAfterS) || _blocked > 0 || Failures(_index - 1) >= 2)
             {
                 return false;
             }
-            // With the driver's time at once to the whole picture if that fits, as after a measured frame, instead of one change after the other (T-507).
-            Change(full != null && gpu > 0 && Fitting(_whole) == 0 ? 0 : _index - 1, true);
-            _full = gpu > 0 ? _whole : 0;
+            Change(_index - 1, true);
             return true;
         }
 
@@ -258,23 +259,10 @@ namespace HvGame.Game
             }
             if (_raised && _since < SoonS && _full > PlentyShare * _refresh)
             {
-                _doubt = LongerWait();
+                _doubt = Math.Min(RetryS * Math.Pow(2, _near++), LongestS);
             }
             Change(next, false);
             return true;
-        }
-
-        private double LongerWait() => Math.Min(RetryS * Math.Pow(2, _near++), LongestS);
-
-        // The sharpest step with room for a whole picture of fullMs, or the present one.
-        private int Fitting(double fullMs)
-        {
-            var step = 0;
-            while (step < _index && (fullMs * _steps[step] * _steps[step] > RoomShare * _refresh || Failures(step) >= 2))
-            {
-                step++;
-            }
-            return step;
         }
 
         private int Failures(int index)
@@ -296,7 +284,7 @@ namespace HvGame.Game
             return gpu * more * more <= RoomShare * _refresh; // true for an unknown time
         }
 
-        private bool Lower(double mean, double gpu, bool told = false)
+        private bool Lower(double mean, double gpu)
         {
             if (_raised && _since < SoonS)
             {
@@ -304,24 +292,15 @@ namespace HvGame.Game
                 _blocked = RetryS;
                 _doubt = _sharpened ? RetryS : 0; // a guess that failed says nothing against a measurement
             }
-            if (told && _raised && _since < NearS && _full > PlentyShare * _refresh)
-            {
-                _doubt = Math.Max(_doubt, LongerWait());
-            }
-            Change(Below(mean, gpu), false);
-            return true;
-        }
-
-        // The time goes with the number of pixels; two steps at most, as part of it does not.
-        private int Below(double mean, double gpu)
-        {
+            // The time goes with the number of pixels; two steps at most, as part of it does not.
             var wanted = gpu > 0 ? FitShare * _refresh / gpu : _refresh / mean;
             var next = _index + 1;
             if (next < _steps.Length - 1 && Math.Pow(_steps[next] / _steps[_index], 2) > wanted)
             {
                 next++;
             }
-            return next;
+            Change(next, false);
+            return true;
         }
 
         private void Change(int index, bool raised)
