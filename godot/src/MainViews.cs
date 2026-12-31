@@ -11,8 +11,8 @@ namespace HvGame
     {
         /// <summary>
         /// With <c>--look-views</c>, from a camera of its own and without the UI: the worker with equipment and tool
-        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>, <c>-worker-face.png</c>, <c>-worker-hand.png</c>), the view model (<c>-first-person.png</c>, <c>-tool-*.png</c>, in the middle of a change <c>-tool-change.png</c> and <c>-tool-change-third.png</c>), the kiosk in the
-        /// emergency (<c>-kiosk.png</c>), its full view (<c>-scada.png</c>) and C10's casualty (<c>-casualty-*.png</c>).
+        /// (<c>-worker-front.png</c>, <c>-worker-side.png</c>, <c>-worker-face.png</c>, <c>-worker-back.png</c>, <c>-worker-hand.png</c>), the view model (<c>-first-person.png</c>, <c>-tool-*.png</c>, in the middle of a change <c>-tool-change.png</c> and <c>-tool-change-third.png</c>), the kiosk in the
+        /// emergency (<c>-kiosk.png</c>, <c>-kiosk-smoke.png</c>), its full view (<c>-scada.png</c>) and C10's casualty (<c>-casualty-*.png</c>).
         /// </summary>
         private async System.Threading.Tasks.Task LookViews(string file, Run.WorldRoot world,
             Func<int, System.Threading.Tasks.Task> frames)
@@ -66,6 +66,9 @@ namespace HvGame
             await Look(Beside(2.4f, 1.3f, -0.4f), Beside(0, 1, 0), "worker-side");
             game.Equipped.Remove("face_shield"); // the face and the hands from close up
             await Look(Beside(0.3f, 1.6f, -1.0f), Beside(0, 1.55f, -0.1f), "worker-face");
+            game.Equipped.Remove("helmet"); // T-480: plain skin on the neck
+            await Look(Beside(0.3f, 1.62f, 1.0f), Beside(0, 1.55f, 0.05f), "worker-back");
+            game.Equipped.Add("helmet");
             await Look(Beside(0.75f, 1.35f, -0.95f), Beside(0.15f, 1.05f, -0.3f), "worker-hand");
             game.Equipped.Add("face_shield");
             actions.View = Player.ViewMode.First;
@@ -99,6 +102,10 @@ namespace HvGame
                 var root = kiosk.Root;
                 await Look(root.ToGlobal(new Vector3(0.2f, 1.7f, 2.2f)), root.ToGlobal(new Vector3(0.2f, 1.5f, -0.2f)), "kiosk");
                 display.Alarm = false;
+                kiosk.SetEmergencySmoke(true); // T-528: soft puffs
+                await ToSignal(GetTree().CreateTimer(4), SceneTreeTimer.SignalName.Timeout);
+                await Look(root.ToGlobal(new Vector3(0.2f, 1.7f, 3.2f)), root.ToGlobal(new Vector3(0.2f, 1.9f, -0.2f)), "kiosk-smoke");
+                kiosk.SetEmergencySmoke(false);
                 Ui.OpenScada();
                 await frames(10);
                 Save(file.Replace(".png", "-scada.png"));
@@ -109,6 +116,7 @@ namespace HvGame
             {
                 Vector3 At(float x, float y, float z) => built.Root.ToGlobal(new Vector3(x, y, z));
                 await Look(At(2.0f, 1.7f, 1.6f), At(0, 1.1f, 0.3f), "casualty-stuck");
+                await Look(At(0.3f, 1.65f, 1.6f), At(0, 1.5f, 0.3f), "casualty-back");
                 await Look(At(0.9f, 1.75f, 0.6f), At(0.15f, 1.5f, -0.1f), "casualty-fist");
                 foreach (var (target, name) in new[] { ("isolator", "down"), ("victim", "airway"), ("victim", "recovery") })
                 {

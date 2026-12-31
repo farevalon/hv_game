@@ -509,7 +509,12 @@ namespace HvGame.Ui
         }
 
         /// <summary>Lines that only keep the room.</summary>
-        public static HelpLines Room() => new HelpLines { Modulate = Colors.Transparent };
+        public static HelpLines Room()
+        {
+            var room = new HelpLines();
+            room.Modulate = room.Modulate with { A = 0 };
+            return room;
+        }
 
         /// <summary>Shows <paramref name="help"/>.</summary>
         public void Show(TaskHelp help)
