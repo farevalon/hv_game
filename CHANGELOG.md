@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows
 - A misspelled option such as `--wether=snow` is named on the start screen, and Start stays off until it is right (T-509).
 - The automatic sharpness of the 3D picture: a late picture now and then no longer keeps it blurred for long (T-505), and a graphics driver that tells its time only
   now and then no longer confuses it (T-506). Still open: a card near its limit changes the sharpness often when the view changes (T-507), and panels that are too much for a card whose driver tells no time (T-503).
-- The check whether the player can walk on throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Whether the first pictures of a run are shorter still has to be measured on a graphics card.
+- The check whether the player can walk on throws no memory away any more, and the worker's materials are prepared behind the start screen (T-514). Measured on a graphics card: after the first picture of a run, which ends the loading, none of the first two seconds took longer than 8 ms, before up to 173 ms in haze.
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

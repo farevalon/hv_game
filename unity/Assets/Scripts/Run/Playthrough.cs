@@ -467,6 +467,7 @@ namespace HvGame.Game
                             Teleports++;
                         }
                         how += Inv($"spot ({spot.X:0.00}, {spot.Z:0.00}), ");
+                        aimed = await LookAtCone(target);
                         break;
                     }
                 }
@@ -497,6 +498,20 @@ namespace HvGame.Game
             _d.Log($"[Play] aim fallback: the aim ray found no {target} at {kase}; the rules' call of {keyName} instead");
             await _d.Frames(2);
             return how + $"aim fallback at {target}";
+        }
+
+        // Once, at the first target inside a vicinity zone: a picture of the cone over it and of the zone's words in the status panel (T-515, not in version 3). Aims again afterwards.
+        private async Task<bool> LookAtCone(string target)
+        {
+            if (_shots.Contains("03c-target") || _game.Update(0, _d.Feet.X, _d.Feet.Z).Nearest?.Zone != Zone.Vicinity || RouteCues.Cone(_game, _d.Feet.X, _d.Feet.Z, 0) is not { } cone)
+            {
+                return true;
+            }
+            var (x, z) = (cone.X - _d.Feet.X, cone.Z - _d.Feet.Z);
+            _d.Look(PlayerMotion.YawTowards(x, z), Math.Atan2(PlayerMotion.EyeHeight - cone.Y, Math.Sqrt(x * x + z * z)));
+            await _d.Frames(2);
+            await ShotOnce("03c-target");
+            return await _d.Aim(target);
         }
 
         // Takes the missing items with the inventory: I, a click on each card, I again.
