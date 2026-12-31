@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using HvGame.Player;
+using HvGame.Rules;
 using HvGame.Run;
 using HvGame.World;
 
@@ -57,11 +58,16 @@ namespace HvGame.Ui
         /// <summary>The worker's mood: one of <see cref="MoodChoice.Ids"/> (T-470; version 3 only).</summary>
         public const string MoodKey = "hv-game-mood";
 
+        /// <summary>What a route is drawn from: a release of the pool or <see cref="AllCases"/> (T-488; version 3 only).</summary>
+        public const string ReleaseKey = "hv-game-release";
+
+        private const string AllCases = "all";
+
         /// <summary>The keys written, nothing else.</summary>
         public static readonly IReadOnlyList<string> Keys = new[]
         {
             HvGame.Audio.SoundBank.StorageKey, FlashSchedule.ReduceFlashKey, TaskPanelView.PanelKey, TaskPanelView.GuideKey,
-            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey, OrderKey, MoodKey,
+            ViewKey, QualityKey, RemoteMouseKey, FullScreenKey, ResolutionKey, AutomaticLinesKey, OrderKey, MoodKey, ReleaseKey,
         };
 
         private readonly ISettingsStore _store;
@@ -95,6 +101,26 @@ namespace HvGame.Ui
 
         /// <summary>The order the command line asks for (<see cref="RunChoice.FreeOrder"/>), never stored: it holds until the player chooses.</summary>
         public bool? OrderAsked { get; set; }
+
+        /// <summary>
+        /// The release of <paramref name="pool"/> that a route is drawn from, or "" for all cases: what the command line or the headset asks for until the player chooses,
+        /// else the stored one, else <see cref="StartModel.DefaultRelease"/>.
+        /// </summary>
+        public string ReleaseOf(Pool pool)
+        {
+            var stored = _store.Get(ReleaseKey);
+            return ReleaseAsked ?? (stored == AllCases ? "" : stored != null && pool.Releases.ContainsKey(stored) ? stored : StartModel.DefaultRelease);
+        }
+
+        /// <summary>Draws from the release <paramref name="name"/> from now on, "" for all cases.</summary>
+        public void ChooseRelease(string name)
+        {
+            ReleaseAsked = null;
+            _store.Set(ReleaseKey, name.Length == 0 ? AllCases : name);
+        }
+
+        /// <summary>The release the command line names (<c>--release=</c>, "" for all cases), never stored.</summary>
+        public string? ReleaseAsked { get; set; }
 
         /// <summary>
         /// The id of the weather chosen on the start screen or by the command line (<see cref="RunChoice.WeatherId"/>), null for the one each

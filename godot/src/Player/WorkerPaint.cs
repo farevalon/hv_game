@@ -98,15 +98,38 @@ namespace HvGame.Player
             return pixels;
         }
 
+        /// <summary>The picture of the whole head, twice as wide as high: the face on the left, the back of the head on the right (T-480).</summary>
+        public static byte[] Head(bool closed)
+        {
+            var (face, back, both) = (Face(closed), new byte[Size * Size * 4], new byte[2 * Size * Size * 4]);
+            for (var row = 0; row < Size; row++)
+            {
+                for (var column = 0; column < Size; column++)
+                {
+                    var layer = new Layer();
+                    Beard(ref layer, Math.Max(0.04, Math.Abs(((column + 0.5) / Size - 0.5) * FaceM)), FaceMiddleM + (0.5 - (row + 0.5) / Size) * FaceM, 0.5);
+                    layer.Write(back, 4 * (row * Size + column)); // the neck keeps its shade: no edge where both halves meet
+                }
+                Array.Copy(face, 4 * row * Size, both, 8 * row * Size, 4 * Size);
+                Array.Copy(back, 4 * row * Size, both, 8 * row * Size + 4 * Size, 4 * Size);
+            }
+            return both;
+        }
+
         /// <summary>Warm cheeks and nose, the shade of a shaved beard and the lower lip under the moustache.</summary>
         private static void Skin(ref Layer layer, double x, double y, double grain)
         {
             layer.Over(0xb4, 0x50, 0x3c, 0.22 * Spot(x - 0.045, y - 1.592, 0.026, 0.02));
             layer.Over(0xb4, 0x50, 0x3c, 0.2 * Spot(x, y - 1.588, 0.014, 0.014));
-            var jaw = Smooth(1.578, 1.55, y) * Smooth(1.455, 1.48, y) * Smooth(0.0, 0.03, x + (1.575 - y) * 0.8) * Smooth(0.115, 0.095, x);
-            layer.Over(0x4a, 0x40, 0x3c, jaw * (0.16 + 0.14 * grain));
+            Beard(ref layer, x, y, grain);
             layer.Over(0x9c, 0x4a, 0x40, 0.75 * Spot(x, y - 1.5465, 0.022, 0.0055, 0.7));
             layer.Over(0x5a, 0x34, 0x28, 0.35 * Spot(x, y - 1.537, 0.018, 0.004));
+        }
+
+        private static void Beard(ref Layer layer, double x, double y, double grain)
+        {
+            var jaw = Smooth(1.578, 1.55, y) * Smooth(1.455, 1.48, y) * Smooth(0.0, 0.03, x + (1.575 - y) * 0.8) * Smooth(0.115, 0.095, x);
+            layer.Over(0x4a, 0x40, 0x3c, jaw * (0.16 + 0.14 * grain));
         }
 
         private static void Brow(ref Layer layer, double x, double y, double grain)

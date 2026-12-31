@@ -215,8 +215,8 @@ The desktop has a look of its own (T-421). Version 2 in the browser keeps its ow
 - **Mirrored sky** (T-496): Godot's pictures show it stronger than its formula says: three times on paint and gravel (its own `SceneLightTests`), twice on steel, measured on the gate post in seven weathers. The cause is
   not known. `SkyMirror.RoughStrength` does the same for everything rougher than 0.35; puddles and glass show the sky itself. Gravel, slabs and walkway give up 5 to 10 % of their own colour for it.
 - **Haze** (T-496): Godot's rises as an S-curve, the renderer's as a straight line. `Atmosphere.FogFromM` and `FogFullM` are the ends of the line that comes closest, 0.04 at most.
-- **Back of the head** (T-478): the face is laid on from the front. In Godot it goes right through, so that a mouth shows on the neck. Here `WorkerShape.Turned` puts the back on the second half of
-  `WorkerPaint.Head`, plain skin with the neck's shade. The casualty uses the same.
+- **Back of the head** (T-478): the face is laid on from the front, and `WorkerShape.Turned` puts the back on the second half of `WorkerPaint.Head`, plain skin with the neck's shade. The casualty uses the same.
+  Godot has it since 3.3.1 (T-480, compared by test); up to 3.3.0 the face went right through there, so that a mouth showed on the neck.
 - **Plaster outside** (T-476): the walls of the building have the concrete picture in metres, in Godot's colour. A small detail picture makes them darker at the foot and below the roof. Nothing lies on them; snow and ash hang over the
   edge of the roof as before. One more draw call.
 - **Screenshots** are drawn in half floats (`CameraPicture`), because the renderer takes the format of the texture it draws into. In 8 bits, light
@@ -242,7 +242,7 @@ than today's code. "Seen": a picture of a later build of 2026-12-30 beside Godot
 | Start, stations in dry weather | the meadow behind the fence is pale (162, 160, 128) instead of (103, 111, 66); gravel in the sun is up to a third lighter; orange and green are less strong | corrected (T-475) in two steps, the second for gravel, walkway and the veil of the fence; seen |
 | Station, gate | almost no dark rim at the feet of fence posts and masts | corrected (T-475): as dark as Godot's; seen |
 | Building outside the fence | a smooth gray wall instead of rough beige plaster | corrected (T-476), a third lighter since the first pictures (T-475); seen |
-| Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | a deliberate difference (T-478), as Godot 3.3.0 is frozen; seen |
+| Worker and casualty from behind | none; Godot shows a painted mouth on the neck, Unity plain skin | none any more: Godot has plain skin since 3.3.1 (T-480) |
 | Panels | letters are smaller and thinner, lines closer together; more fits without scrolling | corrected (T-477): the same font, weight and line height; seen |
 | Panels, every state | the symbol is missing: tick at "DONE", "ON", "SAFE" and finished steps, warning sign at "WARNING", "VICINITY ZONE" and "Emergency" | corrected (T-477); clock, no entry and information are now in the colour of their words, Godot shows small coloured pictures; new picture |
 | Start screen | the worker's mood falls into a line of its own | corrected (T-477): beside the weather, as in Godot; release and order of the stations share one line, so that everything is in view; seen |
