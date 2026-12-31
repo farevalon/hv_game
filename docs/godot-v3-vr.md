@@ -488,6 +488,7 @@ Note **yes**, **no** or a word for each line.
 | 19 | Restart in the **thunderstorm**. When the message says so, go to the van at the gate and pull the trigger on it | sky, rain and the fade are comfortable |
 | 20 | Restart in **extreme heat** with a grumpy or cheerful worker | you hear him, and he does not cover the hum |
 | 21 | Pause, graphics **High**, walk around, then **Low** | is High smooth? Is Medium clearly better than Low? |
+| 22 | Pause, **Quit**, **Yes, quit** | the app closes within a few seconds and you are back in the headset's own rooms; no frozen picture, no message that the app has stopped |
 
 Then stop the recording with Ctrl+C, keep `quest.log`, and after Wi-Fi disconnect and restart the headset as above. In it, for T-308:
 
