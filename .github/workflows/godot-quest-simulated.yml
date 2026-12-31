@@ -8,7 +8,7 @@ name: Godot Quest simulated
 
 on:
   push:
-    branches: [main, "feature/quest-simulated"]
+    branches: [main]
     paths: &paths
       - "godot/src/Xr/**"
       - "godot/quest/**"
