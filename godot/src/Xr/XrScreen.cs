@@ -182,7 +182,8 @@ namespace HvGame.Xr
                 var (x, y) = view.Behind(Pure(head.Origin), Pure(target));
                 blocked[near++] = new Area(x, y, x, y).Grown(XrPlaces.AimFree);
             }
-            _place.Tick(dt, boxes[..shown], blocked[..near], view.Behind(Pure(head.Origin), Pure(head.Origin + ahead)));
+            _place.Tick(dt, boxes[..shown], blocked[..near],
+                new Sight(view, Pure(head.Origin), Pure(head.Basis.X.Normalized()), Pure(head.Basis.Y.Normalized()), Pure(ahead)));
             var (right, down) = _place.Offset;
             View.GlobalPosition += (View.GlobalBasis.X * (float)right - View.GlobalBasis.Y * (float)down) * (float)XrBoards.View.UnitM;
         }

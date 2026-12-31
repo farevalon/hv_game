@@ -48,6 +48,11 @@ namespace HvGame.Run
         {
             try
             {
+                if (XRServer.FindInterface("OpenXR") is { } headset && headset.IsInitialized())
+                {
+                    await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame); // the rig has gone
+                    headset.Uninitialize(); // else OpenXR goes on asking for pictures, and Godot logs each one that it does not get (T-526)
+                }
                 await Wait(tree);
                 Materials.Clear(); // the static caches of Godot resources
                 Player.WorkerMeshes.Clear();

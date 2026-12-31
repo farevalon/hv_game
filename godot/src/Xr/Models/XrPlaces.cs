@@ -63,6 +63,38 @@ namespace HvGame.Xr
         }
     }
 
+    /// <summary>What the player sees of a board: from <paramref name="Eye"/>, between both eyes, with the head's three directions.</summary>
+    public readonly record struct Sight(Pane Board, Vector3 Eye, Vector3 Right, Vector3 Up, Vector3 Ahead)
+    {
+        /// <summary>
+        /// A box further out than this is not a good place, degrees from the gaze to its farthest corner, beside and above or below it. The view
+        /// of a Quest 3 ends at about 55 and 48, so what glides or lags a little stays in it.
+        /// </summary>
+        public const double MostDeg = 42;
+
+        private static readonly double Most = Math.Tan(MostDeg * Math.PI / 180);
+
+        /// <summary>The point of the board that the player looks at.</summary>
+        public (double X, double Y) Gaze => Board.Behind(Eye, Eye + Ahead);
+
+        /// <summary>How far out the farthest corner of <paramref name="box"/> is: 1 = <see cref="MostDeg"/>, as the ratio of the tangents.</summary>
+        public double Out(Area box)
+        {
+            var most = 0.0;
+            for (var i = 0; i < 4; i++)
+            {
+                var way = Board.At((i & 1) == 0 ? box.Left : box.Right, (i & 2) == 0 ? box.Top : box.Bottom) - Eye;
+                var deep = Vector3.Dot(way, Ahead);
+                var aside = Math.Max(Math.Abs(Vector3.Dot(way, Right)), Math.Abs(Vector3.Dot(way, Up)));
+                most = Math.Max(most, deep > 0.01f ? aside / deep : double.PositiveInfinity);
+            }
+            return most / Most;
+        }
+
+        /// <summary><see cref="Out"/> for an angle, degrees.</summary>
+        public static double OutOf(double deg) => Math.Tan(deg * Math.PI / 180) / Most;
+    }
+
     /// <summary>
     /// Where the boards of play stand so that none hides the message or the prompt (T-530). The two boards at the hands leave the
     /// middle of the view free: they are above the hands, but further out.
@@ -120,16 +152,27 @@ namespace HvGame.Xr
         /// <summary>So long no other place is looked for while there is none that is wholly free or in sight, seconds.</summary>
         public const double Again = 0.25;
 
-        /// <summary>What is further from the middle of the gaze than this is hard to see: to the side, down, up.</summary>
+        /// <summary>
+        /// What is further from the middle of the gaze than this is hard to see: to the side, down, up. And no place is further out than
+        /// <see cref="Sight.MostDeg"/>: rather one that covers something less important.
+        /// </summary>
         public const double SeenX = 480, SeenDown = 480, SeenUp = 400;
 
-        /// <summary>And no place is further out than this much more: rather one that covers something less important.</summary>
-        public const double SeenMore = 160;
+        /// <summary>
+        /// They leave a place that has come further out than this, degrees (T-541): the player looks somewhere else than when it was chosen. More than
+        /// <see cref="Sight.MostDeg"/>, so that they do not follow every small move of the head, and less than where the view ends.
+        /// </summary>
+        public const double LostDeg = 46;
+
+        /// <summary>But only after this time, seconds: in a quick turn of the head their board is on its way already (<see cref="LazyFollow"/>).</summary>
+        public const double LostAfter = 0.5;
+
+        private static readonly double Lost = Sight.OutOf(LostDeg);
 
         private static readonly (double X, double Y)[] Tries = Grid();
 
         private bool _shown;
-        private double _free, _wait;
+        private double _free, _wait, _lost;
         private (double X, double Y) _speed;
 
         /// <summary>Where they go.</summary>
@@ -146,23 +189,25 @@ namespace HvGame.Xr
 
         /// <summary>
         /// One frame. <paramref name="boxes"/>: the message and the prompt in their first place; <paramref name="blocked"/>: what must
-        /// stay free of them, the most important first; <paramref name="gaze"/>: where the player looks.
+        /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board.
         /// </summary>
-        public void Tick(double dt, ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, (double X, double Y) gaze)
+        public void Tick(double dt, ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, in Sight sight)
         {
             if (boxes.Length == 0)
             {
-                (_shown, Goal, Offset, _speed, _free, _wait) = (false, (0, 0), (0, 0), (0, 0), 0, 0);
+                (_shown, Goal, Offset, _speed, _free, _wait, _lost) = (false, (0, 0), (0, 0), (0, 0), 0, 0, 0);
                 return;
             }
             _wait -= dt;
-            var lost = Goal != (0, 0) && Unseen(boxes, Goal, gaze) > 4 * SeenMore * SeenMore; // the player looks somewhere else now
+            var far = Out(boxes, Goal, sight) > Lost;
+            _lost = far ? _lost + dt : 0;
+            var lost = far && (!_shown || _lost > LostAfter);
             if (lost || !Clear(boxes, blocked, Goal, 0))
             {
                 if (_wait <= 0)
                 {
                     var (goal, kept) = (Goal, Kept);
-                    Search(boxes, blocked, gaze);
+                    Search(boxes, blocked, sight);
                     if (!lost && Kept == kept && Kept < blocked.Length && Clear(boxes, blocked[..Kept], goal, 0))
                     {
                         Goal = goal; // no better than where they are
@@ -174,7 +219,7 @@ namespace HvGame.Xr
             else
             {
                 Kept = blocked.Length;
-                _free = Goal != (0, 0) && Clear(boxes, blocked, (0, 0), Air) ? _free + dt : 0;
+                _free = Goal != (0, 0) && Clear(boxes, blocked, (0, 0), Air) && Out(boxes, (0, 0), sight) <= 1 ? _free + dt : 0;
                 if (_free > BackAfter)
                 {
                     (Goal, _free) = ((0, 0), 0);
@@ -234,8 +279,9 @@ namespace HvGame.Xr
         }
 
         /// <summary>Goes through all places once: each keeps the first so many areas free, with much or little air; the fewest given up win, then the nearest.</summary>
-        private void Search(ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, (double X, double Y) gaze)
+        private void Search(ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, in Sight sight)
         {
+            var gaze = sight.Gaze;
             var (least, best) = (int.MaxValue, double.MaxValue);
             foreach (var (x, y) in Tries)
             {
@@ -244,10 +290,9 @@ namespace HvGame.Xr
                 {
                     break; // all areas free with much air, and every other place is further away
                 }
-                var far = Unseen(boxes, (x, y), gaze);
                 var kept = 0;
-                var given = 2 * blocked.Length; // two for each area given up, one for little air
-                if (far < SeenMore * SeenMore)
+                var given = 2 * blocked.Length + 1; // two for each area given up, one for little air
+                if (Out(boxes, (x, y), sight) <= 1)
                 {
                     kept = Free(boxes, blocked, (x, y), Tight);
                     given = 2 * (blocked.Length - kept) + 1;
@@ -257,7 +302,7 @@ namespace HvGame.Xr
                         given--;
                     }
                 }
-                var cost = near + 10 * far;
+                var cost = near + 10 * Unseen(boxes, (x, y), gaze);
                 if (given < least || given == least && cost < best)
                 {
                     (least, best, Goal, Kept) = (given, cost, (x, y), kept);
@@ -274,6 +319,17 @@ namespace HvGame.Xr
                 free++;
             }
             return free;
+        }
+
+        /// <summary>How far out the farthest box is at <paramref name="at"/> (<see cref="Sight.Out"/>).</summary>
+        private static double Out(ReadOnlySpan<Area> boxes, (double X, double Y) at, in Sight sight)
+        {
+            var most = 0.0;
+            foreach (var box in boxes)
+            {
+                most = Math.Max(most, sight.Out(box.Moved(at.X, at.Y)));
+            }
+            return most;
         }
 
         /// <summary>How far the farthest box is out of easy sight, squared.</summary>

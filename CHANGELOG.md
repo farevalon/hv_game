@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: the prompt never stays below the view (T-541, T-526)
+
+- Corrected in the VR app: the prompt could stay 49 degrees below the gaze, just under the edge of a Quest 3's view, if its free place had been chosen while the player still looked elsewhere. A place more than 42 degrees from the gaze is no longer
+  chosen, and one that has come further out than 46 is left after half a second.
+- The simulated headset on GitHub takes a picture only when the message and the prompt have not moved for about a second. Before, the check depended on the timing and failed on main once.
+- While the app closes, OpenXR is switched off first. Before, Godot wrote a line for every picture that the headset asked for and did not get. Four kinds of message at the very end remain; they come from Godot's own OpenXR module.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: the view in a simulated headset on GitHub, and how much the app has to draw (T-308, T-425, T-519, T-520, T-525 to T-530, T-533) ([#119](https://github.com/farevalon/hv_game/pull/119))
 
 The view:
