@@ -171,6 +171,15 @@ namespace HvGame.GodotTests
             Assert.That(view.Steps[0].Mark, Is.EqualTo("▶"));
             Assert.That(view.Head, Does.StartWith("♥♥♥  Score 0"));
             Assert.That(view.Clock!.Text, Does.StartWith("⏱ "));
+            Wording.InHeadset = true;
+            try
+            {
+                Assert.That(HudFormat.ClockOf(1358, 1800, false)!.Text, Is.EqualTo("22:38"), "the caption below names it (T-532)");
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
             var guided = TaskPanelView.Of(TaskPanel.Model(game, null, guide: true));
             Assert.That(guided.Route[0].Text, Does.StartWith("1 "));
             Assert.That(guided.Key, Is.Not.EqualTo(view.Key).Or.EqualTo(view.Key));

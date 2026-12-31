@@ -66,7 +66,7 @@ namespace HvGame.Run
             _time += delta;
             var game = _world.Run.Game;
             var (x, z) = (_world.Actions.X, _world.Actions.Z);
-            Mark.Show(AimModel.Aims(game, _ui.BlocksPlay) ? _world.Player.Aimed : null);
+            Mark.Show(AimModel.Aims(game, _ui.BlocksPlay) ? _world.Player.Aimed : null, _world.Headset?.Camera.GlobalPosition);
             var guide = _ui.Flow?.Guide == true;
             var storm = game.StormGoal;
             _world.RouteLine.Visible = storm == null && RouteCues.ShowsWay(game, guide);
