@@ -74,6 +74,121 @@ signs in it are the lines `[XR] OpenXR on Quest ...`, `[Boot] seed 42: ...` and 
 
 [setup]: https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/
 
+## Install from Windows over USB
+
+For a Windows PC and people who are no developers. Written from the pages of Meta and Google on 2026-12-30; **nobody has followed these steps on Windows yet**. What no page confirms is marked *(not confirmed)*.
+Menus change with updates of the headset. A short sheet says [what to try afterwards](check-sheet.md).
+
+You need the Quest 3, a phone with the **Meta Horizon** app that is paired with it, and a USB-C cable that carries **data** (a cable that only charges does not work, [Meta: test on the device][testdev]).
+
+### 1. Developer mode (once)
+
+Do the steps under [Developer mode](#1-developer-mode) above; they are the same for every computer. The person must be 18 years or older ([Meta: device setup][setup]). Then, in the headset ([same page][setup]):
+open **Quick Control**, **Open Settings** (the gear), the tab **Developer**, and turn on **MTP Notification**.
+
+### 2. Choose one way
+
+| | Good for | You need |
+|---|---|---|
+| **A: Meta VR Developer Hub** (formerly "Meta Quest Developer Hub") | people who prefer windows and buttons | an installed program, and signing in with the developer account |
+| **B: adb** | people who can copy lines into a black window; also gives the best log | a zip file from Google and one from Meta, nothing to sign in to on the PC |
+
+Use only one of them at a time. Two copies of `adb` on one PC can disturb each other, so that the headset appears and disappears ([Meta][testdev]). Close the Hub before you use way B; whether the Hub brings its own copy is *not confirmed*.
+
+**The driver for Windows.** Meta asks for it on Windows ([Meta: device setup][setup]): download the [Oculus ADB Drivers][driver] (version 2.0 of 2019), unzip the file, right-click `android_winusb.inf` and choose **Install**. On Windows 11 the entry may
+be under *Show more options* *(not confirmed)*. Meta's page about the Hub does not name the driver, so with way A try it without first *(not confirmed)*.
+
+**The app.** Download [test build 1](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test1/HvGameVR.zip) (58 MB, no login), or use the newer zip file that the maintainer gave you. Right-click it, *Extract All*. You get `HvGameVR.apk`. Take app files
+only from the maintainer or this repository: developer mode installs whatever it is given.
+
+### 3a. Way A: Meta VR Developer Hub
+
+1. Download the [Hub for Windows][hub] and install it. Open it and sign in with **the same account as in the headset** ([Meta: get started][hubstart]).
+2. Connect the headset with the cable and put it on. When it asks whether to allow USB debugging, choose **Always allow from this computer** ([same page][hubstart]).
+3. In the Hub open **Device Manager** at the left. The headset must be there with the green word **Active** ([same page][hubstart]).
+4. If an older test build is in the headset, [remove it](#5-remove-the-app) first.
+5. Drag `HvGameVR.apk` onto **Apps** in the Device Manager, or click **Add Build** and choose the file ([Meta: deploy a build][hubdeploy]).
+
+### 3b. Way B: adb
+
+1. On [Google's page][ptools] click **Download SDK Platform-Tools for Windows** and accept the terms. Unzip the file into a new folder `quest` in your user folder (to open it, type `%USERPROFILE%` in the address bar of the Explorer), so that there is `quest\platform-tools\adb.exe`. Windows may hide the endings `.exe` and `.apk`; the file is then called `adb`.
+2. Put `HvGameVR.apk` into the same folder `platform-tools`.
+3. Open the Start menu, type `cmd`, and open **Command Prompt** (not PowerShell: there the lines below need other spelling). Type these lines, each with Enter:
+
+    ```text
+    cd /d "%USERPROFILE%\quest\platform-tools"
+    adb devices
+    ```
+
+4. Connect the headset, put it on, and choose **Always allow from this computer**. Type `adb devices` again: a line must end with `device`.
+    - `unauthorized`: the question in the headset was not accepted. Unplug, plug in again and accept it ([Meta: adb][adbwin]).
+    - An empty list: another cable or socket; the driver above; developer mode.
+5. Remove an older test build and install the new one ([Google: adb][gadb], [Meta: adb][adbwin]). An error in the first line is fine if there is none:
+
+    ```text
+    adb shell pm uninstall hvgame.safetytrainer.vr
+    adb install HvGameVR.apk
+    ```
+
+    It must end with `Success`. An error with the words `UPDATE_INCOMPATIBLE` should mean that an older build is still there *(not confirmed)*.
+
+To check that the file is the right one, compare the long number of `certutil -hashfile HvGameVR.apk SHA256` ([Microsoft][certutil]) with the one in the `README.txt` of the build.
+For test build 1 it is `f684941090d7f0002abfe128bb521b6a11b86af9af8261a49ba68cc3986417cb`.
+
+### 4. Start the app
+
+**Before the first start:** read [flashing light, and how to stop](check-sheet.md#first-flashing-light-and-how-to-stop), clear a space of 2 m x 2 m and set the headset's boundary around it.
+
+In the headset open the **Library**, then **Unknown Sources**, then **HV Safety Trainer VR**. The app is not among the other apps, and the entry *Unknown Sources* exists only after the first app was installed this way ([Meta][testdev]).
+Pull the cable out before you walk.
+
+### 5. Remove the app
+
+- With adb: `adb shell pm uninstall hvgame.safetytrainer.vr`.
+- In the headset: hold the trigger on the app in the library, then **Uninstall**. [Meta's help][library] describes this for apps from the store (there the way is *Remove from library*, *Uninstall*; we could read that page only as an extract in a search). For an app under *Unknown Sources* it is *not confirmed*,
+  and so is a button for it in the Hub.
+
+Its settings go with it. When all tests are over, turn **Developer Mode** off again in the phone app; then nobody can install apps over a cable.
+
+### 6. Fetch the log
+
+The log tells how fast the app ran. Its lines `[Speed]` name no person, no answers and no points; test build 1 does not write them yet. `[Speed]` is explained [below](#first-try-with-the-headset-t-461).
+
+**With adb, without a cable while you play.** The headset keeps its last messages itself, but normally only the last seconds of them, so make that store larger first ([Meta: haptics troubleshooting][buffer]).
+
+Before playing, with the cable in:
+
+```text
+adb logcat -G 16M
+adb logcat -c
+```
+
+Pull the cable out and play. **Do not restart the headset or switch it off.** Right after playing, put the cable in again:
+
+```text
+adb logcat -d -s godot GodotOpenXR DOTNET mono-rt AndroidRuntime VrApi > quest.log
+find "[Speed]" quest.log
+```
+
+The second line shows the lines about speed; the first one is written after 30 seconds of play. The file `quest.log` lies in `platform-tools`. If it begins only in the middle of your play, the store was too small: play shorter. How many minutes fit into 16 MB is
+*not confirmed*. Look into the file before you send it to somebody.
+
+**With the Hub:** open **Performance Analyzer**, then **Device Logs** at the top of it. While the app runs, type `[Speed]` into **Search Logs** with **Regex** off, or choose the app under **Filters**. The download button saves what is shown, by default as
+`odh_logs_<time>.txt` on the desktop ([Meta: device logs][hublogs]). Only what arrives while the window is open is sure to be there *(older lines: not confirmed)*, so this way needs the cable during play: stand still with it, or use adb.
+
+[testdev]: https://developers.meta.com/vr/documentation/android-apps/enable-developer-mode/
+[driver]: https://developers.meta.com/vr/downloads/package/oculus-adb-drivers/
+[hub]: https://developers.meta.com/vr/downloads/package/meta-vr-developer-hub-for-windows/
+[hubstart]: https://developers.meta.com/vr/documentation/unity/ts-mqdh-getting-started/
+[hubdeploy]: https://developers.meta.com/vr/documentation/unity/ts-mqdh-deploy-build/
+[hublogs]: https://developers.meta.com/vr/documentation/native/android/ts-mqdh-logs-metrics/
+[ptools]: https://developer.android.com/tools/releases/platform-tools
+[gadb]: https://developer.android.com/tools/adb
+[adbwin]: https://developers.meta.com/vr/documentation/native/android/ts-adb/
+[library]: https://www.meta.com/help/quest/3653826711413616/
+[buffer]: https://developers.meta.com/vr/documentation/unity/unity-haptics-sdk-troubleshooting/
+[certutil]: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/certutil
+
 ## Controls
 
 | Control | In play | On an open panel |
@@ -212,12 +327,12 @@ Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 a
 
 ### Before you start
 
-1. Install the app as described [above](#install-from-linux-over-usb).
+1. Install the app as described above, [from Linux](#install-from-linux-over-usb) or [from Windows](#install-from-windows-over-usb).
 2. Clear a space of 2 m x 2 m: no table edges, lamps, pets or children. In the headset, set the boundary for it: *Settings*, *Environment setup*, *Boundary*, *Create new boundary*, and draw a roomscale boundary
    ([Meta: boundary][boundary]). The names may differ in your headset. What counts is that a boundary you drew around the cleared space is active before you start. It may not notice people or pets.
 3. **No cable on the floor while you walk and turn.** Use Wi-Fi as below, or a cable of at least 3 m, led from the headset behind your back, with a second person who watches it.
 4. Start the recording on the PC as below.
-5. Leave **Reduce flashing** on for this first try, as it is when the app is new. If flashing light has ever made you unwell, do not try the app without it.
+5. Leave **Reduce flashing** on for this first try, as it is when the app is new. **If you have ever had a seizure, or flashing light has ever made you unwell, do not try the app, not even with Reduce flashing.**
 
 Over Wi-Fi ([Meta: adb][adb]): PC and headset are in the same network and the cable is still in. Do this **only in your own home network**: until the headset restarts, others in the network could try to connect to it too.
 Replace `<address>` by the headset's address, for example `192.168.1.23`.

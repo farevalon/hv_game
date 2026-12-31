@@ -38,6 +38,7 @@ nav:
   - "Version 3 (Godot): research": godot-v3-research.md
   - "Version 3 (Godot): plan": godot-v3-plan.md
   - "Version 3.1 (Godot): VR app for Quest": godot-v3-vr.md
+  - "Checking the game: a sheet": check-sheet.md
   - "Version 3 (Godot): RAG assistant plan": godot-v3-assistant.md
   - "Versions 4 and 5: desktop target": desktop-target.md
   - "Guidelines: Unity, Unreal and VR": desktop-guidelines.md

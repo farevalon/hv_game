@@ -1,8 +1,9 @@
 # Guidelines: Unity, Unreal and the VR versions
 
-How the remaining versions are developed, what belongs to them, and what the maintainer said in the play tests. State: 2026-12-30.
+How the remaining versions are developed, what belongs to them, and what the maintainer said in the play tests. State: 2026-12-31.
 
-**Godot 3.3.0 is frozen and is the model.** The maintainer played it, accepted it and froze it on 2026-12-30 (tag `v3.3.0`). Unity (4) and Unreal (5) copy it on the desktop.
+**Godot 3.3.0 is frozen and is the model.** The maintainer played it, accepted it and froze it on 2026-12-30 (tag `v3.3.0`). Unity (4) and Unreal (5) copy it on the desktop
+and are frozen since the same day (4.0.0 and 5.0.0).
 Godot itself goes on only as the [VR app](godot-v3-vr.md) (3.1.0), which in turn is the model for VR in Unity and Unreal.
 
 | Question | Page |
@@ -21,14 +22,14 @@ If two pages disagree: the safety basis first, then the frozen Godot game, then 
 | Cases | all 12, and all 4 emergencies | the same | the same |
 | Rules, points, texts, weather, order of stations | as Godot 3.3.0 | as Godot 3.3.0 | as Godot 3.3.0 |
 | Sounds and the worker's mood | as Godot 3.3.0, final | as Godot 3.3.0, final | the same sounds; of the worker one sees only the hands, so the mood is only heard |
-| Platform | Windows; Linux for tests | Windows is the goal, Linux works today; where the Windows build is made is open | Meta Quest 3 only (maintainer, 2026-12-30), one app on the headset |
+| Platform | Windows; Linux for tests | Linux only, private; no Windows version (maintainer, 2026-12-30) | Meta Quest 3 only (maintainer, 2026-12-30), one app on the headset |
 | Input | keyboard, mouse, gamepad, remote desktop | the same | two controllers, own steps, teleport |
 | Speed | 60 pictures a second at 1920 x 1080 | the same | 72 pictures a second on a Quest 3 |
 
 **Not included:** the safety assistant, web versions, any other headset than the Quest 3, a realistic model of a person, and anything Godot 3.3.0 does not have.
 
-**New wishes.** A wish for one desktop game counts for all of them, with the same values and texts. Unity and Unreal get it directly. The frozen Godot game changes only
-if the maintainer says so, as a new version (3.3.1 for a correction); its folder in `builds/` never changes.
+**New wishes.** A wish for one desktop game counts for all of them, with the same values and texts. All three are frozen: they change only
+if the maintainer says so, as a new version (3.3.1, 4.0.1 or 5.0.1 for a correction). Tags, folders in `builds/` and finished games never change.
 
 ## 2. How we develop
 
@@ -105,11 +106,11 @@ From the play tests of December 2026, some quotes shortened. These points were w
 
 ## 5. Order and what is left
 
-1. **Unity desktop:** comparison picture by picture with Godot 3.3.0 (T-463), corrections, the maintainer's play test, release.
-2. **Unreal desktop:** rounder worker with cloth and face, comparison picture by picture, every case and emergency to the report, Windows build, play test, release.
+1. **Unity desktop:** done, 4.0.0 (2026-12-30).
+2. **Unreal desktop:** done, 5.0.0 for Linux (2026-12-30), private.
 3. **Godot VR (3.1.0):** first try on a headset (T-461), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). The simulated headset on GitHub (T-425) comes last.
 4. **Unity VR, then Unreal VR:** same controls, boards and comfort rules as Godot's app. No work before Godot's app has passed on a headset.
-5. **Godot 3.3.1:** small corrections, collected, only when the maintainer asks for them (T-480).
+5. **Godot 3.3.1, Unity 4.0.1, Unreal 5.0.1:** small corrections, collected, only when the maintainer asks for them (Godot: T-480, T-488; Godot and Unity: T-518; Unity: T-515).
 
 A version is finished when section 13 of the [specification](desktop-spec.md#13-when-a-feature-is-finished) holds for each feature and the maintainer has accepted it. Then it gets
 a tag and, if wished, a folder in `builds/`, and is frozen.
@@ -118,4 +119,3 @@ a tag and, if wished, a folder in `builds/`, and is frozen.
 
 - Are dust mask and goggles worn under an arc face shield? Today: no.
 - Can damp ash on a 24 kV insulator cause a flashover, and who cleans the neighbouring bay? The texts hold either way.
-- Where is the Windows version of the Unreal game built?

@@ -129,7 +129,7 @@ Low-severity findings in `/play/`; `/v1/play/` is frozen and never changes.
 
 ## Versions 4 and 5, and the comparison
 
-Maintainer decisions 2026-12-24, after version 3 (Godot, T-267/T-268); see [Versions](versions.md).
+Maintainer decisions 2026-12-24, after version 3 (Godot, T-267/T-268); see [Versions](versions.md). The desktop games of both are finished since 2026-12-30 (4.0.0, 5.0.0); what is left here is VR on the Meta Quest 3.
 
 - **T-284** Version 4: the Unity project as a native application for Windows desktop and Meta Quest (Android,
   OpenXR or the Meta XR SDK, XR rig and controller bindings, world-space UI Toolkit panels, mobile-GPU budget), with

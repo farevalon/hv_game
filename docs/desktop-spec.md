@@ -16,10 +16,10 @@ Nobody retypes a value. Each engine reads or ports it from one place, and a test
 | Cases, texts, distances, clocks, weather | `cases/pool.yaml`, exported as `cases.json` | reads the export | reads the export |
 | Rules, points, order, zones | `rules/HvGame.Rules` (C#) | the same library | C++ twin, checked with every recorded run in `tests/parity` |
 | Places, sizes, equipment, signs | `tests/parity/scene.json` ([scene data](scene-data.md)) | `Scripts/SceneData` | C++ scene library |
-| Look of each weather | `godot/src/World/WeatherLook.cs` | `Atmosphere`, compared by test | to be ported the same way |
-| Colours of panels and zones | `godot/src/Ui/Models/Palette.cs` (`Tokens`, `Light`) | `Palette`, compared by test | to be ported the same way |
-| Drawings of PPE and tools | `godot/src/Ui/Models/Pictograms.cs` | `Pictograms`, compared by test | to be ported the same way |
-| Sounds | `godot/src/Audio/Synth` (made by code, no sound files) | ported, compared by test | to be ported the same way |
+| Look of each weather | `godot/src/World/WeatherLook.cs` | `Atmosphere`, compared by test | ported, compared by test |
+| Colours of panels and zones | `godot/src/Ui/Models/Palette.cs` (`Tokens`, `Light`) | `Palette`, compared by test | ported |
+| Drawings of PPE and tools | `godot/src/Ui/Models/Pictograms.cs` | `Pictograms`, compared by test | ported |
+| Sounds | `godot/src/Audio/Synth` (made by code, no sound files) | ported, compared by test | ported, compared by test |
 | Safety facts | [Safety basis](safety-basis.md), [Weather](weather.md) | texts come from the pool | texts come from the pool |
 
 ## 2. Content
@@ -167,25 +167,27 @@ still near danger. It is for the eye and the ear only and never comes from the s
 
 ✅ built and seen running · 🔨 built or being built, not yet reviewed or accepted · ⬜ planned
 
-| Feature | Godot 3.3.0 | Unity 4 | Unreal 5 |
+| Feature | Godot 3.3.0 | Unity 4.0.0 | Unreal 5.0.0 |
 |---|---|---|---|
-| Rules of all cases and emergencies | ✅ | ✅ | ✅ C++ twin; weather, storm and free order in review (T-23) |
-| Site and stations drawn | ✅ | ✅ | 🔨 in review (T-6) |
-| Player, tools, PPE | ✅ | ✅ | 🔨 in review (T-7, T-13) |
-| Screens and sounds | ✅ | ✅ | 🔨 in review (T-7, T-13) |
-| All cases playable to the report | ✅ | ✅ | 🔨 scripted runs pass; no play test of each case yet (T-8) |
-| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer T-471 | 🔨 in review (T-14) |
-| The worker's mood | ✅ T-470, T-473 | ✅ T-471, T-473 | 🔨 in review, not listened to yet (T-29) |
-| Round worker with cloth and face | ✅ | ✅ | 🔨 T-28 |
-| Weather as a dropdown | ✅ | ✅ T-435 | ✅ T-24 |
-| Free choice of station | ✅ T-442 | ✅ T-446 | ✅ T-24 |
-| Light gray panels | ✅ T-453 | ✅ T-447 | 🔨 built, to be reviewed (T-19) |
-| Quiet volcano | ✅ T-451 | ✅ T-452 | 🔨 in review (T-18) |
-| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | 🔨 in review (T-20, T-31) |
-| Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | 🔨 in review (T-15) |
-| Heat map of everything | ✅ T-444 | 🔨 T-445: right in its own views, not yet seen in the panel (T-463) | 🔨 in review (T-17) |
+| Rules of all cases and emergencies | ✅ | ✅ | ✅ |
+| Site and stations drawn | ✅ | ✅ | ✅ |
+| Player, tools, PPE | ✅ | ✅ | ✅ |
+| Screens and sounds | ✅ | ✅ | ✅ |
+| All cases playable to the report | ✅ | ✅ | ✅ |
+| Six kinds of weather | ✅ T-434; sounds, snow and shimmer T-459 | ✅ T-435; sounds, snow on equipment, shimmer T-471 | ✅ |
+| The worker's mood | ✅ T-470, T-473 | ✅ T-471, T-473 | ✅ |
+| Round worker with cloth and face | ✅ | ✅ | ✅ |
+| Weather as a dropdown | ✅ | ✅ T-435 | ✅ |
+| Free choice of station | ✅ T-442 | ✅ T-446 | ✅ |
+| Light gray panels | ✅ T-453 | ✅ T-447 | ✅ |
+| Quiet volcano | ✅ T-451 | ✅ T-452 | ✅ |
+| Eruption with ash fall | ✅ T-456, rules T-455 | ✅ T-457 | ✅ |
+| Active thunderstorm | ✅ T-449, rules T-448 | ✅ T-450 | ✅ |
+| Heat map of everything | ✅ T-444 | ✅ T-445, compared in T-463 | ✅ |
 
-The numbers in the Unreal column belong to the task board of its own repository.
+All three desktop games are frozen since 2026-12-30. Small faults that were found later are collected for 3.3.1, 4.0.1 and 5.0.1. For Unreal the pictures of C02, C03, C04, C08,
+C09, C10, C12, E01, E02 and E03 have not been compared with Godot's yet; their rules, places and values are equal by test, and scripted runs finish them.
+The maintainer froze 5.0.0 with this open. The same holds for the last corrections of Unity, which were tested as numbers but not looked at again (T-515), among them the camera's picture in the panel.
 
 ## 12. Order of work
 
@@ -194,12 +196,11 @@ times, and Unity and Unreal get a fixed target.
 
 | | Godot | Unity | Unreal |
 |---|---|---|---|
-| **Now** | frozen (3.3.0) | comparison picture by picture (T-463), then play test and release | rounder worker, graphics quality; versions to try |
-| **Then** | VR app | corrections only | comparison, every case and emergency, play test, release |
+| **Desktop** | frozen (3.3.0) | frozen (4.0.0) | frozen (5.0.0) |
+| **Now** | app for the Quest 3: first try on the headset (T-461) | - | - |
+| **Then** | corrections, release of 3.1.0 | app for the Quest 3, once Godot's has no open faults | app for the Quest 3, after Unity's |
 
-Unity's coder has the first place when the computer has little room, then Unreal's. What is left in each version: [guidelines](desktop-guidelines.md#5-order-and-what-is-left).
-
-**Estimates (2026-12-30):** Unity on December 31; Unreal between January 1 and 3; no date for VR.
+What is left in each version: [guidelines](desktop-guidelines.md#5-order-and-what-is-left).
 
 ## 13. When a feature is finished
 
