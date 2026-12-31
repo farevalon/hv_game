@@ -35,6 +35,7 @@ namespace HvGame.Game
         private const int FramesAhead = 2; // the graphics card may lag behind by as many, as with a window
 
         private readonly List<double> _times = new List<double>(4096);
+        private int _warming; // how many of the first pictures drew materials for the first time
         private readonly Queue<AsyncGPUReadbackRequest> _drawn = new Queue<AsyncGPUReadbackRequest>();
         private RenderTexture? _picture, _pulse;
 
@@ -85,7 +86,7 @@ namespace HvGame.Game
                 display.Ask(measured);
                 Debug.Log($"[Benchmark] quality changed from {GraphicsQuality.NameOf(before)} to {GraphicsQuality.NameOf(measured)}");
             }
-            yield return Wait(() => !MaterialWarmUp.Runs, WarmUpS);
+            yield return Wait(() => !MaterialWarmUp.Runs && !AudioDirector.AheadRuns, WarmUpS);
             var pressed = Stopwatch.StartNew();
             screen.PressStart();
             yield return Wait(() => GameRunner.Current != null && GameRunner.Current.Player != null);
@@ -206,23 +207,26 @@ namespace HvGame.Game
             yield return Frames(SettleS);
             // The very first picture of the run ends its loading; what comes after it is play.
             var (first, then) = (_times.Count > 0 ? _times[0] : 0, FrameTimes.Worst(_times.Skip(1).ToList()));
+            var ready = _warming == 0 ? "" : $" (new materials until {_times.Take(_warming).Sum() / 1000:0.0} s)";
             var garbage = GC.CollectionCount(0);
             yield return Frames(MeasureS);
             garbage = GC.CollectionCount(0) - garbage;
             Debug.Log($"[Benchmark] {name}: {FrameTimes.Summary(_times)}");
             Debug.Log(FormattableString.Invariant(
-                $"[Benchmark]   hitches: {FrameTimes.Hitches(_times)}; first {SettleS:0.0} s: picture 1 {first:0} ms, then worst {then}; garbage collections {garbage}"));
+                $"[Benchmark]   hitches: {FrameTimes.Hitches(_times)}; first {SettleS:0.0} s: picture 1 {first:0} ms, then worst {then}{ready}; garbage collections {garbage}"));
         }
 
         private IEnumerator Frames(double seconds)
         {
             _times.Clear();
+            _warming = 0;
             var (all, frame) = (Stopwatch.StartNew(), Stopwatch.StartNew());
             while (all.Elapsed.TotalSeconds < seconds)
             {
                 yield return null;
                 Keep();
                 _times.Add(frame.Elapsed.TotalMilliseconds);
+                _warming = MaterialWarmUp.Runs ? _times.Count : _warming;
                 frame.Restart();
             }
         }

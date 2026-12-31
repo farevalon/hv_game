@@ -204,6 +204,9 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>Whether sounds begun with <see cref="Ahead"/> are still being made.</summary>
+        internal static bool AheadRuns => Loops.Values.Any(l => !l.IsCompleted);
+
         // Everything is made at the start, so that no sound is computed during play; several at a time, as the loops are long.
         private void AddWeather(SceneRun run)
         {

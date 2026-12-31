@@ -88,15 +88,36 @@ namespace HvGame.Game
         /// True if moving from (x0, z0) to (x, z) runs into an obstacle: it would overlap the box, unless the move gets
         /// out of an overlap it is already in (controls.js:271 <c>blocked</c>).
         /// </summary>
-        public bool Blocked(double x0, double z0, double x, double z) => _obstacles.Any(b =>
+        public bool Blocked(double x0, double z0, double x, double z)
         {
-            var after = FootprintDistance(x, z, b);
-            return after < Zones.BodyRadiusM && after <= FootprintDistance(x0, z0, b);
-        });
+            // Loops, here and in IsFree, instead of questions to the list: they run in every frame and would leave garbage each time (T-514).
+            foreach (var b in _obstacles)
+            {
+                var after = FootprintDistance(x, z, b);
+                if (after < Zones.BodyRadiusM && after <= FootprintDistance(x0, z0, b))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         /// <summary>True if the body at (x, z) is inside the bounds and clear of every obstacle.</summary>
-        public bool IsFree(double x, double z) =>
-            Math.Abs(x) <= Limit && Math.Abs(z) <= Limit && _obstacles.All(b => FootprintDistance(x, z, b) >= Zones.BodyRadiusM);
+        public bool IsFree(double x, double z)
+        {
+            if (!(Math.Abs(x) <= Limit && Math.Abs(z) <= Limit))
+            {
+                return false;
+            }
+            foreach (var b in _obstacles)
+            {
+                if (!(FootprintDistance(x, z, b) >= Zones.BodyRadiusM))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
 
         /// <summary>
         /// If the body overlaps an obstacle, moves it to the nearest free spot that <paramref name="accept"/> takes, else the
