@@ -3,12 +3,13 @@ name: Godot Quest simulated
 # The Quest app's view without a headset (T-425, docs/godot-v3-vr.md): the game runs with OpenXR on Monado, an open
 # OpenXR runtime with a simulated headset and simulated controllers, drawn by Mesa's software drivers. A script moves
 # head and hands (godot/runtime_tests/simulated/), presses Start, teleports, does a step and saves what the left eye sees
-# (artifact godot-quest-views, 7 days). It shows whether the VR view works, not how fast or how comfortable it is on a
+# (artifacts godot-quest-views-<part>, 7 days). Beside the played run there are tours (T-525): three seeds that hold all 12
+# cases and three emergencies between them, with a view of each station and of each tool, and views in each extreme weather. It shows whether the VR view works, not how fast or how comfortable it is on a
 # Quest 3. Only for changes of the VR part and of the game's code that it uses; everything else can start it by hand.
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/quest-simulated]
     paths: &paths
       - "godot/src/Xr/**"
       - "godot/src/Main.cs"
@@ -45,9 +46,23 @@ env:
 
 jobs:
   godot-quest-simulated:
-    name: godot-quest-simulated
+    name: godot-quest-simulated (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # tours: "<seed>" shows every station of the seed (whole pool), "<seed>:<weather>" its first one in that weather
+        include:
+          - part: play
+          - part: stations-1
+            tours: "4"
+          - part: stations-2
+            tours: "5"
+          - part: stations-3
+            tours: "10"
+          - part: weather
+            tours: "8:heavy_rain 10:snow 3:volcanic_ash 9:thunderstorm"
     runs-on: ubuntu-26.04 # the first Ubuntu with a Monado (25.0) that has the remote driver's hands and a Mesa that shares memory
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,9 +108,10 @@ jobs:
         run: godot --headless --path godot --import
       - name: Play in the simulated headset
         shell: bash
+        env:
+          TOURS: ${{ matrix.tours }}
         run: |
-          views="$GITHUB_WORKSPACE/godot-quest-views"
-          mkdir -p "$views"
+          all="$GITHUB_WORKSPACE/godot-quest-views"
           export XDG_RUNTIME_DIR="$RUNNER_TEMP/runtime"
           mkdir -m 700 "$XDG_RUNTIME_DIR"
           XR_RUNTIME_JSON="$(dpkg -L libopenxr1-monado | grep -m1 'openxr_monado.*\.json$')"
@@ -103,26 +119,44 @@ jobs:
           # Monado's remote driver listens on port 4242 of every network interface (r_hub.c: INADDR_ANY) and obeys anyone:
           # acceptable only on a runner that is thrown away after the job.
           # The remote driver is the headset and both controllers; the null compositor takes the pictures and shows none.
-          P_OVERRIDE_ACTIVE_CONFIG=remote XRT_COMPOSITOR_NULL=1 XRT_NO_STDIN=1 XRT_PRINT_OPTIONS=1 \
-            monado-service > "$views/monado.txt" 2>&1 &
-          monado=$!
-          for _ in $(seq 30); do
-            if ss -ltn | grep -q ':4242 '; then break; fi
-            sleep 0.5
+          play() { # <folder> <arguments of the check> -- <arguments of the game>
+            local views="$1" check=() code=0 monado
+            shift
+            while [ "$1" != "--" ]; do check+=("$1"); shift; done
+            mkdir -p "$views"
+            P_OVERRIDE_ACTIVE_CONFIG=remote XRT_COMPOSITOR_NULL=1 XRT_NO_STDIN=1 XRT_PRINT_OPTIONS=1 \
+              monado-service > "$views/monado.txt" 2>&1 &
+            monado=$!
+            for _ in $(seq 30); do
+              if ss -ltn | grep -q ':4242 '; then break; fi
+              sleep 0.5
+            done
+            kill -0 "$monado" || return 1
+            xvfb-run -a -s "-screen 0 1280x720x24" timeout 600 godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
+              res://simulated.tscn "$@" "--views=$views" > "$views/log.txt" 2>&1 || code=$?
+            kill "$monado" || true
+            wait "$monado" || true
+            cat "$views/log.txt"
+            tail -n 100 "$views/monado.txt"
+            uv run python scripts/godot_quest.py check-simulated "$views" "${check[@]}" && test "$code" = 0
+          }
+          failed=0
+          if [ -z "$TOURS" ]; then
+            play "$all" -- --seed=7 --weather=normal || failed=1
+          fi
+          for tour in $TOURS; do
+            seed="${tour%%:*}"
+            case "$tour" in
+              *:*) weather="${tour#*:}"
+                play "$all/$weather" --seed "$seed" --weather "$weather" -- --tour=weather "--seed=$seed" "--weather=$weather" || failed=1 ;;
+              *) play "$all" --seed "$seed" -- --tour=stations "--seed=$seed" --weather=normal || failed=1 ;;
+            esac
           done
-          kill -0 "$monado"
-          code=0
-          xvfb-run -a -s "-screen 0 1280x720x24" timeout 600 godot --path godot --audio-driver Dummy --rendering-driver opengl3 \
-            res://simulated.tscn -- --seed=7 --weather=normal "--views=$views" > "$views/log.txt" 2>&1 || code=$?
-          kill "$monado" || true
-          cat "$views/log.txt"
-          tail -n 100 "$views/monado.txt"
-          uv run python scripts/godot_quest.py check-simulated "$views"
-          test "$code" = 0
+          test "$failed" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: godot-quest-views
+          name: godot-quest-views-${{ matrix.part }}
           path: godot-quest-views
           retention-days: 7
           if-no-files-found: warn

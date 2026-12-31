@@ -9,6 +9,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from hv_game.cases.generator import select_run
+from hv_game.cases.loader import POOL_PATH, load_pool
+
 ROOT = Path(__file__).parents[1]
 GODOT = ROOT / "godot"
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -124,6 +127,46 @@ def test_the_views_are_those_of_the_run_in_its_order():
     code = (GODOT / "runtime_tests" / "simulated" / "SimulatedRun.cs").read_text(encoding="utf-8")
     named = set(re.findall(r'Shot\("([a-z-]+)"[,)]', code)) | set(re.findall(r'middle, "([a-z-]+)"\)', code))
     assert named == set(quest.VIEWS)
+
+
+TOUR = "\n".join(
+    [
+        *LOG.splitlines()[:3],
+        "[Sim] hand on C08 c08-prove proving_unit, 0.61 m away, with lv_tester",
+        *(PICTURE.format(name) for name in ("C08-approach", "C08-lv_tester")),
+        "[Sim] passed",
+        "[Shutdown] scene freed, 2 nodes and 21 resources left",
+    ]
+)
+SEEN = {"C08-approach.png", "C08-lv_tester.png"}
+
+
+def test_a_tour_needs_its_views_and_every_target_in_reach():
+    views = ["C08-approach", "C08-"]
+    assert quest.simulated_problems(TOUR, SEEN, views) == []
+    without = TOUR.replace(PICTURE.format("C08-lv_tester"), "")
+    assert quest.simulated_problems(without, SEEN, views) == ["no picture C08-..."]
+    assert quest.simulated_problems(TOUR, SEEN, [*views, "scada"]) == ["no picture scada"]
+    assert quest.simulated_problems(TOUR, {"C08-approach.png"}, views) == ["no picture C08-lv_tester"]
+    missed = f"[Sim] out of reach: C08 c08-prove proving_unit\n{TOUR}"
+    assert quest.simulated_problems(missed, SEEN, views) == ["out of reach: C08 c08-prove proving_unit"]
+    assert any("Start was not pressed" in problem for problem in quest.simulated_problems(TOUR, SEEN))
+
+
+def test_the_tours_of_the_workflow_show_every_station_and_every_extreme_weather():
+    pool = load_pool(POOL_PATH)
+    parts = yaml.safe_load(FLOW)["jobs"]["godot-quest-simulated"]["strategy"]["matrix"]["include"]
+    tours = [tour for part in parts for tour in part.get("tours", "").split()]
+    seeds = [int(tour) for tour in tours if ":" not in tour]
+    runs = [select_run(pool, seed, None) for seed in seeds]
+    assert {case.id for cases, _ in runs for case in cases} == {case.id for case in pool.cases}
+    assert len({emergency.id for _, emergency in runs}) == len(runs)
+    stations = {case.station for cases, emergency in runs for case in (*cases, emergency)}
+    assert len(stations) == 13
+    weathers = {tour.split(":")[1] for tour in tours if ":" in tour}
+    assert {"heavy_rain", "snow", "volcanic_ash", "thunderstorm"} == weathers
+    assert quest.tour_views(9, "thunderstorm") == ["C03-approach", "C03-", "storm", "in-the-van"]
+    assert quest.tour_views(4)[-3:] == ["E03-approach", "E03-", "scada"]
 
 
 def test_prepare_switches_openxr_on_and_adds_only_the_scene(tmp_path):

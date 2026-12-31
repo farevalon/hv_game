@@ -25,6 +25,7 @@ namespace HvGame.Simulated
     /// the game through OpenXR and Godot's action map, as from a headset. The hands press Start, teleport to the first station,
     /// answer its question and do the step after it. Prints <c>[Sim]</c> lines, saves what the left eye sees into
     /// <c>--views=&lt;folder&gt;</c> and quits: 0, or 1 with <c>[Sim] FAILED</c>. <c>scripts/godot_quest.py check-simulated</c> checks log and pictures.
+    /// With <c>--tour=</c> it takes the pictures of the stations instead (<c>SimulatedRun.Tour.cs</c>).
     /// This folder is compiled in the Debug configuration only: no exported game holds it.
     /// </summary>
     public partial class SimulatedRun : Node3D
@@ -33,7 +34,7 @@ namespace HvGame.Simulated
         private const int Port = 4242;
 
         /// <summary>The whole run at most, seconds of real time.</summary>
-        private const double LimitSeconds = 420;
+        private const double LimitSeconds = 540;
 
         /// <summary>The picture relative to the null compositor's 320 x 240 pixels per eye.</summary>
         private const double PictureScale = 4.5;
@@ -62,13 +63,20 @@ namespace HvGame.Simulated
 
         public override void _Ready()
         {
-            _folder = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--views=", StringComparison.Ordinal))?["--views=".Length..] ?? "";
+            _folder = Argument("views") ?? "";
             GetTree().CreateTimer(LimitSeconds, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout +=
                 () => Finish($"not done within {LimitSeconds:0} s");
             _main = GD.Load<PackedScene>("res://scenes/main.tscn").Instantiate<Main>();
+            if (Argument("tour") != null)
+            {
+                _main.Settings = new UserSettings(new XrSettings(new MemorySettingsStore())) { ReduceFlash = true };
+            }
             AddChild(_main);
             _ = Run();
         }
+
+        private static string? Argument(string name) =>
+            OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith($"--{name}=", StringComparison.Ordinal))?[(name.Length + 3)..];
 
         private async Task Run()
         {
@@ -79,7 +87,7 @@ namespace HvGame.Simulated
                     throw new SimulationFailed("no --views=<folder>");
                 }
                 System.IO.Directory.CreateDirectory(_folder);
-                await Play();
+                await (Argument("tour") is { } tour ? Tour(tour == "weather") : Play());
                 Finish(null);
             }
             catch (Exception error) // the run's boundary: any failure is a FAILED line and exit code 1
@@ -423,7 +431,7 @@ namespace HvGame.Simulated
                 differ += Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]) > 24 ? 1 : 0;
             }
             var ((ca, ma), (cb, mb)) = (Colours(a), Colours(b));
-            Say(Text($"picture {name}: {left.GetWidth()} x {left.GetHeight()}, left {ca} colours, most common {ma:0.0} %, right {cb} colours, most common {mb:0.0} %, the eyes differ in {300.0 * differ / a.Length:0.0} %"));
+            Say(Text($"picture {name}: {left.GetWidth()} x {left.GetHeight()}, left {ca} colours, most common {ma:0.0} %, right {cb} colours, most common {mb:0.0} %, the eyes differ in {300.0 * differ / a.Length:0.0} %, at {Time.GetTicksMsec() / 1000.0:0} s"));
         }
 
         /// <summary>How many colours an RGB picture has, and the share of the most common one, percent.</summary>

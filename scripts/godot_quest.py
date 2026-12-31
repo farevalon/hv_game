@@ -6,6 +6,8 @@ Usage::
     uv run python scripts/godot_quest.py check-apk --aapt2 <aapt2> godot/build/quest/HvGameVR.apk
     uv run python scripts/godot_quest.py prepare --simulated        # the same view in a simulated headset (T-425)
     uv run python scripts/godot_quest.py check-simulated <folder>   # its log.txt and pictures
+    uv run python scripts/godot_quest.py check-simulated <folder> --seed 4    # a tour of a seed's stations (T-525)
+    uv run python scripts/godot_quest.py check-simulated <folder> --seed 9 --weather thunderstorm
 
 ``prepare`` turns the checked-out desktop project into the Quest one: it downloads the pinned Godot OpenXR vendors
 plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``godot/quest/settings.cfg`` into
@@ -19,7 +21,9 @@ and a manifest with the package name, the immersive OpenXR category and exactly 
 ``prepare --simulated`` only switches OpenXR on and writes ``godot/simulated.tscn``, the scene of
 ``godot/runtime_tests/simulated/SimulatedRun.cs``, for ``.github/workflows/godot-quest-simulated.yml``.
 ``check-simulated`` fails unless the log shows the headset rig on Monado's OpenXR, Start pressed, a teleport and a step
-done by the hands, no error line, and every picture of :data:`VIEWS` with a real view in it.
+done by the hands, no error line, and every picture of :data:`VIEWS` with a real view in it. With ``--seed`` the run
+is a tour (``SimulatedRun.Tour.cs``): the views of the seed's stations count instead, and every target must be within
+the hand's reach.
 
 Exit codes: 0 passed; 1 failed; 2 bad arguments; 8 the package is above the size budget.
 """
@@ -37,6 +41,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from hv_game.cases.generator import select_run  # noqa: E402
+from hv_game.cases.loader import POOL_PATH, load_pool  # noqa: E402
+
 GODOT = ROOT / "godot"
 
 PLUGIN_VERSION = "5.2.1-stable"
@@ -202,13 +211,16 @@ PROOFS = {
     r"^\[XR\] OpenXR on ": "the game found no OpenXR session",
     r"^\[Sim\] rig XrRig, OpenXR runtime Monado": "the headset rig did not run on Monado's OpenXR",
     r"^\[Sim\] controllers \S*/touch_controller and \S*/touch_controller\b": "the hands are not Touch controllers",
-    r"^\[Sim\] Start pressed": "Start was not pressed",
-    r"^\[Sim\] teleported in [1-9]": "no teleport",
-    r"^\[Sim\] step done: .* the right hand on ": "no step was done by a hand",
     r"^\[Sim\] passed": "the run did not come to its end",
     r"^\[Shutdown\] scene freed": "the game did not close cleanly",
 }
-"""What the log must hold, and what its absence means."""
+"""What the log of every run must hold, and what its absence means."""
+PLAYED = {
+    r"^\[Sim\] Start pressed": "Start was not pressed",
+    r"^\[Sim\] teleported in [1-9]": "no teleport",
+    r"^\[Sim\] step done: .* the right hand on ": "no step was done by a hand",
+}
+"""What the log of the run that the hands play must hold as well."""
 ERRORS = re.compile(
     r"^(?:(?:SHADER |SCRIPT |USER )?ERROR\b.*|.*\[Sim\] FAILED.*|XR_ERROR_\w+.*"
     r"|OpenXR: .*(?:[Ff]ailed|[Cc]ouldn't|not successful|No swapchain).*)$",
@@ -229,39 +241,61 @@ MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
 """For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
 
-def simulated_problems(log: str, pictures: set[str]) -> list[str]:
-    """What is wrong with a run's ``log`` and the names of its ``pictures``; empty when it passed."""
+def tour_views(seed: int, weather: str | None = None) -> list[str]:
+    """The pictures that a tour must have; a name that ends with ``-`` stands for at least one that begins so."""
+    cases, emergency = select_run(load_pool(POOL_PATH), seed, None)
+    if weather is not None:  # the run stops after its first station, in a thunderstorm after the storm
+        first = [f"{cases[0].id}-approach", f"{cases[0].id}-"]
+        return [*first, "storm", "in-the-van"] if weather == "thunderstorm" else first
+    return [f"{case.id}-{view}" for case in (*cases, emergency) for view in ("approach", "")] + ["scada"]
+
+
+def _beyond(start: str, seen: dict[str, re.Match[str]]) -> bool:
+    """A picture of the station besides the one from the approach."""
+    return any(name.startswith(start) and name != f"{start}approach" for name in seen)
+
+
+def simulated_problems(log: str, pictures: set[str], tour: list[str] | None = None) -> list[str]:
+    """What is wrong with a run's ``log`` and the names of its ``pictures``; empty when it passed.
+
+    ``tour``: the views of :func:`tour_views` instead of the played run's.
+    """
     play = log.split("[Shutdown] scene freed")[0]  # after it, Godot's own OpenXR module reports what it leaves behind
     problems = [f"error in the log: {line.strip()}" for line in ERRORS.findall(play)]
     problems += [f"crash in the log: {line.strip()}" for line in CRASHES.findall(log)]
-    problems += [problem for pattern, problem in PROOFS.items() if not re.search(pattern, log, re.M)]
+    proofs = PROOFS if tour is not None else PROOFS | PLAYED
+    problems += [problem for pattern, problem in proofs.items() if not re.search(pattern, log, re.M)]
+    problems += re.findall(r"^\[Sim\] (out of reach: .*)$", play, re.M)
     seen = {match["name"]: match for match in PICTURE.finditer(log)}
-    for number, view in enumerate(VIEWS, 1):
-        name = f"{number:02}-{view}"
+    names = [f"{number:02}-{view}" for number, view in enumerate(VIEWS, 1)]
+    if tour is not None:
+        problems += [f"no picture {view}..." for view in tour if view.endswith("-") and not _beyond(view, seen)]
+        names = list(dict.fromkeys([view for view in tour if not view.endswith("-")] + list(seen)))
+    for name in names:
         if name not in seen or f"{name}.png" not in pictures:
             problems.append(f"no picture {name}")
             continue
         for eye in ("left", "right"):
             colours, common = int(seen[name][eye]), float(seen[name][f"{eye}_most"])
             if colours < MIN_COLOURS or common > MAX_COMMON:
-                problems.append(
-                    f"picture {name}, {eye} eye, is (nearly) empty: {colours} colours, one on {common} %"
-                )
+                problems.append(f"picture {name}, {eye} eye, is (nearly) empty: {colours} colours, one on {common} %")
         if float(seen[name]["differ"]) < MIN_DIFFER:
             problems.append(f"picture {name}: both eyes see the same")
     return problems
 
 
-def check_simulated(folder: Path) -> int:
-    """Check ``log.txt`` and the pictures in ``folder``."""
+def check_simulated(folder: Path, seed: int | None = None, weather: str | None = None) -> int:
+    """Check ``log.txt`` and the pictures in ``folder``; ``seed``: of a tour, ``weather``: of one in a weather."""
     log = (folder / "log.txt").read_text(encoding="utf-8", errors="replace")
     pictures = {file.name for file in folder.glob("*.png") if file.stat().st_size > 0}
-    problems = simulated_problems(log, pictures)
+    tour = None if seed is None else tour_views(seed, weather)
+    problems = simulated_problems(log, pictures, tour)
     for problem in problems:
         print(f"godot quest: FAILED: {problem}", file=sys.stderr)
     if problems:
         return FAILED
-    print(f"godot quest: passed (headset rig on Monado, Start, teleport, a step, {len(VIEWS)} pictures)")
+    played = "Start, teleport, a step" if tour is None else f"seed {seed}{f' in {weather}' if weather else ''}"
+    print(f"godot quest: passed (headset rig on Monado, {played}, {len(PICTURE.findall(log))} pictures)")
     return OK
 
 
@@ -340,6 +374,8 @@ def main(argv: list[str] | None = None) -> int:
     ready.add_argument("--simulated", action="store_true", help="only OpenXR and the scene for the simulated headset")
     simulated = sub.add_parser("check-simulated", help="check the log and the pictures of the simulated headset")
     simulated.add_argument("folder", type=Path)
+    simulated.add_argument("--seed", type=int, help="the folder is that of a tour of this seed's stations")
+    simulated.add_argument("--weather", help="the tour in this weather, which stops after the first station")
     check = sub.add_parser("check-apk", help="check the contents of the exported package")
     check.add_argument("apk", type=Path)
     check.add_argument("--aapt2", required=True, help="aapt2 of the Android SDK's build-tools")
@@ -348,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "prepare":
             return prepare_simulated() if args.simulated else prepare()
         if args.command == "check-simulated":
-            return check_simulated(args.folder)
+            return check_simulated(args.folder, args.seed, args.weather)
         return check_apk(args.apk, args.aapt2)
     except (QuestError, OSError) as error:
         print(f"godot quest: FAILED: {error}", file=sys.stderr)

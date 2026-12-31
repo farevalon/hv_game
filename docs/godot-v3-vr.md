@@ -353,7 +353,7 @@ On a real headset **nothing** of this has been tried.
 
 ## First try with the headset (T-461)
 
-Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 are the most important ones, so stop after them if you like and do the rest on another day. **Stop at once if you feel unwell**, and note the step.
+This try is done by the person who has a Quest 3; the maintainer has none and hands over the app (2026-12-31). Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 are the most important ones, so stop after them if you like and do the rest on another day. **Stop at once if you feel unwell**, and note the step.
 
 ### Before you start
 
