@@ -267,6 +267,34 @@ only, the game and the rules (with a minimum size), the current pool, and a mani
 build) does not hit: `dotnet publish` with the exporter's arguments for `android-arm64` passes with the rules
 referenced unchanged (checked 2026-12-28).
 
+## The view without a headset
+
+`.github/workflows/godot-quest-simulated.yml` (T-425) plays the beginning of a run in a simulated headset, on GitHub only. It starts when the VR part changes, or by hand, and takes about 6 minutes. Its pictures
+are the artifact `godot-quest-views` (kept for 7 days).
+
+- **OpenXR** runs for real, on [Monado][monado] 25.0, the open OpenXR runtime, from the packages of Ubuntu 26.04. `XR_RUNTIME_JSON` names it for the OpenXR loader ([Monado: getting started][monado-start]); Godot passes it its OpenGL
+  context ([Godot 4.8: source][godot-gl]).
+- **Head and hands** come from Monado's [remote driver][remote] (`P_OVERRIDE_ACTIVE_CONFIG=remote`), which takes their places, trigger and sticks over a local connection. They reach the game through OpenXR and Godot's action map, with
+  the bindings of the Touch controllers: Monado offers its simulated controllers under that profile too ([Monado: source][monado-touch]).
+- **No display:** Monado's null compositor (`XRT_COMPOSITOR_NULL=1`) takes the pictures and shows none. So the run reads back what the game has drawn for the left eye. Mesa's software drivers draw it, OpenGL for the game and
+  Vulkan for Monado, which share the pictures' memory (`GL_EXT_memory_object_fd`; [Mesa: features][mesa]).
+- **The script** is `godot/runtime_tests/simulated/SimulatedRun.cs`. The app does not contain it: only the Debug build of the project compiles that folder, and its scene is written in the job (`scripts/godot_quest.py prepare --simulated`).
+  It presses Start with the right hand's ray, teleports to the first station (seed 7, C01), answers the question on the board, sets up the barrier with the trigger, looks at the board above the left hand and opens the pause
+  screen with the menu button.
+- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line or exception, if Start, teleport or step did not happen, and if a picture is missing, nearly of one colour, or the same for
+  both eyes (`check-simulated`). Error lines after the game has closed its scene do not count: Godot's OpenXR module reports what it leaves behind.
+
+What it does **not** show: speed (about one picture a second here), comfort, vibration, the Quest's own system (boundary, taking the headset off), foveation, smooth edges (the software driver has none for two eyes at once), the
+sharpness of text (1440 x 1080 pixels for each eye instead of up to 2016 x 2112), and how the hands lie in the controllers. Monado gives one pose for grip and aim, while the Touch controllers' grip is tilted against the aim. That is why the wrists point
+up in these pictures.
+
+[monado]: https://monado.freedesktop.org/
+[remote]: https://monado.pages.freedesktop.org/monado/howto-remote-driver.html
+[monado-start]: https://monado.freedesktop.org/getting-started.html
+[monado-touch]: https://gitlab.freedesktop.org/monado/monado/-/blob/v25.0.0/src/xrt/auxiliary/vive/vive_bindings.c
+[mesa]: https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-26.2.4/docs/features.txt
+[godot-gl]: https://github.com/godotengine/godot/blob/4.8-stable/modules/openxr/extensions/platform/openxr_opengl_extension.cpp
+
 ## The picture
 
 The Quest 3 has more room than the headsets the app was begun for. Values are in `XrHeadset` and `godot/quest/settings.cfg`. **None is measured yet**: they are documented or
@@ -304,7 +332,7 @@ On a real headset **nothing** of this has been tried.
 
 | Part of 3.3.0 | In VR | Shown by |
 |---|---|---|
-| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; no scripted run plays them in VR (T-425) |
+| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; [a scripted run in VR](#the-view-without-a-headset) plays the first two steps of one station only |
 | All 7 weathers: sky, rain, snow, ash, wet ground, film on the equipment, volcano | yes | test: every weather in the headset's world |
 | Weather's questions, "it stops at this station" | yes | the desktop's rules and dialogs; the dialog boards have a test |
 | Thunderstorm with the van | yes; one stands in front of the van, and the jump of half an hour is a fade to black | test: all phases, the view does not move |

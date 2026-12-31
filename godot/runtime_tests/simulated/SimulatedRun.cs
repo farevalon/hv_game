@@ -116,7 +116,7 @@ namespace HvGame.Simulated
             Require(Flow.Dialog == Dialog.Start, $"the start screen is not open ({Flow.Dialog})");
             Require(await Until(() => Rig.Screen!.Dialogs.Visible), "the start board does not show");
             await Point(ButtonOf(Dialog.Start, b => b.Text.Contains("Start")), "Start");
-            await Shot("start-board");
+            await Shot("start-board", bothEyes: true);
             await Pull();
             Require(await Until(() => Flow.Dialog == Dialog.None && Actions.Running), "the trigger on Start did not start the game");
             Say("Start pressed with the right hand's ray");
@@ -125,11 +125,13 @@ namespace HvGame.Simulated
             await Shot("play-space");
 
             var station = game.Station!;
-            await Teleport(new Vector2((float)station.Approach.X, (float)station.Approach.Z), Middle(station), "teleport");
+            var slot = _main.World!.Run.RouteStations[game.CaseIndex]!.Slot;
+            var middle = new Vector3((float)slot.X, 1.2f, (float)slot.Z);
+            await Teleport(new Vector2((float)station.Approach.X, (float)station.Approach.Z), middle, "teleport");
             Require(game.AtStation(Actions.X, Actions.Z), "the teleport did not lead to the station");
-            _look = Middle(station);
+            _look = middle;
             await Frames(15);
-            await Shot("station");
+            await Shot("station", bothEyes: true);
 
             if (game.Step is ChooseStep choose)
             {
@@ -383,28 +385,21 @@ namespace HvGame.Simulated
 
         private Vector3 Ahead() => (-Rig.Camera.GlobalBasis.Z with { Y = 0 }).Normalized();
 
-        /// <summary>The middle of the station's obstacles near its targets, at chest height.</summary>
-        private static Vector3 Middle(StationData station)
-        {
-            var goals = station.Targets.Values.ToList();
-            return new Vector3((float)goals.Average(t => t.X), 1.3f, (float)goals.Average(t => t.Z));
-        }
-
         /// <summary>
         /// What the left eye sees, read back from the picture that went to OpenXR, and how much the right eye's differs. The
         /// texture is sRGB, so the copy comes back linear, and it is not upside down as Godot's own are.
         /// </summary>
-        private async Task Shot(string name)
+        private async Task Shot(string name, bool bothEyes = false)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            Save($"{++_shots:00}-{name}");
+            Save($"{++_shots:00}-{name}", bothEyes);
         }
 
         private void TrySave(string name)
         {
             try
             {
-                Save(name);
+                Save(name, false);
             }
             catch (Exception error) // the run has failed already: its last picture is only a help
             {
@@ -412,12 +407,16 @@ namespace HvGame.Simulated
             }
         }
 
-        private void Save(string name)
+        private void Save(string name, bool bothEyes)
         {
             var texture = RenderingServer.ViewportGetTexture(GetViewport().GetViewportRid());
             var (left, right) = (Eye(texture, 0), Eye(texture, 1));
             var error = left.SavePng(System.IO.Path.Combine(_folder, name + ".png"));
             Require(error == Error.Ok, $"{name}.png: {error}");
+            if (bothEyes)
+            {
+                right.SavePng(System.IO.Path.Combine(_folder, name + "-right-eye.png"));
+            }
             var (a, b) = (left.GetData(), right.GetData());
             var colours = new Dictionary<int, int>();
             var differ = 0;
