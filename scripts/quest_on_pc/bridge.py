@@ -14,6 +14,7 @@ import os
 import socket
 import sys
 import time
+from pathlib import Path
 
 from controls import FREE_KEY, KEYS, Controls
 from headset import PORT
@@ -30,11 +31,11 @@ ON, OFF = (0, 158, 115), (230, 159, 0)
 class KeyList:
     """The narrow window with the keys."""
 
-    def __init__(self, size: tuple[int, int]) -> None:
+    def __init__(self, size: tuple[int, int], where: str) -> None:
         os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
         import pygame
 
-        self.pg = pygame
+        self.pg, self.where = pygame, where
         pygame.display.init()
         pygame.font.init()
         pygame.display.set_caption("Quest view: keys")
@@ -63,7 +64,7 @@ class KeyList:
         head = (
             ("You play", f"{FREE_KEY} gives the mouse back")
             if controls.active
-            else ("Click the picture to play", "All buttons are let go")
+            else (f"Click the {self.where} to play", "All buttons are let go")
         )
         self._text(self.large, head[0], (0, 0, 0), 14, 12)
         self._text(self.small, head[1], (0, 0, 0), 14, 42)
@@ -116,6 +117,7 @@ def main() -> int:
     size = tuple(int(n) for n in os.environ["HVGAME_KEYS_SIZE"].split("x"))
     view = tuple(float(n) for n in os.environ["HVGAME_XR_VIEW"].split("x"))
     silent_s = float(os.environ.get("HVGAME_SILENT_S", "1"))
+    counter, pictures = os.environ.get("HVGAME_COUNT_FILE"), 0
     inbox = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     inbox.bind(("127.0.0.1", int(os.environ["HVGAME_BRIDGE_PORT"])))
     inbox.setblocking(False)
@@ -123,7 +125,7 @@ def main() -> int:
     if link is None:
         print("Monado does not answer")
         return 1
-    controls, window = Controls(view=view), KeyList(size)
+    controls, window = Controls(view=view), KeyList(size, os.environ.get("HVGAME_CLICK", "picture"))
     print("connected to Monado", flush=True)
     last = heard = time.monotonic()
     while not window.closed():
@@ -131,6 +133,9 @@ def main() -> int:
         news = reports(inbox)
         for report in news:
             controls.take(report)
+        if counter and news:
+            pictures += len(news)  # one report for each picture: try_out.py waits by them
+            Path(counter).write_text(str(pictures))
         heard = now if news else heard
         if now - heard > silent_s:
             controls.release()  # the game hangs or is gone: nothing may stay pressed

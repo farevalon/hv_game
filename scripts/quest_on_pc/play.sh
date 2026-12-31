@@ -37,12 +37,14 @@ logs="$base/logs/$(date +%Y-%m-%d_%H-%M-%S)"
 mkdir -p "$logs" "$base/settings"
 
 box=(--unshare-user --unshare-pid --unshare-net --die-with-parent --ro-bind "$base/root" / --proc /proc --dev /dev --tmpfs /tmp
-  --dir /tmp/.X11-unix --bind "$logs" /logs --bind "$base/settings" /settings --ro-bind "$base/game" /game --ro-bind "$here" /work
-  --setenv PATH /usr/bin:/bin --setenv HOME /settings --setenv LC_ALL C.UTF-8 --chdir /tmp)
+  --dir /tmp/.X11-unix --bind "$logs" /logs --ro-bind "$base/game" /game --ro-bind "$here" /work
+  --setenv PATH /usr/bin:/bin --setenv LC_ALL C.UTF-8 --chdir /tmp)
 
 if [ "$card" = none ]; then
+  box+=(--dir /tmp/settings --setenv HOME /tmp/settings) # a test must not change the player's settings
   box+=(--unshare-ipc --setenv LIBGL_ALWAYS_SOFTWARE 1)
 else
+  box+=(--bind "$base/settings" /settings --setenv HOME /settings)
   # The screen: the X server's socket and its key.
   number="${DISPLAY:-}"; number="${number##*:}"; number="${number%%.*}"
   socket="/tmp/.X11-unix/X$number"

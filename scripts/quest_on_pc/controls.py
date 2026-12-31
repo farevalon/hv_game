@@ -17,7 +17,7 @@ KEYS: tuple[tuple[str, tuple[tuple[str, str, tuple[str, ...]], ...]], ...] = (
     (
         "Look and walk",
         (
-            ("Mouse", "look; the right hand's ray follows", ()),
+            ("Mouse", "look; the right hand points at the middle", ()),
             ("W A S D", "walk in the room", ("W", "A", "S", "D")),
             ("Space", "aim the jump, let go to jump (left stick)", ("Space",)),
             ("\u2190 \u2192", "turn by one step (right stick)", ("Left", "Right")),

@@ -71,11 +71,17 @@ def monado_settings(picture: str, screen: str, software: bool) -> dict[str, str]
     return found | ({"XRT_COMPOSITOR_SCALE_PERCENTAGE": "45"} if software else {})
 
 
+def where_to_click(picture: str) -> str:
+    return "small picture" if picture == "monado" else "picture"
+
+
 def bridge_settings(picture: str, plan: Layout, software: bool) -> dict[str, str]:
     x, y, wide, high = plan.keys
     view = NULL_VIEW if picture == "null" else VIEW
-    return {
+    counter = {"HVGAME_COUNT_FILE": str(RUNTIME / "pictures")} if software else {}
+    return counter | {
         "HVGAME_KEYS_SIZE": f"{wide}x{high}",
+        "HVGAME_CLICK": where_to_click(picture),
         "HVGAME_XR_VIEW": f"{view[0]}x{view[1]}",
         "HVGAME_SILENT_S": "20" if software else "1",
         "SDL_VIDEO_WINDOW_POS": f"{x},{y}",
@@ -170,7 +176,7 @@ def play(session: Session, options: argparse.Namespace) -> int:
     session.start("game", game, link | scale | {"XR_RUNTIME_JSON": str(MANIFEST)}, GAME.parent)
     if options.try_out:
         session.start("try-out", [sys.executable, "-B", str(HERE / "try_out.py")], {})
-    print("Started. Click the picture to play; close a window to end.", flush=True)
+    print(f"Started. Click the {where_to_click(options.picture)} to play; close a window to end.", flush=True)
     while (over := session.ended()) is None:
         time.sleep(0.2)
     name, code = over

@@ -304,6 +304,46 @@ up in these pictures.
 [mesa]: https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-26.2.4/docs/features.txt
 [godot-gl]: https://github.com/godotengine/godot/blob/4.8-stable/modules/openxr/extensions/platform/openxr_opengl_extension.cpp
 
+## Play it on a Linux PC without a headset
+
+With this you can play the Quest view yourself: the picture is in a window, mouse and keys move the head and both hands (T-540). It needs a PC with Linux (x86-64), X11, `bwrap` (bubblewrap) and about 2 GB of space, but
+no administrator rights. Nothing is installed on the system: everything is in one folder, and deleting the folder removes it.
+
+1. **The simulated headset.** `scripts/quest_on_pc/setup.sh <folder>` puts a small Ubuntu 26.04 with [Monado][monado] 25.0 into `<folder>/root`. All of it comes from Ubuntu's servers, with the signatures checked.
+2. **The game.** Start the workflow *Godot Quest on a PC* on GitHub (about 2 minutes) and unpack its artifact `godot-quest-on-pc` into `<folder>/game`. It is the Linux game with OpenXR switched on.
+3. **Play.** `scripts/quest_on_pc/play.sh <folder>`, or with a fixed route `scripts/quest_on_pc/play.sh <folder> -- --seed=7`. Two windows open: the picture (the left eye) and beside it the list of keys. **Click the picture** to play;
+   **F10** gives the mouse back. Close one of the windows to end everything.
+
+| Mouse and keys | In the headset |
+|---|---|
+| Mouse | look; the right hand's ray follows the middle of the picture |
+| W A S D | walk in the room |
+| Space, then let go | left stick forward: jump to the ring |
+| Left, right arrow | right stick: turn by one step |
+| Left click or E | right trigger |
+| Right click or X | right grip: use the tool |
+| Q, C | A (next tool), B (climb down, back) |
+| I, T, Esc | X (equipment), Y (task panel), menu (pause) |
+| Wheel, up and down arrow | right stick: scroll a board |
+| G, F | press the right stick (turning step), the left stick (dark edges) |
+| Hold Shift | left hand up, to read its boards; the right hand can point at them |
+| Hold Ctrl, or Ctrl + Shift | mouse and wheel move the right, or the left hand |
+| R | head and hands back to the start |
+
+Letters are meant by their place on a US keyboard. When the game's window loses the focus, every button is let go, without a jump or a choice.
+
+**Options of `play.sh`:** `--screen 2560x1440` for another screen size; `--mesa` for a graphics chip that is not from NVIDIA; `--no-sound`; `--picture monado` shows Monado's own window with both eyes (click the small picture then), `--picture null` is the way out if Monado
+cannot open a window on the graphics card (20 pictures a second at most). `--software` needs neither screen nor graphics card: it presses the keys by itself and saves pictures, but is very slow. Every start writes its logs to a folder of its own
+in `<folder>/logs`.
+
+**How it works:** `session.py` starts Monado, the list of keys and the game in bubblewrap, and ends all of them when one ends. They have no network, and of your files they see only `<folder>`; that also keeps the port of Monado's
+remote driver, which obeys anyone, inside. `window_input.gd`, which only this build of the game contains, reports mouse and keys to `bridge.py`. `controls.py` makes the places of head and hands of them, `headset.py` the packets for Monado.
+
+**What it shows:** the app on real OpenXR with the bindings of the Touch controllers, all buttons, the boards, the hands, the teleport, and with `--picture monado` both eyes.
+
+**What it does not show:** speed on the Quest, comfort, how sharp and how large things look in the headset, vibration, how a hand feels at a real controller, the Quest's own system, and the Android package. For these you need the headset. The mouse also makes it
+easier than it is: a real hand trembles, and a real room has walls after two or three metres.
+
 ## The picture
 
 The Quest 3 has more room than the headsets the app was begun for. Values are in `XrHeadset` and `godot/quest/settings.cfg`. **None is measured yet**: they are documented or
