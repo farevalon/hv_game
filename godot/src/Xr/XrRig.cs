@@ -269,6 +269,7 @@ namespace HvGame.Xr
             if (Screen is { } screen)
             {
                 screen.Throwing = _dotsNode.Visible;
+                screen.Target = Target();
             }
             Screen?.Place(delta, _camera.GlobalTransform, Tracked(_left) ? _left.GlobalTransform : null,
                 Tracked(_right) ? _right.GlobalTransform : null, open);
@@ -295,6 +296,20 @@ namespace HvGame.Xr
         }
 
         private float _aimedM;
+
+        /// <summary>Where the current step's target is, at its station: where the hand aims at it, or its middle.</summary>
+        private Vector3? Target()
+        {
+            var game = _actions.Game;
+            if (Aiming.IsStepTarget(game, AimedHit))
+            {
+                var ray = _rightAim.GlobalTransform;
+                return ray.Origin - ray.Basis.Z.Normalized() * _aimedM;
+            }
+            return Aiming.TargetOf(game.Step) is { } name && game.AtStation(_actions.X, _actions.Z)
+                && game.Station is { } station && station.Targets.TryGetValue(name, out var at)
+                ? new Vector3((float)at.X, (float)at.Y, (float)at.Z) : null;
+        }
 
         private static double Length((double X, double Z) v) => Math.Sqrt(v.X * v.X + v.Z * v.Z);
 

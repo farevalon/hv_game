@@ -102,6 +102,16 @@ namespace HvGame.Xr
             }
         }
 
+        /// <summary>Where it stands, for the pure code.</summary>
+        public Pane Pane
+        {
+            get
+            {
+                var (at, right, up) = (GlobalPosition, GlobalBasis.X, GlobalBasis.Y);
+                return new(_plan, new(at.X, at.Y, at.Z), new(right.X, right.Y, right.Z), new(up.X, up.Y, up.Z));
+            }
+        }
+
         /// <summary>The place in the room of <paramref name="unit"/>, a point of the layout.</summary>
         public Vector3 At(Vector2 unit) => GlobalTransform * new Vector3((float)((unit.X / _plan.UnitsX - 0.5) * _plan.WidthM),
             (float)((0.5 - unit.Y / _plan.UnitsY) * _plan.HeightM), 0);

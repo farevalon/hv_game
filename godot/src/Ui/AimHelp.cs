@@ -11,7 +11,7 @@ namespace HvGame.Ui
     /// </summary>
     public partial class AimHelp : Control
     {
-        private const float MostWidth = 560; // of the prompt; longer texts wrap
+        private const float MostWidth = 560, AloneWidth = 430; // of the prompt; longer texts wrap. In the headset it has room between the boards at the hands
 
         private const int Bar = 8; // on the left of an action's prompt, px
 
@@ -98,7 +98,7 @@ namespace HvGame.Ui
         {
             if (IsInsideTree())
             {
-                _prompt.Fit(Mathf.Min(MostWidth, _alone ? Size.X : Size.X / 2 - UiTheme.SpaceL) - 2 * UiTheme.SpaceM - Bar);
+                _prompt.Fit((_alone ? AloneWidth : Mathf.Min(MostWidth, Size.X / 2 - UiTheme.SpaceL)) - 2 * UiTheme.SpaceM - Bar);
             }
         }
     }

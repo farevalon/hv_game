@@ -152,7 +152,8 @@ namespace HvGame.Ui
         public InventoryModel Inventory => InventoryModel.Of(_game);
 
         /// <summary>The task panel now (with Guide-me numbers when on); <paramref name="position"/> adds the hint.</summary>
-        public TaskPanelView TaskPanelNow(FloorPoint? position = null) => TaskPanelView.Of(TaskPanel.Model(_game, position, Guide));
+        public TaskPanelView TaskPanelNow(FloorPoint? position = null) =>
+            TaskPanelView.Of(TaskPanel.Model(_game, position, Guide), Wording.InHeadset && TaskPanelView.ToolDoesTheStep(_game));
 
         /// <summary>The Guide-me labels of the stations (for the world's markers); empty when Guide me is off.</summary>
         public IReadOnlyList<GuideLabel> GuideLabels => Guide ? TaskPanel.GuideLabels(_game) : new List<GuideLabel>();
