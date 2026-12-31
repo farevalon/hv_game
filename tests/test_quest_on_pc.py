@@ -315,6 +315,57 @@ def test_a_click_means_what_was_under_the_pointer_then():
     assert player.right_hand().trigger == 0 and player.right_hand().turn != hand.turn
 
 
+def _click(player, x=700, y=500, dialog=False) -> list[float]:
+    """A click, and the trigger in the 0.25 s after it."""
+    _remote(("press", x, y), ("release", x, y, 1.5), player=player, dialog=dialog)
+    pulls = []
+    for _ in range(25):
+        player.step(0.01)
+        pulls.append(player.right_hand().trigger)
+    return pulls
+
+
+def test_a_double_click_on_a_dialog_is_one_click():
+    player = controls.Controls(remote=True)
+    assert 1 in _click(player, dialog=True)
+    assert 1 not in _click(player, x=705, dialog=True)
+    assert 1 in _click(player, x=900, dialog=True)  # another button at once
+    _wait(player, controls.AGAIN_S)
+    assert 1 in _click(player, x=900, dialog=True)
+
+
+def test_a_click_right_after_a_dialog_does_nothing_in_the_world():
+    player = controls.Controls(remote=True)
+    assert 1 in _click(player, dialog=True)
+    assert 1 not in _click(player)  # the dialog has just closed
+    assert 1 not in _click(player, x=100)
+    _wait(player, controls.AGAIN_S)
+    assert 1 in _click(player)
+
+
+def test_a_click_that_has_not_begun_ends_with_the_dialog():
+    player = _remote(("press", 700, 500), ("release", 700, 500), dialog=True)
+    _remote(dialog=False, player=player)
+    _wait(player, controls.SETTLE_S + 0.02)
+    assert player.right_hand().trigger == 0
+
+
+@pytest.mark.parametrize("key", controls.TRIGGER)
+def test_a_key_pressed_right_after_a_dialog_waits_for_the_next_press(key):
+    player = _playing(keys=[key], dialog=True)
+    _wait(player, 0.2)
+    player.take({"active": True, "keys": [], "dialog": False})
+    _wait(player, 0.2)
+    player.take({"active": True, "keys": [key, "W"]})
+    assert player.right_hand().trigger == 0 and player.down("W")
+    _wait(player, controls.AGAIN_S)
+    player.take({"active": True, "keys": [key]})
+    assert player.right_hand().trigger == 0  # still the same press
+    player.take({"active": True, "keys": []})
+    player.take({"active": True, "keys": [key]})
+    assert player.right_hand().trigger == 1
+
+
 def test_a_far_jump_of_the_held_pointer_is_no_movement():
     player = _remote(("press", 100, 500), ("drag", 1200, 900), ("drag", 1210, 900))
     assert player.yaw == pytest.approx(-10 * controls.LOOK_PER_PIXEL)

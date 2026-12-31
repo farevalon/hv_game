@@ -84,7 +84,7 @@ def where_to_click(picture: str) -> str:
 def bridge_settings(picture: str, plan: Layout, software: bool) -> dict[str, str]:
     x, y, wide, high = plan.keys
     view = NULL_VIEW if picture == "null" else VIEW
-    counter = {"HVGAME_COUNT_FILE": str(RUNTIME / "pictures"), "HVGAME_TAP_S": "4"} if software else {}
+    counter = {"HVGAME_COUNT_FILE": str(RUNTIME / "pictures"), "HVGAME_SLOW": "33"} if software else {}
     return counter | {
         "HVGAME_KEYS_SIZE": f"{wide}x{high}",
         "HVGAME_CLICK": where_to_click(picture),
@@ -178,6 +178,8 @@ def play(session: Session, options: argparse.Namespace) -> int:
         link | bridge_settings(options.picture, plan, options.software),
     )
     link["HVGAME_XR_VIEW"] = bridge_settings(options.picture, plan, options.software)["HVGAME_XR_VIEW"]
+    if options.software:
+        link["HVGAME_COUNT_FILE"] = str(RUNTIME / "pictures")
     scale = {"HVGAME_XR_SCALE": str(NULL_SCALE)} if options.picture == "null" else {}
     game = game_command(plan, options.sound, options.game)
     session.start("game", game, link | scale | {"XR_RUNTIME_JSON": str(MANIFEST)}, GAME.parent)

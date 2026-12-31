@@ -217,7 +217,7 @@ class Remote(TryOut):
         self.point(right, up)
         self.mouse(True)
         self.mouse(False)
-        time.sleep(9)  # HVGAME_TAP_S twice
+        time.sleep(9)  # the click begins and ends, HVGAME_SLOW times slower
         wait(6)
         self.picture(name)
 
@@ -293,7 +293,7 @@ class Remote(TryOut):
         tool("keyup", "Up")
         wait(4)
         self.picture("looked-up-with-a-key")
-        time.sleep(5)  # HVGAME_TAP_S: so long the key counts as pressed here
+        time.sleep(5)  # HVGAME_SLOW: so long the key counts as pressed here
         self.press("r")
         self.expect(0, 0, "R looks straight again after a key")
         tool("keydown", "ctrl")

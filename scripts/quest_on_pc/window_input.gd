@@ -15,6 +15,10 @@ const BOARDS := ["Dialogs", "Hand"]  # what the right hand can press (XrScreen.c
 const THINGS := 3  # PhysicsLayers.AimRay
 const LEFT_EYE_M := -0.0315
 const FAR_M := 7.0
+const DIALOG_M := 1.5  # XrBoards.Dialog.DistanceM
+const DIALOG_FAR_M := 2.2
+const DIALOG_ASIDE := Vector2(25, 15)  # degrees sideways, and up or down
+const PANELS := ["StartPanel", "InventoryPanel", "QuestionPanel", "ScadaPanel", "SummaryPanel", "ReportPanel", "PausePanel"]
 
 var _bridge := PacketPeerUDP.new()
 var _remote := false
@@ -27,12 +31,15 @@ var _place := Vector2(-1, -1)  # where the free pointer is; before the first eve
 var _view := Vector2.ZERO  # half of the picture's width and height, as tangents
 var _depth := 0.0
 var _boards: Node
+var _dialog := false
+var _tested := false  # for try_out.py: which panel is open, and where its buttons are in the window
 var _wheel := 0
 var _scale := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1000  # after the game has put its boards into their places
 	var port := OS.get_environment(PORT).to_int()
 	if port <= 0 or _bridge.connect_to_host("127.0.0.1", port) != OK:
 		set_process(false)
@@ -44,6 +51,7 @@ func _ready() -> void:
 	if view.size() == 2:
 		_view = Vector2(view[0], view[1])
 	_remote = OS.get_environment(MOUSE) == "remote"
+	_tested = OS.get_environment("HVGAME_COUNT_FILE") != ""
 	get_window().focus_exited.connect(_free)
 	if _remote:
 		Input.use_accumulated_input = false  # each place by itself, so that a jump can be told from a movement
@@ -59,18 +67,83 @@ func _process(_delta: float) -> void:
 		_active = _active or get_window().has_focus()
 		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_keep_dialog_in_sight()
 	var keys := _down.duplicate()
 	keys.merge(_tapped)
 	var size := get_window().size
 	var news := {
 		"active": _active, "keys": keys.keys(), "dx": _move.x, "dy": _move.y, "wheel": _wheel,
 		"pointer": _pointer, "size": [size.x, size.y], "depth": _depth,
+		"dialog": _dialog,
 	}
+	if _tested:
+		news["test"] = _seen()
 	_bridge.put_packet(JSON.stringify(news).to_utf8_buffer())
 	_tapped.clear()
 	_pointer.clear()
 	_move = Vector2.ZERO
 	_wheel = 0
+
+
+## A window shows less than a headset, and nobody turns the head to look for a dialog: it stands before the eyes when it
+## opens, and comes round again as soon as its buttons could be outside the picture (the game itself waits for 75 degrees).
+func _keep_dialog_in_sight() -> void:
+	if not is_instance_valid(_boards):  # a new run builds a new world
+		_boards = get_tree().root.find_child("XrScreen", true, false)
+	var board: Node3D = null
+	if _boards != null:
+		board = _boards.get_node_or_null("Dialogs") as Node3D
+	var camera := get_viewport().get_camera_3d()
+	var open := board != null and camera != null and board.visible
+	if open:
+		var to := camera.global_transform.affine_inverse() * board.global_position
+		var aside := rad_to_deg(absf(atan2(to.x, -to.z)))
+		var above := rad_to_deg(absf(atan2(to.y, Vector2(to.x, to.z).length())))
+		if not _dialog or aside > DIALOG_ASIDE.x or above > DIALOG_ASIDE.y or to.length() > DIALOG_FAR_M:
+			var eyes := camera.global_position
+			board.call("Face", eyes - camera.global_basis.z.normalized() * DIALOG_M, eyes)
+	_dialog = open
+
+
+func _seen() -> Dictionary:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return {}
+	var ahead := -camera.global_basis.z
+	var found := {
+		"at": [camera.global_position.x, camera.global_position.z], "yaw": rad_to_deg(atan2(-ahead.x, -ahead.z)), "panel": "", "buttons": [],
+	}
+	var cues := get_tree().root.find_child("Cues", true, false)
+	if cues != null:
+		for part: Node in cues.get_children():
+			var thing := part as Node3D
+			if thing != null and thing.visible:
+				found[str(thing.name)] = _pixel(camera, thing.global_position)
+	if not _dialog:
+		return found
+	var face := _boards.get_node("Dialogs/Face") as MeshInstance3D
+	var view := _boards.get_node("Dialogs/View") as SubViewport
+	for name_of_panel: String in PANELS:
+		var panel := view.find_child(name_of_panel, true, false) as Control
+		if panel == null or not panel.is_visible_in_tree():
+			continue
+		found["panel"] = name_of_panel
+		for button: BaseButton in panel.find_children("*", "BaseButton", true, false):
+			if not button.is_visible_in_tree() or button.disabled:
+				continue
+			var unit := button.get_global_rect().get_center() / Vector2(view.size_2d_override) - Vector2(0.5, 0.5)
+			var wide: Vector2 = (face.mesh as QuadMesh).size
+			found["buttons"].append([str(button.get("text")), str(button.name), _pixel(camera, face.global_transform * Vector3(unit.x * wide.x, -unit.y * wide.y, 0))])
+	return found
+
+
+func _pixel(camera: Camera3D, place: Vector3) -> Array:
+	var to := camera.global_transform.affine_inverse() * place - Vector3(LEFT_EYE_M, 0, 0)
+	if to.z > -0.05:
+		return []
+	var size := Vector2(get_window().size)
+	var scale := maxf(size.x / (2 * _view.x), size.y / (2 * _view.y))
+	return [roundi(size.x / 2 - to.x / to.z * scale), roundi(size.y / 2 + to.y / to.z * scale)]
 
 
 ## How far ahead the thing is that the player sees under the pointer (0: nothing). The hand is beside the eye, so its ray
@@ -88,12 +161,10 @@ func _ahead() -> float:
 	var scale := maxf(size.x / (2 * _view.x), size.y / (2 * _view.y))  # controls.py's picture_scale
 	var eye := camera.global_transform * Vector3(LEFT_EYE_M, 0, 0)
 	var way := camera.global_basis * Vector3(from_middle.x / scale, -from_middle.y / scale, -1)
-	if not is_instance_valid(_boards):  # a new run builds a new world
-		_boards = get_tree().root.find_child("XrScreen", true, false)
 	var nearest := 0.0
 	for board: String in BOARDS:
 		var face: MeshInstance3D = null
-		if _boards != null:
+		if is_instance_valid(_boards):
 			face = _boards.get_node_or_null(board + "/Face") as MeshInstance3D
 		if face != null and face.is_visible_in_tree():
 			var depth := _on_board(face, eye, way)

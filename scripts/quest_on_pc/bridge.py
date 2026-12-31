@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from controls import FREE_KEY, KEYS, Controls
+from controls import AGAIN_S, FREE_KEY, KEYS, SETTLE_S, SHORTEST_PRESS_S, Controls
 from headset import PORT
 
 RATE = 90
@@ -129,8 +129,10 @@ def main() -> int:
     if link is None:
         print("Monado does not answer")
         return 1
-    slow = float(os.environ.get("HVGAME_TAP_S", "0"))  # so slow are the pictures of a test
-    waits = {"settle_s": slow, "tap_s": slow} if slow else {}
+    slow = float(
+        os.environ.get("HVGAME_SLOW", "1")
+    )  # so many times slower than on a graphics card are a test's pictures
+    waits = {"settle_s": SETTLE_S * slow, "tap_s": SHORTEST_PRESS_S * slow, "again_s": AGAIN_S * slow}
     controls = Controls(view=view, remote=os.environ.get("HVGAME_MOUSE") == "remote", **waits)
     window = KeyList(size, os.environ.get("HVGAME_CLICK", "picture"))
     print("connected to Monado", flush=True)
@@ -142,6 +144,8 @@ def main() -> int:
             controls.take(report)
             if counter and report.get("pointer"):
                 print(report["size"], report["pointer"], flush=True)
+        if counter and news and "test" in news[-1]:
+            Path(counter).with_name("seen.json").write_text(json.dumps(news[-1]["test"]))
         if counter and news:
             pictures += len(news)  # one report for each picture: try_out.py waits by them and checks the view
             degrees = (round(math.degrees(angle), 1) for angle in (controls.yaw, controls.pitch))
