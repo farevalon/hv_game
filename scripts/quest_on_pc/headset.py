@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 PORT = 4242
 HEADER = b"mndrmt3\0"
 SIZE = 376
-TAN_ACROSS, TAN_UP = 1.28, 0.96
-"""Half of the view's width and height as tangents, about 104 x 88 degrees (near the Quest 3's), 4 : 3."""
+VIEW = (1.2, 1.35)
+"""Half of the view's width and height as tangents: 100 x 107 degrees. The same shape as Monado's picture for one eye
+(960 x 1080 pixels), so that nothing looks stretched in a window; the Quest 3 has about 110 x 96 degrees."""
 EYES_M = 0.063
 
 Vector = tuple[float, float, float]
@@ -42,6 +43,7 @@ class Hand:
     grip: float = 0.0
     stick: tuple[float, float] = (0.0, 0.0)
     pressed: set[str] = field(default_factory=set)
+    tracked: bool = True
 
     def packed(self) -> bytes:
         def twice(on: bool) -> tuple[bool, bool]:  # pressed and touched
@@ -49,7 +51,7 @@ class Hand:
 
         flags = [
             False,  # hand tracking
-            True,  # active
+            self.tracked,
             *(flag for name in ("system", "a", "b") for flag in twice(name in self.pressed)),
             self.trigger > 0.9,
             self.trigger > 0,
@@ -62,10 +64,10 @@ class Hand:
         return struct.pack("<26f16?", *numbers, *flags)
 
 
-def packet(head_at: Vector, head_turn: Quaternion, left: Hand, right: Hand) -> bytes:
+def packet(head_at: Vector, head_turn: Quaternion, left: Hand, right: Hand, view: tuple[float, float] = VIEW) -> bytes:
     """What the remote driver takes: the view of each eye, the head and both hands."""
     data = HEADER
-    across, up = math.atan(TAN_ACROSS), math.atan(TAN_UP)
+    across, up = math.atan(view[0]), math.atan(view[1])
     for side in (-0.5, 0.5):
         data += struct.pack("<11fI", -across, across, up, -up, 0, 0, 0, 1, side * EYES_M, 0, 0, 0)
     data += struct.pack("<7fI", *head_turn, *head_at, 1)  # 1: use the views above

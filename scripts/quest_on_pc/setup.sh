@@ -16,12 +16,12 @@ release="https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release"
 archive="ubuntu-base-26.04.1-base-amd64.tar.gz"
 keyring="/usr/share/keyrings/ubuntu-archive-keyring.gpg"
 packages=(
-  monado-service libopenxr1-monado monado-gui libopenxr-loader1         # the simulated headset
+  monado-service libopenxr1-monado libopenxr-loader1         # the simulated headset
   mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgl1 libegl1 libgles2 libglvnd0 libvulkan1
   libxcursor1 libxinerama1 libxrandr2 libxi6 libxext6 libxss1 libxkbcommon0 libxkbcommon-x11-0 # the game's window
   libpulse0 libasound2t64 libasound2-plugins libfontconfig1 libicu78 libssl3t64 libdbus-1-3 libudev1 ca-certificates
-  python3 python3-pygame fonts-dejavu-core                             # our control window
-  xvfb xauth x11-utils x11-apps mesa-utils vulkan-tools iproute2 imagemagick   # tests without a screen
+  python3 python3-pygame fonts-dejavu-core                             # the list of keys
+  xvfb x11-utils xdotool imagemagick mesa-utils vulkan-tools iproute2 pulseaudio-utils # the hidden screen and tests
 )
 
 inside() { # run a command in the folder, with the network, as its "root"
