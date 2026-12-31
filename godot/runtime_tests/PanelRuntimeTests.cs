@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
@@ -157,6 +158,11 @@ namespace HvGame.RuntimeTests
             AssertThat(mood.ItemCount).IsEqual(4);
             AssertThat(mood.TooltipText).IsEqual(""); // no explanation (T-470)
             AssertThat(mood.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
+            var release = RuntimeWorld.All<OptionButton>(panel).Single(o => o.Name == "Release"); // T-488
+            AssertThat(string.Join("|", Enumerable.Range(0, release.ItemCount).Select(release.GetItemText))).IsEqual("Release v2.0|All 12 cases");
+            AssertThat(release.Selected).IsEqual(0);
+            AssertThat(release.Size.Y).IsGreaterEqual(24);
+            AssertThat(release.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             AssertThat(resolution.Size.Y).IsGreaterEqual(24);
             AssertThat(resolution.GetGlobalRect().End.X).IsLessEqual(panel.Scroll.GetGlobalRect().End.X + 1);
             var remote = RuntimeWorld.All<CheckBox>(panel).Single(o => o.Text == StartModel.RemoteMouseLabel); // the last option
@@ -175,6 +181,7 @@ namespace HvGame.RuntimeTests
             if (width == 1280)
             {
                 AssertInside(weather, panel.Scroll.GetGlobalRect(), "the choice of the weather");
+                AssertInside(release, panel.Scroll.GetGlobalRect(), "the choice of the cases");
                 AssertInside(mood, panel.Scroll.GetGlobalRect(), "the choice of the mood");
                 AssertThat(mood.GetGlobalRect().Position.Y).IsEqualApprox(weather.GetGlobalRect().Position.Y, 2f); // beside it: no row more
                 var last = RuntimeWorld.All<Label>(panel).First(l => l.Text == HowToPlay.Controls[^1].Text);
@@ -236,7 +243,7 @@ namespace HvGame.RuntimeTests
                 game.StepIndex = step;
                 for (var frame = 0; frame < 4; frame++) // UiRoot shows it every frame
                 {
-                    sidebar.Show(flow.TaskPanelNow(new FloorPoint(0, 0)));
+                    sidebar.Show(flow.TaskPanelNow(new FloorPoint(0, 0)), flow);
                     await Layout(1);
                 }
                 AssertThat(sidebar.CurrentStep).IsNotNull();
@@ -247,6 +254,52 @@ namespace HvGame.RuntimeTests
                 AssertInside(sidebar.Card, sidebar.GetGlobalRect(), "the card with the current step");
                 AssertInside(sidebar, new Rect2(0, 0, 1280, height), "the panel");
             }
+        }
+
+        /// <summary>T-518: at every step of every case nothing in the task panel moves when the player arrives, also with the longer words of the headset.</summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task NothingInTheTaskPanelMovesOnArrival(bool headset)
+        {
+            var pool = RuntimeWorld.Pool();
+            var moved = new List<string>();
+            var changed = 0;
+            Wording.InHeadset = headset;
+            try
+            {
+                var sidebar = new TaskSidebar();
+                await View(sidebar);
+                foreach (var kase in pool.Cases.Concat<Case>(pool.Emergencies))
+                {
+                    var game = new Game(pool, new[] { kase }, new[] { new StationData { Approach = new FloorPoint(0, 0) } }, 1, new FloorPoint(0, 0));
+                    using var flow = Flow(game);
+                    for (game.StepIndex = 0; game.StepIndex < kase.Steps.Count; game.StepIndex++)
+                    {
+                        (float, float, float, float)? before = null;
+                        var words = "";
+                        foreach (var away in new[] { 6.0, 0.0, 6.0 })
+                        {
+                            var view = flow.TaskPanelNow(new FloorPoint(away, 0));
+                            sidebar.Show(view, flow);
+                            await Layout(before == null ? 4 : 1); // a new step's lines get their places first; after that every picture counts
+                            var places = (sidebar.Card.GetGlobalRect().End.Y, sidebar.Scroll.GetGlobalRect().Position.Y, sidebar.Briefing.GetGlobalRect().Position.Y, sidebar.Foot.GetGlobalRect().Position.Y);
+                            if (before is { } b && b != places)
+                            {
+                                moved.Add($"{kase.Id} step {game.StepIndex + 1}, {away} m away: {b} -> {places}");
+                            }
+                            before = places;
+                            changed += words.Length > 0 && words != view.Hint ? 1 : 0;
+                            words = view.Hint;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+            AssertThat(string.Join("\n", moved.Take(12))).IsEqual("");
+            AssertThat(changed).IsGreater(100);
         }
 
         [TestCase]

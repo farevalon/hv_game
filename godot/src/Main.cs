@@ -31,7 +31,6 @@ namespace HvGame
         public const long Seed = 42;
 
         private Pool? _pool;
-        private string? _release;
         private bool _uiWired;
 
         /// <summary>The world of the current run, or null before the pool loaded.</summary>
@@ -133,7 +132,7 @@ namespace HvGame
 
         /// <summary>
         /// Builds the 3D world of the run (T-294-T-296): <c>--seed=&lt;n&gt;</c> (default <see cref="Seed"/>) and
-        /// <c>--release=&lt;name&gt;</c> (default <see cref="DefaultRelease"/>, <c>--release=</c> for the whole pool) after
+        /// <c>--release=&lt;name&gt;</c> (default: what the start screen chose, first <see cref="DefaultRelease"/>; <c>--release=</c> for the whole pool) after
         /// the <c>--</c> of the command line, <c>--weather=&lt;id&gt;</c> and <c>--order=free|guided</c> (<see cref="RunChoice"/>); the spike's placeholder ground, sun and camera give way to it. With
         /// <c>--screenshot=&lt;file.png&gt;</c> it starts the run, saves the view after a few frames and quits (CI's look
         /// at the site, in the graphics quality <c>--quality=&lt;low|medium|high&gt;</c>, default medium; with <c>--sign-views</c> also its signs from close up,
@@ -146,8 +145,6 @@ namespace HvGame
                 args.FirstOrDefault(a => a.StartsWith($"--{name}=", StringComparison.Ordinal))?[(name.Length + 3)..];
             var seed = long.TryParse(Arg("seed"), out var s) ? s : Seed;
             _pool = pool;
-            _release = Arg("release") is { } r ? (r.Length == 0 ? null : r)
-                : _headset != null ? null : DefaultRelease; // nobody can type an argument in a headset: it draws from all 12 cases
             var screenshot = Arg("screenshot") is { Length: > 0 };
             var scripted = ScriptedRun.Is(args);
             Settings ??= new UserSettings(ScriptedRun.Store(args, () => new ConfigFileStore()));
@@ -156,6 +153,7 @@ namespace HvGame
             Settings.RemoteLikely = !scripted && _headset == null && Player.LinuxDesktop.IsRemote();
             Settings.WeatherAsked = RunChoice.WeatherId(args) ?? Settings.WeatherAsked; // a runtime test sets its own before the start
             Settings.OrderAsked = RunChoice.FreeOrder(args);
+            Settings.ReleaseAsked = Arg("release") ?? (_headset != null ? "" : null); // the headset's app has all 12 cases and no choice
             Settings.MoodAsked = MoodChoice.Asked(args);
             if (scripted && Arg("quality") is { } quality)
             {
@@ -222,13 +220,13 @@ namespace HvGame
         public string StartRun(long seed)
         {
             var pool = _pool ?? throw new InvalidOperationException("the pool is not loaded");
-            var release = _release;
+            var release = Settings!.ReleaseOf(pool) is { Length: > 0 } name ? name : null;
             if (World != null)
             {
                 RemoveChild(World);
                 World.QueueFree();
             }
-            var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, Settings!.WeatherAsked), Settings.FreeOrder);
+            var run = Run.RunPlan.ForSeed(pool, seed, release, Selection.RunWeather(pool, seed, Settings.WeatherAsked), Settings.FreeOrder);
             var world = Run.WorldRoot.Build(run, _headset != null);
             World = world;
             // The UI first, then the world into the tree: the rig's _Ready already sees the start screen blocking play.

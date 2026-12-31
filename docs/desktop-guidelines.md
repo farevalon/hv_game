@@ -110,7 +110,7 @@ From the play tests of December 2026, some quotes shortened. These points were w
 2. **Unreal desktop:** done, 5.0.0 for Linux (2026-12-30), private.
 3. **Godot VR (3.1.0):** first try on a headset, by a second person who has a Quest 3 (T-461; the maintainer has none, so a fault that a picture from GitHub can show must not wait for it), gentle accidents and vibration (T-307), 72 pictures a second (T-308), release (T-309). A simulated headset on GitHub shows the view without a headset (T-425, every station since T-525); it does not replace the try.
 4. **Unity VR, then Unreal VR:** same controls, boards and comfort rules as Godot's app. No work before Godot's app has passed on a headset.
-5. **Godot 3.3.1, Unity 4.0.1, Unreal 5.0.1:** small corrections, collected, only when the maintainer asks for them (Godot: T-480, T-488; Godot and Unity: T-518; Unity: T-515).
+5. **Godot 3.3.1, Unity 4.0.1, Unreal 5.0.1:** small corrections, collected, only when the maintainer asks for them (Godot 3.3.1: T-480, T-488, T-518 and T-528 are done, not released yet; Unity: T-515).
 
 A version is finished when section 13 of the [specification](desktop-spec.md#13-when-a-feature-is-finished) holds for each feature and the maintainer has accepted it. Then it gets
 a tag and, if wished, a folder in `builds/`, and is frozen.

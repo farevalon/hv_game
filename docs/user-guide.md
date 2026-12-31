@@ -595,7 +595,7 @@ Your options and the log files are in `~/.local/share/godot/app_userdata/HV Safe
 
 ### Starting a run (version 3)
 
-The start screen lists the five stations, the controls and the options: the view, the **graphics quality**, **Sound**,
+The start screen lists the five stations, the controls and the options. Above the stations you choose **Release v2.0** (six cases) or **All 12 cases**; the choice is kept (since 3.3.1). The options are the view, the **graphics quality**, **Sound**,
 **Guide me** and **Reduce flashing**. They are on the pause screen too, and the game remembers them.
 
 - **Graphics:** *Medium* is the default. Choose *Low* if the picture is not smooth, or *High* if your PC has a graphics
