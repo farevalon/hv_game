@@ -112,7 +112,7 @@ namespace HvGame.RuntimeTests
                 return null;
             }
             var own = node.CustomAabb.Size != Vector3.Zero ? node.CustomAabb : Posed(node) ?? node.GetAabb();
-            return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), idle, colour, shadow, film);
+            return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), idle || node is CpuParticles3D && own.Size == Vector3.Zero, colour, shadow, film);
         }
 
         /// <summary>
