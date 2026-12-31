@@ -9,12 +9,16 @@ All notable changes to this project are documented here. The format follows
 ### Godot VR: how much the Quest 3 app has to draw (T-308, preparation)
 
 - Draw calls and triangles are counted for the start, all 12 stations, the kiosk and a grid of places inside the fence, in normal weather, heavy rain, thunderstorm, snow and ash, at low, medium and high quality, while the stations are played to
-  their end. At medium, as the app starts, without a dialog: from the start and each station's approach at most 383 draw calls and 459,000 triangles; anywhere inside the fence at most 452 and 528,000 (ash, near a corner of the fence). With the
-  inventory open 477 and 546 draw calls. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles; another page of Meta's calls 50,000 triangles a conservative target, a tenth of what the app has.
+  their end. At medium, as the app starts, without a dialog: from the start and each station's approach at most 345 draw calls and 453,000 triangles; anywhere inside the fence at most 393 and 519,000 (ash, near a corner of the fence). With the
+  inventory open 439 and 487 draw calls. Meta names 400 to 600 draw calls for a game that calculates a medium amount, and 1.3 to 1.8 million triangles; another page of Meta's calls 50,000 triangles a conservative target, a tenth of what the app has.
   [The table](https://farevalon.github.io/hv_game/godot-v3-vr/) is on the page of the VR app.
 - This is counted, not measured on a headset. Whether the app reaches 72 pictures a second stays open until the first try.
-- A test fails if a view goes above this project's own budget of 400 draw calls or 1.3 million triangles. **It fails now**, in ash, snow and a thunderstorm; nothing in the game was changed yet. A new CI job compares the count with what Godot's
-  renderer draws: 725 of 777 views were equal, the others one or two draw calls apart.
+- A test fails if a view goes above this project's own budget of 400 draw calls or 1.3 million triangles. A new CI job compares the count with what Godot's
+  renderer draws: 728 of 777 views were equal, the others one or two draw calls apart.
+- Two changes, only in the headset, brought the worst view from 452 to 393 draw calls:
+  - The board above the left hand and the thermographic camera's picture are never drawn in the same frame. Each is drawn 18 times a second (at 72 pictures a second). A new warning or message is on its board at once.
+  - The film of ash or snow is not drawn on stations that are wiped clean, where nothing of it is left. It comes back when the weather or the rules want it.
+- Corrected in the VR app: the boards in play were meant to be drawn 18 times a second, but were drawn in every frame.
 - `scripts/godot_textures.py` lists the pictures in the Quest package and whether they are compressed.
 
 **Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
