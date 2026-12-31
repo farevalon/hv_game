@@ -1,0 +1,189 @@
+#nullable enable
+
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using HvGame.Xr;
+using NUnit.Framework;
+
+namespace HvGame.GodotTests
+{
+    /// <summary>T-530: no board hides the message or the prompt, and they glide to their free place without restlessness.</summary>
+    public class FreePlaceTests
+    {
+        private const double Frame = 1 / 72.0;
+
+        // The boards' parts as they are laid out: a long task panel, the status with two lines of a part's name, two rows of tools.
+        private static readonly Area Tasks = new(16, 16, 396, 700), Status = new(420, 16, 784, 320), Tools = new(420, 510, 784, 704), Camera = new(0, 0, 480, 360);
+
+        /// <summary>The message (top) and the prompt (bottom) of a width, on their board.</summary>
+        private static Area[] Boxes(double message, double lines, double prompt)
+        {
+            var (w, h) = (XrBoards.View.UnitsX, XrBoards.View.UnitsY);
+            return new[] { new Area((w - message) / 2, 0, (w + message) / 2, 55 + 26 * lines), new Area((w - prompt) / 2, h - 75, (w + prompt) / 2, h) };
+        }
+
+        /// <summary>The hands as the simulated headset holds them, further in, and one near the body.</summary>
+        private static readonly (string Name, Vector3 Left, Vector3 Right)[] Hands =
+        {
+            ("in front", new(-0.24f, -0.42f, -0.38f), new(0.2f, -0.32f, -0.4f)),
+            ("drawn back", new(-0.24f, -0.42f, -0.38f), new(0.2f, -0.32f, -0.12f)),
+            ("read from near", new(-0.1f, -0.36f, -0.42f), new(0.2f, -0.32f, -0.4f)),
+            ("low", new(-0.2f, -0.6f, -0.3f), new(0.25f, -0.5f, -0.3f)),
+        };
+
+        private static (Pane View, List<Area> Blocked, (double X, double Y) Gaze) Scene(double pitch, double lag, Vector3 leftHand, Vector3 rightHand, bool camera, bool aims)
+        {
+            var head = new Vector3(0, 1.6f, 0);
+            Vector3 Way(double p) => new(0, (float)System.Math.Sin(p), (float)-System.Math.Cos(p));
+            var board = System.Math.Clamp(pitch + lag, LazyFollow.LowestPitch, LazyFollow.HighestPitch) - LazyFollow.Below;
+            var view = Pane.Facing(XrBoards.View, head + Way(board) * (float)XrBoards.View.DistanceM, head);
+            var (l, r) = (head - Vector3.UnitX * Pane.HalfEyesM, head + Vector3.UnitX * Pane.HalfEyesM);
+            var hand = Pane.Facing(XrBoards.Hand, XrPlaces.OverHand(XrBoards.Hand, head + leftHand, head, XrPlaces.LeftOutM), head);
+            var blocked = new[] { Status, Tasks, Tools }.Select(p => view.Hidden(l, r, hand, p)).ToList();
+            if (camera)
+            {
+                blocked.Add(view.Hidden(l, r, Pane.Facing(XrBoards.Finder, XrPlaces.OverHand(XrBoards.Finder, head + rightHand, head, -XrPlaces.RightOutM), head), Camera));
+            }
+            var gaze = view.Behind(head, head + Way(pitch));
+            if (aims)
+            {
+                blocked.Add(new Area(gaze.X, gaze.Y, gaze.X, gaze.Y).Grown(XrPlaces.AimFree));
+            }
+            return (view, blocked, gaze);
+        }
+
+        [Test]
+        public void ThereIsAFreePlaceInSightWithTheHandsUpWhereverThePlayerLooks([Values(false, true)] bool camera, [Values(-0.2, 0, 0.2)] double lag)
+        {
+            var bad = new List<string>();
+            foreach (var hands in Hands)
+            {
+                for (var deg = -65; deg <= 60; deg += 5)
+                {
+                    foreach (var (message, lines, prompt) in new[] { (200.0, 1.0, 300.0), (380, 2, 380), (430, 5, 430) })
+                    {
+                        var (_, blocked, gaze) = Scene(deg * System.Math.PI / 180, lag, hands.Left, hands.Right, camera, true);
+                        var place = new FreePlace();
+                        var boxes = Boxes(message, lines, prompt);
+                        place.Tick(Frame, boxes, blocked.ToArray(), gaze);
+                        Assert.That(place.Settled, "it is there at once when it appears");
+                        var seen = boxes.All(b => System.Math.Abs(b.Moved(place.Offset.X - gaze.X, 0).Left) < 620 && b.Moved(0, place.Offset.Y - gaze.Y).Bottom < 700);
+                        // With the camera in one hand and the other one in the middle of the view, only the left hand's board stays free.
+                        var must = camera && hands.Name is ("low" or "read from near") ? 3 : blocked.Count;
+                        if (place.Kept < must || !seen)
+                        {
+                            bad.Add($"{hands.Name} {deg} deg, message {message}: {place.Kept} of {blocked.Count} free, at {place.Offset}, gaze {gaze.Item1:0} {gaze.Item2:0}");
+                        }
+                        else
+                        {
+                            Assert.That(FreePlace.Clear(boxes, blocked.Take(place.Kept).ToArray(), place.Offset, 0));
+                        }
+                    }
+                }
+            }
+            TestContext.Out.WriteLine(string.Join("\n", bad));
+            Assert.That(bad, Is.Empty);
+        }
+
+        [Test]
+        public void TheyGlideAndStayWhereTheyAreWhileTheHandMovesALittle()
+        {
+            var boxes = Boxes(300, 2, 300);
+            var place = new FreePlace();
+            var gaze = (350.0, 0.0);
+            place.Tick(Frame, boxes, new[] { new Area(-300, -200, 100, 400) }, gaze);
+            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "it is free");
+            // The hand comes in: they go to the right, never far in one frame, and the way is over in half a second.
+            var largest = 0.0;
+            for (var i = 0; i < 72; i++)
+            {
+                var before = place.Offset.X;
+                place.Tick(Frame, boxes, new[] { new Area(-300, -200, 260, 400) }, gaze);
+                largest = System.Math.Max(largest, System.Math.Abs(place.Offset.X - before));
+            }
+            Assert.That(place.Settled);
+            Assert.That(place.Offset.X, Is.GreaterThan(60).And.LessThan(120));
+            Assert.That(largest * XrBoards.View.UnitM, Is.LessThan(0.02), "metres in one frame");
+            // It trembles: no move of the boards.
+            var there = place.Offset;
+            for (var i = 0; i < 200; i++)
+            {
+                place.Tick(Frame, boxes, new[] { new Area(-300, -200, 255 + 8 * System.Math.Sin(i / 3.0), 400) }, gaze);
+                Assert.That(place.Offset, Is.EqualTo(there));
+            }
+            // It goes for a moment, and then for good.
+            for (var i = 0; i < 60; i++)
+            {
+                place.Tick(Frame, boxes, default, gaze);
+            }
+            Assert.That(place.Offset, Is.EqualTo(there));
+            for (var i = 0; i < 144; i++)
+            {
+                place.Tick(Frame, boxes, default, gaze);
+            }
+            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)));
+        }
+
+        [Test]
+        public void TheyComeAlongWhenThePlayerLooksSomewhereElse()
+        {
+            var boxes = Boxes(300, 2, 300);
+            var place = new FreePlace();
+            var hand = new[] { new Area(60, -200, 330, 400) };
+            place.Tick(Frame, boxes, hand, (350, 0));
+            Assert.That(place.Offset.X, Is.GreaterThan(0));
+            for (var i = 0; i < 144; i++)
+            {
+                place.Tick(Frame, boxes, hand, (-300, 0));
+            }
+            Assert.That(place.Offset.X, Is.LessThan(-400), "to the other side of the hand's board");
+            Assert.That(FreePlace.Clear(boxes, hand, place.Offset, 0));
+        }
+
+        [Test]
+        public void TheyAreCalmWhileNoPlaceIsFree()
+        {
+            var boxes = Boxes(300, 2, 300);
+            var place = new FreePlace();
+            var goals = new HashSet<(double, double)>();
+            for (var i = 0; i < 300; i++)
+            {
+                var hand = new Area(-300, -200, 255 + 8 * System.Math.Sin(i / 3.0), 400);
+                place.Tick(Frame, boxes, new[] { hand, new Area(-2000, -2000, 2000, 2000) }, (350, 0));
+                goals.Add(place.Goal);
+            }
+            Assert.That(goals, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void TheMostImportantPartsStayFreeWhenThereIsNoPlaceForAll()
+        {
+            var place = new FreePlace();
+            var everywhere = new Area(-2000, -2000, 2000, 2000);
+            place.Tick(Frame, Boxes(300, 2, 300), new[] { new Area(-300, -200, 260, 400), everywhere }, (350, 0));
+            Assert.That(place.Kept, Is.EqualTo(1));
+            Assert.That(place.Offset.X, Is.GreaterThan(0));
+            place.Tick(Frame, default, default, (350, 0));
+            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "nothing is shown: the next one begins in the first place");
+        }
+
+        [Test]
+        public void AParallelBoardHidesWhatIsBehindItForBothEyes()
+        {
+            var eye = new Vector3(0, 1.6f, 0);
+            var far = Pane.Facing(XrBoards.View, eye + new Vector3(0, 0, -1.3f), eye);
+            var near = Pane.Facing(XrBoards.Hand, eye + new Vector3(0, 0, -0.65f), eye);
+            var one = far.Hidden(eye, eye, near, new Area(0, 0, XrBoards.Hand.UnitsX, XrBoards.Hand.UnitsY));
+            var width = 2 * XrBoards.Hand.WidthM / XrBoards.View.UnitM; // half as far away: twice as large
+            Assert.That(one.Right - one.Left, Is.EqualTo(width).Within(0.1));
+            Assert.That((one.Right + one.Left) / 2, Is.EqualTo(350).Within(0.1));
+            var apart = Vector3.UnitX * Pane.HalfEyesM;
+            var both = far.Hidden(eye - apart, eye + apart, near, new Area(0, 0, XrBoards.Hand.UnitsX, XrBoards.Hand.UnitsY));
+            Assert.That(both.Right - both.Left, Is.EqualTo(width + 2 * Pane.HalfEyesM / XrBoards.View.UnitM).Within(0.1));
+            var (x, y) = far.Behind(eye, eye + new Vector3(-1, 0, 0.2f));
+            Assert.That(x, Is.LessThan(-5000), "behind the left shoulder: far out to the left");
+            Assert.That(y, Is.EqualTo(180).Within(0.1));
+        }
+    }
+}

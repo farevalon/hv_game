@@ -47,6 +47,7 @@ namespace HvGame.Xr
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     AlbedoTexture = view.GetTexture(),
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
+                    TextureRepeat = false, // else the lowest line of the picture shows at the upper edge as well
                     NoDepthTest = true,
                     RenderPriority = layer,
                     DisableFog = true,
@@ -98,6 +99,16 @@ namespace HvGame.Xr
             if (anew || Mathf.Abs(Mathf.AngleDifference(yaw, Mathf.Atan2(-to.X, -to.Z))) > Mathf.DegToRad(XrBoards.LostDeg))
             {
                 Face(head.Origin + new Basis(Vector3.Up, yaw) * new Vector3(0, -0.1f, -(float)distance), head.Origin);
+            }
+        }
+
+        /// <summary>Where it stands, for the pure code.</summary>
+        public Pane Pane
+        {
+            get
+            {
+                var (at, right, up) = (GlobalPosition, GlobalBasis.X, GlobalBasis.Y);
+                return new(_plan, new(at.X, at.Y, at.Z), new(right.X, right.Y, right.Z), new(up.X, up.Y, up.Z));
             }
         }
 

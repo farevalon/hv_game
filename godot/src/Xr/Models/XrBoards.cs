@@ -41,11 +41,12 @@ namespace HvGame.Xr
         public static readonly BoardPlan Finder = new(480, 360, 0.0006, 0.5);
 
         /// <summary>
-        /// What lies over what (render priorities, at most 127; none of these heeds the depth): the shade covers the boards of play and
+        /// What lies over what (render priorities, at most 127; none of these heeds the depth): the message and the prompt are over the
+        /// boards at the hands, whatever these do (T-530), although they make room for each other (<see cref="FreePlace"/>). The shade covers the boards of play and
         /// their laser, but an open dialog and its laser stay above it: after a game over the view is black and the report is
         /// read in it, and a player may pause in the death fade.
         /// </summary>
-        public const int MessageLayer = 102, HandLayer = 103, FinderLayer = 104, PlayLaserLayer = 105, ShadeLayer = 110,
+        public const int HandLayer = 102, FinderLayer = 103, MessageLayer = 104, PlayLaserLayer = 105, ShadeLayer = 110,
             DialogLayer = 120, DialogLaserLayer = 121;
 
         /// <summary>
@@ -73,8 +74,8 @@ namespace HvGame.Xr
         /// <summary>The board is below the line of sight by this.</summary>
         public const double Below = 0.35;
 
-        /// <summary>The board follows a view between these pitches only: it never stands overhead or on the floor.</summary>
-        public const double LowestPitch = -0.7, HighestPitch = 0.6;
+        /// <summary>The board follows a view between these pitches only: it never stands overhead or on the floor. A bushing tested from the ground is 55 degrees up: the prompt is still in view then.</summary>
+        public const double LowestPitch = -0.7, HighestPitch = 0.95;
 
         /// <summary>A share of the way left per second (e-folds), and where the board counts as back in its place.</summary>
         public const double Rate = 5, There = 0.03;
