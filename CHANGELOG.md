@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity desktop 4.0.1: small corrections (T-505, T-506, T-508, T-509, T-512 to T-514, T-518)
+### Unity desktop 4.0.1: small corrections (T-505, T-506, T-508, T-509, T-512 to T-514, T-518) ([#120](https://github.com/farevalon/hv_game/pull/120))
 
 - The lines of the task panel stay where they are when you reach a station; a line that gets longer, as after an unsuitable item, moves them once and not back. Where the panel scrolls, in a low window, a new step no longer shows its lines at the old place for one picture (T-518).
 - The hum and the other sounds go on after a change of the sound device, for example when headphones are plugged in (T-508).
@@ -18,7 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 
-### Godot desktop 3.3.1: small corrections (T-480, T-488, T-518, T-528)
+### Godot desktop 3.3.1: small corrections (T-480, T-488, T-518, T-528) ([#120](https://github.com/farevalon/hv_game/pull/120))
 
 - The start screen offers **Release v2.0** or **All 12 cases**, beside the heading of the stations. Release v2.0 stays the default, the choice is kept, and `--release=` still wins (T-488). The VR app always has all 12 cases
   and does not show the choice: its start board has no room for one more button.
