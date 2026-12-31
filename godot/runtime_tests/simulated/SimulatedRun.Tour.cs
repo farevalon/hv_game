@@ -175,8 +175,15 @@ namespace HvGame.Simulated
                     .Where(a => a.Hit?.Station == game.CaseIndex && a.Hit?.Target == target)
                     .Select(a => a.GetChildren().OfType<CollisionShape3D>().First().GlobalPosition).Cast<Vector3?>().FirstOrDefault()
                     ?? throw new SimulationFailed($"nothing to aim at for {target}");
+                run._rightAt = RightAt;
                 await run.Stand(goal, point: true);
-                var found = await run.Until(() => run.Rig.AimedHit is { } hit && game.ActionFor(hit, Actions.X, Actions.Z).Kind == "step", 15);
+                Task<bool> Finds() => run.Until(() => run.Rig.AimedHit is { } hit && game.ActionFor(hit, Actions.X, Actions.Z).Kind == "step", 15);
+                var found = await Finds();
+                if (!found)
+                {
+                    run._rightAt = RightNear; // as a person does in front of a door
+                    found = await Finds();
+                }
                 var step = $"{game.Kase!.Id} {game.Step!.Id}";
                 var hand = run.Rig.Pointer.GlobalPosition;
                 if (!found)
@@ -196,7 +203,7 @@ namespace HvGame.Simulated
                 else
                 {
                     Reached++;
-                    Say(Text($"hand on {step} {target}, {hand.DistanceTo(goal):0.00} m away, with {tool ?? "no tool"}"));
+                    Say(Text($"hand on {step} {target}, {hand.DistanceTo(goal):0.00} m away, with {tool ?? "no tool"}{(run._rightAt == RightNear ? ", drawn back" : "")}"));
                 }
                 if (_seen.Add($"{game.Kase.Id}-{tool ?? "hand"}"))
                 {

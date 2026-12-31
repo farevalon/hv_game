@@ -50,10 +50,10 @@ namespace HvGame.World
             return count;
         }
 
-        /// <summary>Gives the primitive meshes below <paramref name="node"/> that show a texture coordinates in metres.</summary>
+        /// <summary>Gives the primitive meshes below <paramref name="node"/> that show a texture coordinates in metres; a card that faces the camera shows its picture once.</summary>
         public static void UseMetres(Node node)
         {
-            if (node is MeshInstance3D { MaterialOverride: StandardMaterial3D m } mesh && !Materials.IsPainted(m) && (m.AlbedoTexture != null || m.NormalTexture != null)
+            if (node is MeshInstance3D { MaterialOverride: StandardMaterial3D { BillboardMode: BaseMaterial3D.BillboardModeEnum.Disabled } m } mesh && !Materials.IsPainted(m) && (m.AlbedoTexture != null || m.NormalTexture != null)
                 && (mesh.Mesh is PrimitiveMesh || mesh.Mesh is ArrayMesh shape && shape.GetSurfaceCount() > 0 && (shape.SurfaceGetFormat(0) & Mesh.ArrayFormat.FormatColor) == 0))
             {
                 var tool = new Builder(Materials.SurfaceOf(mesh.MaterialOverride));

@@ -333,8 +333,8 @@ namespace HvGame.Ui
             _action.Visible = view.Hint.Length > 0;
             Text(_title, view.Title);
             Text(_voltage, view.Voltage);
-            Text(_briefing, view.Briefing);
-            Text(_weather, view.Weather?.PanelText ?? "");
+            Text(_briefing, Wording.Of(view.Briefing));
+            Text(_weather, Wording.Of(view.Weather?.PanelText ?? ""));
             Text(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);

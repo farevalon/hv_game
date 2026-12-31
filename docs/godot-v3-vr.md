@@ -236,12 +236,16 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
   on four boards (`XrBoards`: sizes and distances; as fine as the display). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
-  and then glide after the view (`LazyFollow`). Task panel, status and carried tools are above the left hand. The
+  and then glide after the view (`LazyFollow`). Task panel, status and carried tools are above the left hand. While that hand aims the
+  teleport, task and tools fade and the status glides to the left, beside the arc; distance and zone stay readable (T-519, `XrAside`). The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
   a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
   a game over the view stays black and the report stands in it.
+- **The cone above a target** never looks wider than 7 degrees and goes while the hand aims at the target, which has its outline then (T-520, `XrCone`). The desktop's cone keeps its size.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
   reaches through that board.
+- **Tools in the hand** point where the ray does and lie in the hand as in the desktop's first person, but at their real size. So the insulating cover and the ladders hang below the ray, held by their upper edge, and the
+  insulated screwdriver leans forwards (T-529, `XrTools`).
 - **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The
   tool in hand is in the right one and points where the ray does.
 - **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
@@ -269,8 +273,8 @@ referenced unchanged (checked 2026-12-28).
 
 ## The view without a headset
 
-`.github/workflows/godot-quest-simulated.yml` (T-425) plays the beginning of a run in a simulated headset, on GitHub only. It starts when the VR part or the game's code that it uses changes, or by hand, and takes about 6 minutes. Its pictures
-are the artifact `godot-quest-views` (kept for 7 days).
+`.github/workflows/godot-quest-simulated.yml` (T-425) plays the beginning of a run in a simulated headset, on GitHub only. It starts when the VR part or the game's code that it uses changes, or by hand. Five parts run side by side. Their pictures
+are the artifacts `godot-quest-views-<part>` (kept for 7 days).
 
 - **OpenXR** runs for real, on [Monado][monado] 25.0, the open OpenXR runtime, from the packages of Ubuntu 26.04. `XR_RUNTIME_JSON` names it for the OpenXR loader ([Monado: getting started][monado-start]); Godot passes it its OpenGL
   context ([Godot 4.8: source][godot-gl]).
@@ -281,7 +285,10 @@ are the artifact `godot-quest-views` (kept for 7 days).
 - **The script** is `godot/runtime_tests/simulated/SimulatedRun.cs`. The app does not contain it: only the Debug build of the project compiles that folder, and its scene is written in the job (`scripts/godot_quest.py prepare --simulated`).
   It presses Start with the right hand's ray, teleports to the first station (seed 7, C01), answers the question on the board, sets up the barrier with the trigger, looks at the board above the left hand and opens the pause
   screen with the menu button.
-- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, and if a picture is missing, nearly of one colour
+- **Every station** (T-525): three more parts play a whole run each, with seeds that hold all 12 cases, the kiosk and three of the four emergencies between them. The play-through's bot does the steps with the rules' own calls. In front of each
+  station, and at each step that needs a hand, the simulated headset stands where the bot's feet are and takes the view: from the approach, then with each tool that the station needs in the right hand, pointing at the target
+  (`SimulatedRun.Tour.cs`). A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
+- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, if the hand's ray does not find the target of a step from four working spots, stretched out or drawn back to the body, and if a picture is missing, nearly of one colour
   for one of the eyes, or the same for both (`check-simulated`). Error lines after the game has closed its scene do not count, since Godot's OpenXR module reports what it leaves behind; a crash always counts.
 
 It runs the **Debug project on Linux with desktop OpenGL**. The Android package, OpenGL ES and the vendors plugin are not tested by it: `godot-quest.yml` checks what is in the package, and only a headset shows that it runs.
