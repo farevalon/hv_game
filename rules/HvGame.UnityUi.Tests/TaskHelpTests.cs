@@ -37,6 +37,9 @@ namespace HvGame.UnityUi.Tests
                         seen.Add(shown);
                     }
                     Assert.That(seen, Is.EquivalentTo(room.Distinct()), "both are seen on the way");
+                    static string Below(TaskPanelView v) => string.Join("|", new[] { v.Progress, v.Now, v.Title, v.Voltage, v.Briefing, v.Weather?.PanelText, v.FreeText, $"{v.CurrentIndex}", v.Next?.Title, v.Head }
+                        .Concat(v.Steps.Select(s => $"{s.Mark} {s.Text}")).Concat(v.Route.Select(r => $"{r.Chip} {r.Status}")));
+                    Assert.That(Below(flow.TaskPanelNow(new FloorPoint(0, 0))), Is.EqualTo(Below(flow.TaskPanelNow(new FloorPoint(6, 0)))), "only that line changes, nothing above or below it");
                     steps++;
                     changed += onTheWay.Hint != atStation.Hint ? 1 : 0;
                 }

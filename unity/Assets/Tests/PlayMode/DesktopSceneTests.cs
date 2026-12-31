@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using HvGame.Game;
 using NUnit.Framework;
@@ -227,7 +228,11 @@ namespace HvGame.Tests
             Assert.IsTrue(AudioSettings.Reset(AudioSettings.GetConfiguration()));
             yield return null;
             yield return null;
+            Assert.IsTrue(sound.Ambient.All(a => a.Source.clip != null && a.Source.clip.length > 0), "the clips are there");
             Assert.IsTrue(sound.Ambient.All(a => a.Source.isPlaying), "hum and buzz");
+            var at = hum.timeSamples;
+            yield return Until(() => hum.timeSamples != at);
+            Assert.AreNotEqual(at, hum.timeSamples, "it runs");
             Assert.AreEqual(before, Loudest(hum.clip), 1e-3f, "the hum still has its samples");
             Assert.Greater(Loudest(sound.Clip("warning")), 0.01f);
             Assert.IsNotEmpty(sound.WeatherLevels.ToList());
@@ -238,7 +243,10 @@ namespace HvGame.Tests
             }
         }
 
-        /// <summary>T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture.</summary>
+        /// <summary>
+        /// T-518: at every step of every case the lines of the task panel stay where they are when the player arrives, in every picture, and a new step's lines have their places
+        /// in its first picture. The small window of the tests cuts the middle part, so that it also scrolls.
+        /// </summary>
         [UnityTest]
         public IEnumerator NothingInTheTaskPanelMovesOnArrival()
         {
@@ -250,6 +258,7 @@ namespace HvGame.Tests
             ui.Root.Add(panel);
             var pool = runner.Game.Pool;
             var (steps, changed) = (0, 0);
+            var moved = new List<string>();
             foreach (var kase in pool.Cases.Concat<HvGame.Rules.Case>(pool.Emergencies))
             {
                 var station = new HvGame.Rules.StationData { Approach = new HvGame.Rules.FloorPoint(0, 0) };
@@ -259,16 +268,16 @@ namespace HvGame.Tests
                 {
                     float[] before = null;
                     var words = "";
-                    foreach (var away in new[] { 6.0, 4.0, 1.0, 0.0, 6.0 })
+                    foreach (var away in new[] { 6.0, 6.0, 4.0, 1.0, 0.0, 6.0 })
                     {
                         panel.Show(flow.TaskPanelNow(new HvGame.Rules.FloorPoint(away, 0)), flow);
                         yield return null;
                         var places = new[] { "task-now-card", "task-title", "task-steps", "task-foot" }
                             .SelectMany(name => new[] { panel.Q(name).worldBound.yMin, panel.Q(name).worldBound.yMax }).ToArray();
                         Assert.Greater(places[1], places[0] + 20, "laid out");
-                        if (before != null)
+                        if (before != null && !before.SequenceEqual(places))
                         {
-                            CollectionAssert.AreEqual(before, places, $"{kase.Id} step {game.StepIndex + 1}, {away} m away");
+                            moved.Add($"{kase.Id} step {game.StepIndex + 1}, {away} m away: {string.Join(" ", before)} -> {string.Join(" ", places)}");
                         }
                         before = places;
                         var now = string.Join("|", panel.Q("task-help")[0].Query<Label>().ToList().Select(l => l.text));
@@ -278,6 +287,7 @@ namespace HvGame.Tests
                     steps++;
                 }
             }
+            Assert.IsEmpty(moved, $"{moved.Count} times: {string.Join("\n", moved.Take(12))}");
             Assert.Greater(steps, 50);
             Assert.Greater(changed, steps, "the line with the keys did change");
         }

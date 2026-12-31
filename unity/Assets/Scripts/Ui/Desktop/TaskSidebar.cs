@@ -50,6 +50,10 @@ namespace HvGame.Game
             _weather = Dt.Text("", Dt.Small, "text-muted").In(_body, "dt-gap");
             _weather.name = "task-weather";
             _steps = Dt.Box(name: "task-steps").In(_body);
+            foreach (var part in new[] { _view, _body, _steps })
+            {
+                part.RegisterCallback<GeometryChangedEvent>(_ => Follow()); // in the same picture, else a new step's lines jump one picture later (T-518)
+            }
 
             var foot = Dt.Box("dt-fixed", "task-foot").In(this);
             _strip = Dt.Box("dt-flow", "task-route").In(foot);
@@ -80,7 +84,7 @@ namespace HvGame.Game
                 _key = key;
                 Redraw(view, flow);
             }
-            Follow(); // every frame: the lines have their places only after the layout
+            Follow(); // another current step alone moves nothing in the layout
         }
 
         private void Redraw(TaskPanelView view, UiFlow flow)

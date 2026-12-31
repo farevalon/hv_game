@@ -36,7 +36,8 @@ namespace HvGame.Game
         private const string FarThunder = "thunder-far", NearThunder = "thunder-near";
 
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
-        private readonly Dictionary<AudioClip, float[]> _samples = new Dictionary<AudioClip, float[]>(); // to write them again on another sound device
+        private readonly Dictionary<AudioClip, float[]> _samples = new Dictionary<AudioClip, float[]>(); // to make them again on another sound device
+        private readonly List<AudioSource> _sources = new List<AudioSource>();
         private readonly List<AmbientSource> _ambient = new List<AmbientSource>();
         private readonly List<IDisposable> _subscriptions = new List<IDisposable>();
         private readonly List<string> _played = new List<string>();
@@ -159,24 +160,37 @@ namespace HvGame.Game
 
         /// <summary>
         /// Another sound device while the game runs, such as a headset that is plugged in (T-508): Unity starts its sound system again, which ends every
-        /// sound. The loops go on; Unity does not promise that sounds made in memory survive, so their samples are written again. Rain, wind and the
-        /// other sounds of the weather start with their next frame (<see cref="Hear"/>).
+        /// sound and empties all that were made in memory; such a clip cannot be filled again. So every clip is made anew from its samples, and the loops go on. Rain,
+        /// wind and the other sounds of the weather start with their next frame (<see cref="Hear"/>). What sounded once is over.
         /// </summary>
         private void OnAnotherDevice(bool deviceWasChanged)
         {
-            foreach (var (clip, samples) in _samples)
+            var again = new Dictionary<AudioClip, AudioClip>();
+            foreach (var (clip, samples) in _samples.ToList())
             {
-                if (clip != null && !clip.SetData(samples, 0))
+                _samples.Remove(clip);
+                again[clip] = MakeClip(clip.name, samples);
+            }
+            foreach (var name in _clips.Keys.ToList())
+            {
+                _clips[name] = again[_clips[name]];
+            }
+            foreach (var ground in _steps.Keys.ToList())
+            {
+                _steps[ground] = _steps[ground].Select(c => again[c]).ToArray();
+            }
+            _voice = _voice.Select(c => again[c]).ToArray();
+            foreach (var source in _sources)
+            {
+                source.Stop(); // also where Unity still calls it playing
+                if (source.clip is { } old && again.TryGetValue(old, out var made))
                 {
-                    Debug.LogWarning($"[Audio] '{clip.name}' could not be written again");
+                    source.clip = made;
                 }
             }
-            foreach (var source in _loops.Values.Concat(new[] { _wind, _rain, _air, _siren }))
+            foreach (var clip in again.Keys)
             {
-                if (source != null)
-                {
-                    source.Stop(); // also where Unity still calls it playing
-                }
+                Destroy(clip);
             }
             if (AmbientStarted)
             {
@@ -186,7 +200,7 @@ namespace HvGame.Game
             {
                 _siren.Play();
             }
-            Debug.Log($"[Audio] another sound device or format ({(deviceWasChanged ? "device" : "settings")}): the sounds go on");
+            Debug.Log($"[Audio] another sound device or format ({(deviceWasChanged ? "device" : "settings")}): {again.Count} sounds made again");
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Threading.Tasks.Task<float[]>> Loops =
@@ -242,6 +256,7 @@ namespace HvGame.Game
             var go = new GameObject($"Audio {name}");
             go.transform.SetParent(transform, false);
             var source = go.AddComponent<AudioSource>();
+            _sources.Add(source);
             source.playOnAwake = false;
             source.spatialBlend = 0f; // 2D: volume and pan are set here, like audio.js's gain and StereoPanner
             return source;

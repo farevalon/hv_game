@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Unity desktop 4.0.1: small corrections (T-505 to T-509, T-512 to T-514, T-518)
 
-- The lines of the task panel stay where they are when you reach a station (T-518).
+- The lines of the task panel stay where they are when you reach a station; where the panel scrolls, in a low window, a new step no longer shows its lines at the old place for one picture (T-518).
 - The hum and the other sounds go on after a change of the sound device, for example when headphones are plugged in (T-508).
 - F11 gives a window that fits on small screens too, with its title bar and edges, for example on 1366 x 768 (T-512).
 - A misspelled option such as `--wether=snow` is named on the start screen, and Start stays off until it is right (T-509).
