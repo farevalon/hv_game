@@ -47,7 +47,10 @@ namespace HvGame.Xr
         public Vector3? Target { get; set; }
 
         /// <summary>The message and the prompt are where they belong, and the left hand's board does not move.</summary>
-        public bool Settled => _place.Settled && !_aside.Moving;
+        public bool Settled => _place.Settled && _follow.Resting && !_aside.Moving;
+
+        /// <summary>The status with the zone and the distance to live parts, on <see cref="Hand"/>.</summary>
+        public Control Status => _hud;
 
         /// <summary>The message's box and the prompt's on <see cref="View"/>.</summary>
         public (Control Message, Control Prompt) Boxes => (_ui.Message.Box, _ui.AimHelp.Box);
@@ -123,7 +126,8 @@ namespace HvGame.Xr
             }
             _aside.Tick(dt, Throwing);
             _ui.Tasks.Modulate = Belt.Modulate = Colors.White with { A = (float)_aside.Rest };
-            Over(Hand, XrBoards.Hand, left, _ui.Tasks.Visible || _hud.Visible, eyes, XrPlaces.LeftOutM + _aside.Share * XrAside.AsideM, _aside.Moving);
+            var outward = left is { } hand ? _aside.LeftOf(Pure(hand.Origin), Pure(eyes), Pure(head.Basis.X.Normalized()), Pure(ahead), Rect(_hud)) : 0;
+            Over(Hand, XrBoards.Hand, left, _ui.Tasks.Visible || _hud.Visible, eyes, outward, _aside.Moving);
             Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes, -XrPlaces.RightOutM);
             MakeRoom(dt, head, ahead);
         }

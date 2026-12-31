@@ -676,9 +676,7 @@ namespace HvGame.RuntimeTests
             Place(0.01);
             await RuntimeWorld.Frames(4); // the layout
             var hud = ui.LayerOf(UiLayer.Hud);
-            // Seen from the eyes, where is the right edge of the status, and how far right of the hand?
-            float Edge() => screen.Hand.At(hud.GetGlobalRect().End).X - hand.Origin.X;
-            var (before, at) = (Edge(), screen.Hand.GlobalPosition);
+            var at = screen.Hand.GlobalPosition;
 
             screen.Throwing = true;
             Place(0.014);
@@ -690,8 +688,12 @@ namespace HvGame.RuntimeTests
                 AssertThat(screen.Hand.GlobalPosition.DistanceTo(last)).IsLess(0.03f);
                 last = screen.Hand.GlobalPosition;
             }
-            AssertThat(Edge()).IsLess(0.03f);
-            AssertThat(Edge()).IsLess(before - 0.05f);
+            // The whole status is seen, and it is beside the way that the arc takes.
+            var (beside, above) = BoardCovers.Farthest(screen.Hand, screen.Status, head);
+            AssertThat(beside).IsLess(XrAside.MostLeftDeg + 0.5);
+            AssertThat(above).IsLess(BoardCovers.MostAbove);
+            var right = head.AffineInverse() * screen.Hand.At(hud.GetGlobalRect().End);
+            AssertThat(Mathf.RadToDeg(Mathf.Atan2(-right.X, -right.Z))).IsGreater(10f);
             AssertThat(ui.Tasks.Modulate.A + screen.Belt.Modulate.A).IsEqual(0f);
             AssertThat(hud.IsVisibleInTree() && screen.Hand.Visible && hud.Modulate.A == 1).IsTrue(); // the distance and the zone stay
             var ray = new Transform3D(Basis.Identity, head.Origin).LookingAt(screen.Hand.At(ui.Tasks.GetGlobalRect().GetCenter()), Vector3.Up);
@@ -728,7 +730,7 @@ namespace HvGame.RuntimeTests
             for (var i = 0; i <= 200; i++)
             {
                 Place(Mathf.Lerp(-0.5f, -0.1f, Mathf.Min(1, i / 100f)), Mathf.Lerp(1.0f, 1.2f, Mathf.Min(1, i / 100f)));
-                AssertThat(screen.View.GlobalPosition.DistanceTo(last)).IsLess(0.06f); // it glides
+                AssertThat(screen.View.GlobalPosition.DistanceTo(last)).IsLess(0.02f); // it glides
                 moved += screen.View.GlobalPosition.DistanceTo(last);
                 last = screen.View.GlobalPosition;
             }

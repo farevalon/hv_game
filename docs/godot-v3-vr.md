@@ -236,8 +236,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
   on four boards (`XrBoards`: sizes and distances; as fine as the display). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
-  and then glide after the view (`LazyFollow`). They are drawn in front of the boards at the hands and also make room: `FreePlace` moves them to the nearest free place beside these boards and the step's target, and back when their first place has been free for 1.5 seconds. The boards at the hands stand a little further out than the hands (`XrPlaces`). Task panel, status and carried tools are above the left hand. While that hand aims the
-  teleport, task and tools fade and the status glides to the left, beside the arc; distance and zone stay readable (T-519, `XrAside`). The
+  and then glide after the view (`LazyFollow`). They are drawn in front of the boards at the hands and also make room: `FreePlace` moves them to the nearest free place beside these boards and the step's target, at 1 m/s at most, and back when their first place has been free for 1.5 seconds. The boards at the hands stand a little further out than the hands (`XrPlaces`). Task panel, status and carried tools are above the left hand. While that hand aims the
+  teleport, task and tools fade and the status glides beside the arc, with its left edge at most 40 degrees to the left of where the head points: distance and zone stay readable (T-519, `XrAside`). The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
   a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
   a game over the view stays black and the report stands in it.
@@ -288,7 +288,7 @@ are the artifacts `godot-quest-views-<part>` (kept for 7 days).
 - **Every station** (T-525): three more parts play a whole run each, with seeds that hold all 12 cases, the kiosk and three of the four emergencies between them. The play-through's bot does the steps with the rules' own calls. In front of each
   station, and at each step that needs a hand, the simulated headset stands where the bot's feet are and takes the view: from the approach, then with each tool that the station needs in the right hand, pointing at the target
   (`SimulatedRun.Tour.cs`). A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
-- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, if the hand's ray does not find the target of a step from four working spots, stretched out or drawn back to the body, if in a picture a board at a hand, the target or each other's box is in the way of the message or the prompt (`BoardCovers`, seen from both eyes), and if a picture is missing, nearly of one colour
+- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, if the hand's ray does not find the target of a step from four working spots, stretched out or drawn back to the body, if in a picture a board at a hand, the target or each other's box is in the way of the message or the prompt (`BoardCovers`, seen from both eyes), if one of them, or the status while the arc is thrown, is out of view, if a picture from an approach shows no prompt, and if a picture is missing, nearly of one colour
   for one of the eyes, or the same for both (`check-simulated`). Error lines after the game has closed its scene do not count, since Godot's OpenXR module reports what it leaves behind; a crash always counts.
 
 It runs the **Debug project on Linux with desktop OpenGL**. The Android package, OpenGL ES and the vendors plugin are not tested by it: `godot-quest.yml` checks what is in the package, and only a headset shows that it runs.
@@ -341,7 +341,7 @@ On a real headset **nothing** of this has been tried.
 
 | Part of 3.3.0 | In VR | Shown by |
 |---|---|---|
-| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; [a scripted run in VR](#the-view-without-a-headset) plays the first two steps of one station only |
+| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; [a scripted run in VR](#the-view-without-a-headset) plays the first two steps of one station with the hands; its tours show every station and check that the hand reaches the target of every step, while a bot does the steps |
 | All 7 weathers: sky, rain, snow, ash, wet ground, film on the equipment, volcano | yes | test: every weather in the headset's world |
 | Weather's questions, "it stops at this station" | yes | the desktop's rules and dialogs; the dialog boards have a test |
 | Thunderstorm with the van | yes; one stands in front of the van, and the jump of half an hour is a fade to black | test: all phases, the view does not move |

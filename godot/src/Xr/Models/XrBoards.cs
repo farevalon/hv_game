@@ -95,6 +95,9 @@ namespace HvGame.Xr
         /// <summary>The point the board stands around: the head, a little behind it.</summary>
         public (double X, double Y, double Z) At { get; private set; }
 
+        /// <summary>It does not glide just now.</summary>
+        public bool Resting => !_yawing && !_pitching;
+
         /// <summary>The next frame puts the board into its place at once.</summary>
         public void Reset() => _placed = false;
 
