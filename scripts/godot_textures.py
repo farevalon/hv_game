@@ -4,9 +4,10 @@ Usage::
 
     uv run python scripts/godot_textures.py HvGameVR.apk    # the artifact godot-quest-apk of godot-quest.yml
 
-Reads the headers of Godot's imported textures (``.ctex``, format "GST2", ``compressed_texture.cpp``). A texture that stays
-compressed in the graphics memory has a format of the Quest's chip (ETC2 or ASTC); one stored as PNG or WebP is small in the package
-but takes its full size, 3 or 4 bytes for each pixel, in the memory. Textures that the game paints while it starts are not in the package.
+Reads the headers of Godot's imported textures (``.ctex``, format "GST2", ``compressed_texture.cpp``). A texture that
+stays compressed in the graphics memory has a format of the Quest's chip (ETC2 or ASTC); one stored as PNG or WebP is
+small in the package but takes its full size, 3 or 4 bytes for each pixel, in the memory. Textures that the game paints
+while it starts are not in the package.
 Exit codes: 0 read; 1 no package or no textures in it.
 """
 
@@ -77,7 +78,9 @@ def main(argv: list[str]) -> int:
         return 1
     found = textures(Path(argv[0]))
     for t in found:
-        print(f"{t.bytes / 1024:7.0f} KiB  {t.width:4} x {t.height:<4}  {t.compressed or 'not compressed':14}  {t.name}")
+        print(
+            f"{t.bytes / 1024:7.0f} KiB  {t.width:4} x {t.height:<4}  {t.compressed or 'not compressed':14}  {t.name}"
+        )
     packed = [t for t in found if t.compressed]
     mib = 1024 * 1024
     print(

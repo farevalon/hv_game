@@ -1,5 +1,6 @@
-"""What the Quest 3 app has to draw (T-308): ``godot-draw-cost.yml`` and ``scripts/godot_textures.py``. The count itself is a Godot-runtime
-test (``godot/runtime_tests/DrawCostRuntimeTests.cs``)."""
+"""What the Quest 3 app has to draw (T-308): ``godot-draw-cost.yml`` and ``scripts/godot_textures.py``. The count
+itself is a Godot-runtime test (``godot/runtime_tests/DrawCostRuntimeTests.cs``).
+"""
 
 import importlib.util
 import json
