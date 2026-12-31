@@ -91,12 +91,12 @@ namespace HvGame.Player
         /// <summary>The silver of the reflective tape.</summary>
         public static ImageTexture Band => _band ??= Texture(WorkerPaint.BandWidth, 1, Image.Format.Rgba8, WorkerPaint.Band(), false);
 
-        /// <summary>The painted face; <paramref name="closed"/> eyes for the casualty.</summary>
+        /// <summary>The painted face with the plain back of the head beside it; <paramref name="closed"/> eyes for the casualty.</summary>
         public static ImageTexture Face(bool closed)
         {
             if (!Faces.TryGetValue(closed, out var face))
             {
-                Faces[closed] = face = Texture(WorkerPaint.Size, WorkerPaint.Size, Image.Format.Rgba8, WorkerPaint.Face(closed), false);
+                Faces[closed] = face = Texture(2 * WorkerPaint.Size, WorkerPaint.Size, Image.Format.Rgba8, WorkerPaint.Head(closed), false);
             }
             return face;
         }
@@ -160,7 +160,8 @@ namespace HvGame.Player
             {
                 return null;
             }
-            var refined = WorkerKit.Add(node.Name, WorkerShape.Refine(parts, onHead, isHand, unit), unit);
+            var refined = WorkerKit.Add(node.Name, WorkerShape.Refine(parts, onHead, isHand, unit), unit)
+                .Select(p => onHead && p.Name == WorkerShape.Skin ? WorkerShape.Turned(p, unit) : p).ToList();
             var mesh = new ArrayMesh();
             foreach (var part in refined)
             {
@@ -252,7 +253,7 @@ namespace HvGame.Player
             var scale = (float)(1 / (finish == WorkerFinish.Face ? WorkerPaint.FaceM : WorkerPaint.ClothM * (finish == WorkerFinish.Leather ? 0.5 : 1)));
             (m.Uv1Scale, m.Uv1Offset) = finish switch
             {
-                WorkerFinish.Face => (new Vector3(scale, scale, 1), new Vector3(0.5f, 0.5f + (float)WorkerPaint.FaceMiddleM * scale, 0)),
+                WorkerFinish.Face => (new Vector3(scale / 2, scale, 1), new Vector3(0.25f, 0.5f + (float)WorkerPaint.FaceMiddleM * scale, 0)) /* the left half of Head */,
                 WorkerFinish.Reflective => (Vector3.One, Vector3.Zero),
                 _ => (new Vector3(scale, scale, 1), Vector3.Zero),
             };

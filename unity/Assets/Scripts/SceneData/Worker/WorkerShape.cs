@@ -49,7 +49,7 @@ namespace HvGame.SceneData
 
         /// <summary>
         /// The head's skin with its back on the other half of <see cref="WorkerPaint.Head"/> (T-478): the face is laid on from the front, right through the head, and its mouth
-        /// would show on the neck. A deliberate difference from version 3. Points on the border get a second one, so that no triangle spans both halves.
+        /// would show on the neck. The same as version 3's since 3.3.1 (T-480). Points on the border get a second one, so that no triangle spans both halves.
         /// </summary>
         public static WorkerMesh.Refined Turned(WorkerMesh.Refined skin, float unit)
         {

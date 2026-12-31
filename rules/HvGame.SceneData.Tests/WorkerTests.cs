@@ -264,15 +264,23 @@ namespace HvGame.SceneData.Tests
             Assert.That(over[9], Is.EqualTo(188), "half the light, not half the number");
         }
 
-        /// <summary>T-478: version 3 lays the face right through the head, so that its mouth shows on the neck. Here every triangle belongs to one half of the picture.</summary>
+        /// <summary>
+        /// T-478, T-480: the face was laid right through the head, so that its mouth showed on the neck. Every triangle belongs to one half of the picture. Until 3.3.0 only
+        /// here; since 3.3.1 version 3 does the same, point by point.
+        /// </summary>
         [Test]
         public void TheBackOfTheHeadHasNoFace()
         {
             var plain = Ours("Worker_Head").Single(p => p.Name == WorkerShape.Skin);
             var head = WorkerShape.Turned(plain, Glb.Unit);
+            var theirs = Three.WorkerShape.Turned(Theirs("Worker_Head").Single(p => p.Name == WorkerShape.Skin), Glb.Unit);
+            Assert.That(theirs.Index, Is.EqualTo(head.Index));
+            Assert.That(theirs.Coarser.Select(c => c.Index), Is.EqualTo(head.Coarser.Select(c => c.Index)));
+            Assert.That(theirs.Uv.Zip(head.Uv, (a, b) => (a - b).Length()).Max(), Is.LessThan(Near));
             const int size = WorkerPaint.Size;
             foreach (var closed in new[] { false, true })
             {
+                Assert.That(WorkerPaint.Head(closed), Is.EqualTo(Three.WorkerPaint.Head(closed)));
                 var picture = WorkerPaint.Over(WorkerPaint.Head(closed), 0xb99c79);
                 byte[] Half(byte[] all, int first) => Enumerable.Range(0, size).SelectMany(row => all.Skip(4 * (2 * row * size + first)).Take(4 * size)).ToArray();
                 Assert.That(Half(WorkerPaint.Head(closed), 0), Is.EqualTo(Three.WorkerPaint.Face(closed)), "the face itself is version 3's");
