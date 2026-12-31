@@ -236,12 +236,16 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
   on four boards (`XrBoards`: sizes and distances; as fine as the display). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
-  and then glide after the view (`LazyFollow`). Task panel, status and carried tools are above the left hand. The
+  and then glide after the view (`LazyFollow`). They are drawn in front of the boards at the hands and also make room: `FreePlace` moves them to the nearest free place beside these boards and the step's target, at 1 m/s at most, and back when their first place has been free for 1.5 seconds. The boards at the hands stand a little further out than the hands (`XrPlaces`). Task panel, status and carried tools are above the left hand. While that hand aims the
+  teleport, task and tools fade and the status glides beside the arc, with its left edge at most 40 degrees to the left of where the head points: distance and zone stay readable unless one looks steeply down (T-519, `XrAside`). The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
   a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
   a game over the view stays black and the report stands in it.
+- **The cone above a target** never looks wider than 7 degrees and goes while the hand aims at the target, which has its outline then (T-520, `XrCone`). The desktop's cone keeps its size.
 - **Tools by hand.** Point the right hand at a tool on the left hand's board and press the trigger. The trigger never
   reaches through that board.
+- **Tools in the hand** point where the ray does and lie in the hand as in the desktop's first person, but at their real size. So the insulating cover and the ladders hang below the ray, held by their upper edge, and the
+  insulated screwdriver leans forwards (T-529, `XrTools`).
 - **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose. The
   tool in hand is in the right one and points where the ray does.
 - **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
@@ -267,6 +271,39 @@ only, the game and the rules (with a minimum size), the current pool, and a mani
 build) does not hit: `dotnet publish` with the exporter's arguments for `android-arm64` passes with the rules
 referenced unchanged (checked 2026-12-28).
 
+## The view without a headset
+
+`.github/workflows/godot-quest-simulated.yml` (T-425) plays the beginning of a run in a simulated headset, on GitHub only. It starts when the VR part or the game's code that it uses changes, or by hand. Five parts run side by side. Their pictures
+are the artifacts `godot-quest-views-<part>` (kept for 7 days).
+
+- **OpenXR** runs for real, on [Monado][monado] 25.0, the open OpenXR runtime, from the packages of Ubuntu 26.04. `XR_RUNTIME_JSON` names it for the OpenXR loader ([Monado: getting started][monado-start]); Godot passes it its OpenGL
+  context ([Godot 4.8: source][godot-gl]).
+- **Head and hands** come from Monado's [remote driver][remote] (`P_OVERRIDE_ACTIVE_CONFIG=remote`), which takes their places, trigger and sticks over a local connection. They reach the game through OpenXR and Godot's action map, with
+  the bindings of the Touch controllers: Monado offers its simulated controllers under that profile too ([Monado: source][monado-touch]).
+- **No display:** Monado's null compositor (`XRT_COMPOSITOR_NULL=1`) takes the pictures and shows none. So the run reads back what the game has drawn for the left eye. Mesa's software drivers draw it, OpenGL for the game and
+  Vulkan for Monado, which share the pictures' memory (`GL_EXT_memory_object_fd`; [Mesa: features][mesa]).
+- **The script** is `godot/runtime_tests/simulated/SimulatedRun.cs`. The app does not contain it: only the Debug build of the project compiles that folder, and its scene is written in the job (`scripts/godot_quest.py prepare --simulated`).
+  It presses Start with the right hand's ray, teleports to the first station (seed 7, C01), answers the question on the board, sets up the barrier with the trigger, looks at the board above the left hand and opens the pause
+  screen with the menu button.
+- **Every station** (T-525): three more parts play a whole run each, with seeds that hold all 12 cases, the kiosk and three of the four emergencies between them. The play-through's bot does the steps with the rules' own calls. In front of each
+  station, and at each step that needs a hand, the simulated headset stands where the bot's feet are and takes the view: from the approach, then with each tool that the station needs in the right hand, pointing at the target
+  (`SimulatedRun.Tour.cs`). A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
+- **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, if the hand's ray does not find the target of a step from four working spots, stretched out or drawn back to the body, if in a picture a board at a hand, the target or each other's box is in the way of the message or the prompt (`BoardCovers`, seen from both eyes), if one of them, or the status while the arc is thrown, is out of view, if a picture from an approach shows no prompt, and if a picture is missing, nearly of one colour
+  for one of the eyes, or the same for both (`check-simulated`). Error lines after the game has closed its scene do not count, since Godot's OpenXR module reports what it leaves behind; a crash always counts.
+
+It runs the **Debug project on Linux with desktop OpenGL**. The Android package, OpenGL ES and the vendors plugin are not tested by it: `godot-quest.yml` checks what is in the package, and only a headset shows that it runs.
+
+What it does **not** show: speed (about one picture a second here), comfort, vibration, the Quest's own system (boundary, taking the headset off), foveation, smooth edges (the software driver has none for two eyes at once), the
+sharpness of text (1440 x 1080 pixels for each eye instead of up to 2016 x 2112), and how the hands lie in the controllers. Monado gives one pose for grip and aim, while the Touch controllers' grip is tilted against the aim. That is why the wrists point
+up in these pictures.
+
+[monado]: https://monado.freedesktop.org/
+[remote]: https://monado.pages.freedesktop.org/monado/howto-remote-driver.html
+[monado-start]: https://monado.freedesktop.org/getting-started.html
+[monado-touch]: https://gitlab.freedesktop.org/monado/monado/-/blob/v25.0.0/src/xrt/auxiliary/vive/vive_bindings.c
+[mesa]: https://gitlab.freedesktop.org/mesa/mesa/-/blob/mesa-26.2.4/docs/features.txt
+[godot-gl]: https://github.com/godotengine/godot/blob/4.8-stable/modules/openxr/extensions/platform/openxr_opengl_extension.cpp
+
 ## The picture
 
 The Quest 3 has more room than the headsets the app was begun for. Values are in `XrHeadset` and `godot/quest/settings.cfg`. **None is measured yet**: they are documented or
@@ -282,11 +319,75 @@ chosen, and T-461 and T-308 confirm or lower them.
 | Surfaces | relief on medium, also varying gloss on high; the textures have at most 1024 pixels | as on the desktop |
 | Rain, snow, ash | 5000 drops or flakes on medium, 9000 on high, 2200 on low | as on the desktop |
 | Text | at least about one degree | above Meta's smallest readable size, 14sp or 0.88 degrees ([Meta: design requirements][design]) |
+| Boards at the hands, in play | drawn 18 times a second at 72 pictures a second (every fourth), but a new warning or message at once | their texts change slowly; in the frames between them the old picture stays. They follow the hands in every frame |
 | Boards | 24 to 26 pixels per degree | the display has 25 ([Meta: compare devices][devices]) |
-| Thermographic camera | 18 pictures a second | as often as its board is drawn, which saves three of four drawings of the site |
+| Thermographic camera | 18 pictures a second at 72 (every fourth), never in the frame of the left hand's board | saves three of four drawings of the site; if a warning needs the frame, the camera's picture comes one frame later |
 
-Meta names 200 to 1000 draw calls (the fewer, the more the game calculates) and 1.3 to 1.8 million triangles a picture for the Quest 3 ([Meta: performance][perf]). How many
-the game has in the headset is part of T-308.
+### How much is drawn
+
+**Counted, not measured** (T-308). A test counts from the scene what Godot draws for each view. How long the headset needs for it is open until the first try (T-461).
+
+| In one picture, medium | Meta for the Quest 3 | From the start and each station's approach | Anywhere inside the fence |
+|---|---|---|---|
+| Draw calls, no dialog open | 200 to 300 if the game calculates much, 400 to 600 medium, 700 to 1000 little ([Meta: performance][perf], page of 2024-10-30) | 345 | **393** |
+| Draw calls, inventory open | same | 439 | 487 |
+| Triangles | 1.3 to 1.8 million (same page); another page: "50,000 static triangles per-eye per-view is a conservative target" ([Meta: Android development][mobile]) | 453,000 | 519,000 |
+
+- **Draw calls**: below Meta's range for a medium game and inside this project's own budget of 400, with 7 to spare. The worst place is near the fence's corner at x -8, z -8 (metres), looking over the whole site in ash during an emergency.
+  Before two changes, both only in the headset, it was 452: the board above the left hand and the thermographic camera's picture could be drawn in the same frame, and the film of ash or snow was still drawn on stations that are wiped
+  clean, where nothing of it can be seen. It comes back as soon as the weather or the rules want it.
+- **Triangles**: about 40 % of the lower end of the first figure, but about ten times the second, which does not say for which headset it is. The largest parts of the 519,000: the thermographic camera's own picture 131,000 (every fourth picture),
+  the film of ash 115,000, the equipment of the site 117,000 (two joined meshes alone 66,000), the casualty of C10 32,000, falling ash 17,000.
+
+The table is for medium, as the app starts. In each field: draw calls from the station's approach towards the station / in the worst of 16 directions, the most of any moment: before the first step, after each step, in the emergency and with all
+stations finished, because signs, padlocks, earth leads and covers appear with the steps. The last row is the worst of a grid of places every 2 m, 16 directions each, in the emergency and with all stations finished. Six routes were
+counted, together with all stations and all emergencies. There are many more, so another route may need a little more.
+
+| View | Normal | Heavy rain | Thunderstorm | Snow | Ash | All together, at most | Triangles, all together |
+|---|---|---|---|---|---|---|---|
+| Start | 136 / 183 | 137 / 184 | 145 / 186 | 147 / 208 | 158 / 225 | 345 | 453,000 |
+| C01, `cabinet_24kv` | 47 / 152 | 48 / 153 | 51 / 161 | 52 / 173 | 57 / 184 | 304 | 421,000 |
+| C02, `disconnector` | 63 / 138 | 64 / 139 | 57 / 147 | 66 / 150 | 67 / 163 | 283 | 346,000 |
+| C03, `ct_vt` | 38 / 128 | 39 / 129 | 41 / 137 | 45 / 141 | 49 / 149 | 269 | 330,000 |
+| C04, `switchgear_ppe` | 47 / 135 | 48 / 136 | 50 / 144 | 54 / 148 | 54 / 153 | 273 | 319,000 |
+| C05, `lv_panel_460` | 42 / 114 | 43 / 115 | 45 / 123 | 47 / 124 | 49 / 135 | 255 | 320,000 |
+| C06, `ir_panel` | 46 / 163 | 47 / 164 | 50 / 166 | 49 / 190 | 50 / 203 | 323 | 428,000 |
+| C07, `switchgear_bay` | 54 / 163 | 55 / 164 | 57 / 167 | 61 / 190 | 66 / 203 | 323 | 428,000 |
+| C08, `tester_bay` | 47 / 144 | 48 / 145 | 50 / 149 | 55 / 167 | 56 / 178 | 298 | 422,000 |
+| C09, `operating_area` | 71 / 163 | 72 / 164 | 66 / 172 | 74 / 185 | 75 / 200 | 320 | 435,000 |
+| C10, `victim` | 67 / 160 | 68 / 161 | 71 / 163 | 72 / 187 | 74 / 205 | 325 | 440,000 |
+| C11, `fire_cabinet` | 56 / 167 | 57 / 168 | 59 / 171 | 65 / 193 | 66 / 210 | 330 | 450,000 |
+| C12, `ir_disconnector` | 55 / 167 | 56 / 168 | 58 / 170 | 63 / 193 | 66 / 210 | 330 | 438,000 |
+| Kiosk in an emergency, `control_room` | 96 / 183 | 97 / 184 | 99 / 186 | 108 / 208 | 111 / 225 | 345 | 452,000 |
+| **Anywhere inside the fence** | 230 | 231 | 239 | 257 | 273 | **393** | 519,000 |
+
+- **All together** adds to the worst direction and the worst weather what can come in the same picture: hands, tool, ray, cues and the boards' faces (15 draw calls), and the dearer one of two that are never drawn in the same
+  picture (`XrTurns`): the boards (counted with 105: the left hand's with a full belt 84, a new message 5, the camera's board 12), or the thermographic camera's own picture of the site (up to 47 draw calls, and 20 for a new message and the
+  camera's board). Each comes in every fourth picture. *Guide me* is on.
+  Haze and extreme heat draw no more than normal weather.
+- **An open dialog** comes on top: the inventory 94 draw calls, the pause screen 56; the others were not measured. The rules stand still then.
+- **Low** saves pixels, not draw calls: at most 343 from the approaches. **High** has at most 530 and 729,000 triangles anywhere, because of the live shadows.
+- **Both eyes** are one draw call (multiview), so the table is not doubled; the chip works on each triangle once for each eye. What is left out is decided once with the view of both eyes, 110 x 96 degrees ([Meta: compare devices][devices]).
+  If the draw calls in the log's `[Speed]` lines are about twice these numbers, multiview does not work.
+- **What costs most in the worst view**: the boards (105), the equipment of the site without its film (50), and the film of ash (45, of it 6 on the station that is being wiped just then).
+
+How far it can be trusted: where CI has a renderer (Mesa's software OpenGL), 777 views were counted and drawn: the start and every station of seven routes in four directions and the camera's picture, with nothing done, in the emergency and with all
+stations finished, in all five weathers. 728 were equal, the others one or two draw calls apart (24 of them counted too low). All together that is less than 0.02 % of the draw calls and of the triangles; in one single view it was 10 % of the
+triangles, since the falling ash (17,000) was not drawn in that frame, in all others at most 0.6 %. The places of the grid were counted only. That is one eye on a PC driver. Two things are different on the
+Quest, both from Godot's source: it leaves out the depth pass before the picture on this chip, which its counters do not show either, and it draws both eyes at once.
+
+What a count cannot show is **how often a pixel is painted over**. Meta: "Keep alpha blended transparency to a minimum", "Avoid overlapping alpha-blended geometry (for example, dense particle effects)", and "Alpha-testing incurs a high
+performance overhead" ([Meta: Android development][mobile]). In ash up to 151 of the 273 draw calls of the world are see-through: the film, the falling ash, the fence, signs' texts and *Guide me*. If a weather judders in the headset, look there first,
+not at the draw calls. On shadows Meta says "No shadow buffers, reflections, multi-camera setups" (same page) and that dynamic shadows "can have a huge impact on performance" ([Meta: art direction][art]): medium and low have none. The
+thermographic camera and the boards are such further cameras; in play they are drawn only every fourth picture. On smooth edges see the table above.
+
+**Textures**: 12 MiB from files. The 18 of the equipment and the ground are compressed for the headset (ETC2, not ASTC). Two for the hazard stripes and one for the toolbox are not, 2 MiB together. The game paints another 15 MiB while it starts, not
+compressed (sky 6, plants 4, volcano 2). The boards need 23 MiB and the picture of the shadows on the ground 16 MiB. Meta names no limit for this. `scripts/godot_textures.py <apk>` lists what is in the package; 17 more pictures in it
+are never loaded.
+
+The count is `DrawCostRuntimeTests`, with the other tests in `godot.yml`. It fails if a view needs more than the project's **budget of 400 draw calls or 1.3 million triangles**, everything together, without a dialog. The budget is ours, not a limit
+of Meta's: the lower ends of Meta's medium range and of its triangles. The game has rules and a few rays but no moving bodies, so it does not calculate more than a medium one. With a reason written here it may be raised, to at most 600 and
+1.8 million, the upper ends; high, the player's own choice, may use them already. `godot-draw-cost.yml` compares with the renderer and keeps all numbers as the artifact `godot-draw-cost`.
 
 [perf]: https://developers.meta.com/horizon/documentation/unity/unity-perf/
 [scale]: https://developers.meta.com/horizon/essentials/render-scale
@@ -296,6 +397,8 @@ the game has in the headset is part of T-308.
 [msaa]: https://developers.meta.com/horizon/documentation/native/android/mobile-msaa-analysis/
 [design]: https://developers.meta.com/horizon/documentation/android-apps/design-requirements
 [devices]: https://developers.meta.com/horizon/resources/compare-devices/
+[mobile]: https://developers.meta.com/vr/documentation/unity/unity-mobile-performance-intro/
+[art]: https://developers.meta.com/vr/documentation/native/android/po-art-direction/
 
 ## What of 3.3.0 is in the app
 
@@ -304,7 +407,7 @@ On a real headset **nothing** of this has been tried.
 
 | Part of 3.3.0 | In VR | Shown by |
 |---|---|---|
-| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; no scripted run plays them in VR (T-425) |
+| All 12 cases, 4 emergencies, report | yes; the app draws from all of them, the desktop game from 6 cases and 2 emergencies unless it is started with `--release=` | rules and stations are the desktop's, with their tests; [a scripted run in VR](#the-view-without-a-headset) plays the first two steps of one station with the hands; its tours show every station and check that the hand reaches the target of every step, while a bot does the steps |
 | All 7 weathers: sky, rain, snow, ash, wet ground, film on the equipment, volcano | yes | test: every weather in the headset's world |
 | Weather's questions, "it stops at this station" | yes | the desktop's rules and dialogs; the dialog boards have a test |
 | Thunderstorm with the van | yes; one stands in front of the van, and the jump of half an hour is a fade to black | test: all phases, the view does not move |
@@ -323,7 +426,7 @@ On a real headset **nothing** of this has been tried.
 
 ## First try with the headset (T-461)
 
-Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 are the most important ones, so stop after them if you like and do the rest on another day. **Stop at once if you feel unwell**, and note the step.
+This try is done by the person who has a Quest 3; the maintainer has none and hands over the app (2026-12-31). Plan about an hour. That is an estimate; nobody has done it yet. Steps 1 to 11 are the most important ones, so stop after them if you like and do the rest on another day. **Stop at once if you feel unwell**, and note the step.
 
 ### Before you start
 
@@ -363,7 +466,7 @@ Note **yes**, **no** or a word for each line.
 | 2 | Look at the start screen | the smallest text can be read without leaning forward; edges are smooth, also at the side |
 | 3 | Look at your hands | gloves and controllers lie together; the ray comes out of the right hand |
 | 4 | Choose **Normal weather**, then point at **Start** and pull the trigger | the ray hits what you mean |
-| 5 | Take two steps, then push the left stick forward and let go | you walk; you jump to the ring |
+| 5 | Take two steps, then push the left stick forward and let go | you walk; you jump to the ring. Could you read the distance while aiming close to your feet? |
 | 6 | Right stick left and right, five times | the turn is comfortable; 30° or 45°? (press the stick to change) |
 | 7 | Turn your head fast, look at the fence and at the far towers | nothing judders, tears or flickers |
 | 8 | **X**, take a tool and gloves, close; point at the left hand and pull the trigger | the tool is in the hand and lies right; both boards can be read |

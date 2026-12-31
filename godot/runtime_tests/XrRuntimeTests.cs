@@ -458,6 +458,19 @@ namespace HvGame.RuntimeTests
             NoKeys(screen);
         }
 
+        /// <summary>T-527: C11's briefing sends the player to the inventory, and in a storm the weather's line to the van.</summary>
+        [TestCase]
+        public async Task TheBriefingNamesTheButtonsToo()
+        {
+            var (world, ui, screen) = await Panels(30, null);
+            AssertThat(world.Run.Game.Kase!.Id).IsEqual("C11");
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            await RuntimeWorld.Frames(3);
+            AssertThat(ui.Tasks.Briefing.Text.Contains("(X)")).IsTrue();
+            NoKeys(screen);
+        }
+
         [TestCase]
         public async Task TheDialogsOfARunNameTheButtonsToo()
         {
@@ -498,12 +511,6 @@ namespace HvGame.RuntimeTests
         {
             var (main, _, rig) = await Headset();
             var (world, game, screen) = (main.World!, main.World!.Run.Game, rig.Screen!);
-            int Layer(Node under, string name)
-            {
-                var part = under.FindChild(name, true, false) as GeometryInstance3D;
-                AssertThat(part != null).OverrideFailureMessage($"no {name}").IsTrue();
-                return part!.MaterialOverride.RenderPriority;
-            }
             await RuntimeWorld.Frames(2);
             AssertThat(Layer(rig, "Laser")).IsLess(Layer(rig, "Shade")); // in play the shade covers all
             AssertThat(Layer(screen.View, "Face")).IsLess(Layer(rig, "Shade"));
@@ -617,7 +624,7 @@ namespace HvGame.RuntimeTests
             button.Pressed += () => clicks++;
             board.Take(button);
             await RuntimeWorld.Add(board);
-            board.Show(true);
+            board.Show(true, due: true);
             await RuntimeWorld.Frames(3);
             var on = new Transform3D(Basis.Identity, new Vector3(0, 0, 1));
             var beside = new Transform3D(Basis.Identity, new Vector3(5, 0, 1));
@@ -655,6 +662,151 @@ namespace HvGame.RuntimeTests
                 AssertThat(screen.OnHand(ray)?.Slot ?? 0).IsEqual(slot);
             }
             AssertThat(screen.OnHand(head.LookingAt(new Vector3(5, 1.6f, -5), Vector3.Up)) == null).IsTrue();
+        }
+
+        [TestCase]
+        public async Task TheLeftHandsBoardMakesWayWhileTheArcIsThrown()
+        {
+            var (world, ui, screen) = await Panels();
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            var hand = new Transform3D(Basis.Identity, new Vector3(-0.24f, 1.2f, -0.38f));
+            void Place(double dt) => screen.Place(dt, head, hand, null, false);
+            Place(0.01);
+            await RuntimeWorld.Frames(4); // the layout
+            var hud = ui.LayerOf(UiLayer.Hud);
+            var at = screen.Hand.GlobalPosition;
+
+            screen.Throwing = true;
+            Place(0.014);
+            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.01f); // it glides
+            var last = screen.Hand.GlobalPosition;
+            for (var i = 0; i < 30; i++)
+            {
+                Place(0.014);
+                AssertThat(screen.Hand.GlobalPosition.DistanceTo(last)).IsLess(0.03f);
+                last = screen.Hand.GlobalPosition;
+            }
+            // The whole status is seen, and it is beside the way that the arc takes.
+            var (beside, above) = BoardCovers.Farthest(screen.Hand, screen.Status, head);
+            AssertThat(beside).IsLess(XrAside.MostLeftDeg + 0.5);
+            AssertThat(above).IsLess(BoardCovers.MostAbove);
+            var right = head.AffineInverse() * screen.Hand.At(hud.GetGlobalRect().End);
+            AssertThat(Mathf.RadToDeg(Mathf.Atan2(-right.X, -right.Z))).IsGreater(10f);
+            AssertThat(ui.Tasks.Modulate.A + screen.Belt.Modulate.A).IsEqual(0f);
+            AssertThat(hud.IsVisibleInTree() && screen.Hand.Visible && hud.Modulate.A == 1).IsTrue(); // the distance and the zone stay
+            var ray = new Transform3D(Basis.Identity, head.Origin).LookingAt(screen.Hand.At(ui.Tasks.GetGlobalRect().GetCenter()), Vector3.Up);
+            AssertThat(screen.OnHand(ray) == null).IsTrue(); // what is not there stops no ray
+
+            screen.Throwing = false;
+            for (var i = 0; i < 30; i++)
+            {
+                Place(0.014);
+            }
+            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
+            AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
+        }
+
+        /// <summary>T-530: a hand comes in front of a long message and the prompt.</summary>
+        [TestCase]
+        public async Task NoBoardAtAHandHidesTheMessageOrThePrompt()
+        {
+            var (_, ui, screen) = await Panels();
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            ui.SetProcess(false); // it would show the run's own message and nothing aimed at
+            ui.Message.Show(new MessageLog().Add(
+                "Thunderstorm: stop the work. Go to the closed van at the gate now, keep away from masts and wires, and wait there until it is over.", "warning", 5, 1));
+            ui.AimHelp.Show(AimModel.Of(ui.Flow.Game, false, null, true, 0, 0));
+            void Place(float x, float y) => screen.Place(0.014, head, new Transform3D(Basis.Identity, new Vector3(x, y, -0.4f)),
+                new Transform3D(Basis.Identity, new Vector3(0.22f, 1.25f, -0.4f)), false);
+            Place(-0.5f, 1.0f);
+            await RuntimeWorld.Frames(4); // the layout
+            AssertThat(BoardCovers.Shown(screen).Count).IsEqual(2);
+            var last = screen.View.GlobalPosition;
+            var moved = 0f;
+            for (var i = 0; i <= 200; i++)
+            {
+                Place(Mathf.Lerp(-0.5f, -0.1f, Mathf.Min(1, i / 100f)), Mathf.Lerp(1.0f, 1.2f, Mathf.Min(1, i / 100f)));
+                AssertThat(screen.View.GlobalPosition.DistanceTo(last)).IsLess(0.02f); // it glides
+                moved += screen.View.GlobalPosition.DistanceTo(last);
+                last = screen.View.GlobalPosition;
+            }
+            AssertThat(moved).IsGreater(0.05f);
+            AssertThat(screen.Settled).IsTrue();
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
+            AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Hand, "Face")); // and on the way they are in front
+            AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Finder, "Face"));
+
+            // The longest text of the pool still leaves the prompt its place.
+            ui.Message.Show(new MessageLog().Add(RuntimeWorld.Pool().Cases.Select(c => $"{c.Title}: {c.Briefing}").MaxBy(t => t.Length)!, "info", 5, 1));
+            await RuntimeWorld.Frames(3);
+            AssertThat(screen.Boxes.Message.GetGlobalRect().Intersects(screen.Boxes.Prompt.GetGlobalRect())).IsFalse();
+            ui.Message.Show(new MessageLog().Add("Equipment complete.", "success", 2, 1));
+            await RuntimeWorld.Frames(3);
+            for (var i = 0; i < 300; i++)
+            {
+                Place(-0.1f, 1.2f);
+            }
+
+            var target = screen.View.At(screen.Boxes.Prompt.GetGlobalRect().GetCenter());
+            screen.Target = target;
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("prompt and the target");
+            for (var i = 0; i < 100; i++)
+            {
+                Place(-0.1f, 1.2f);
+            }
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
+        }
+
+        [TestCase]
+        public async Task TheStickTellsTheBoardToMakeWay()
+        {
+            var (_, _, rig) = await Headset();
+            AssertThat(rig.Screen!.Throwing).IsFalse();
+            rig.Input = () => new XrInput { LeftStick = (0, 1) };
+            AssertThat(await RuntimeWorld.Until(() => rig.Screen.Throwing, 10)).IsTrue();
+            rig.Input = () => default;
+            AssertThat(await RuntimeWorld.Until(() => !rig.Screen.Throwing, 10)).IsTrue();
+        }
+
+        /// <summary>T-520: at C01's barrier, which is on the ground right in front of the player.</summary>
+        [TestCase]
+        public async Task TheConeStaysSmallAndGoesWhenTheHandAimsAtTheTarget()
+        {
+            var pool = RuntimeWorld.Pool();
+            var world = AutoFree(WorldRoot.Build(RunPlan.For(pool, new[] { pool.Cases.Single(c => c.Id == "C01") }, null, 1), headset: true))!;
+            var (game, rig) = (world.Run.Game, world.Headset!);
+            rig.Input = () => default;
+            rig.Camera.Position = new Vector3(0, 1.65f, 0);
+            await RuntimeWorld.Add(world);
+            var ui = new UiRoot();
+            var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!;
+            await RuntimeWorld.Add(screen);
+            ui.Attach(game, 1, null, new UserSettings(new XrSettings(new MemorySettingsStore())));
+            world.Connect(ui);
+            ui.Flow!.Start();
+            world.Actions.PlaceAt(world.Run.RouteStations[0]!);
+            rig.Recentre(); // the head over the feet
+            await RuntimeWorld.Frames(HeadTrack.SettleFrames + 4);
+            game.Answer(((HvGame.Rules.ChooseStep)game.Step!).Answer);
+            game.CloseQuestion();
+            var cone = world.Cues!.Cone;
+            AssertThat(await RuntimeWorld.Until(() => cone.Visible, 60)).IsTrue();
+            var target = ((HvGame.Rules.InteractStep)game.Step!).Target;
+            var place = game.Station!.Targets[target];
+            var eyes = rig.Camera.GlobalPosition;
+            var degrees = 2 * Mathf.RadToDeg(Mathf.Atan(cone.Scale.X * (float)RouteCues.ConeRadiusM / eyes.DistanceTo(cone.GlobalPosition)));
+            AssertThat(degrees).IsBetween(3f, (float)XrCone.LargestDeg + 1.5f); // nearer to the tip than the whole cone's middle
+            AssertThat(cone.GlobalPosition.Y - cone.Scale.Y * (float)RouteCues.ConeHeightM / 2 - (float)place.Y).IsBetween(0.2f, 0.4f); // the tip above the target
+
+            var area = RuntimeWorld.All<AimArea>(world).First(a => a.Hit?.Target == target);
+            var middle = RuntimeWorld.All<CollisionShape3D>(area)[0].GlobalPosition;
+            rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, eyes + new Vector3(0, -0.3f, 0)).LookingAt(middle, Vector3.Forward);
+            AssertThat(await RuntimeWorld.Until(() => rig.AimedHit?.Target == target, 60)).IsTrue();
+            AssertThat(await RuntimeWorld.Until(() => !cone.Visible, 120)).IsTrue();
         }
 
         [TestCase]
@@ -750,18 +902,25 @@ namespace HvGame.RuntimeTests
         [AfterTest]
         public void TheOtherTestsAreOnTheDesktop() => Wording.InHeadset = false;
 
-        private static async Task<(WorldRoot World, UiRoot Ui, XrScreen Screen)> Panels()
+        private static async Task<(WorldRoot World, UiRoot Ui, XrScreen Screen)> Panels(int seed = 42, string? release = "v2.0")
         {
-            var world = AutoFree(WorldRoot.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), 42, "v2.0"), headset: true))!;
+            var world = AutoFree(WorldRoot.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), seed, release), headset: true))!;
             world.Headset!.Input = () => default;
             await RuntimeWorld.Add(world);
             var ui = new UiRoot();
             var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!; // the rig does not know it: the test places the boards
             await RuntimeWorld.Add(screen);
-            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore())));
+            ui.Attach(world.Run.Game, seed, release, new UserSettings(new XrSettings(new MemorySettingsStore())));
             world.Connect(ui);
             await RuntimeWorld.Frames(3);
             return (world, ui, screen);
+        }
+
+        private static int Layer(Node under, string name)
+        {
+            var part = under.FindChild(name, true, false) as GeometryInstance3D;
+            AssertThat(part != null).OverrideFailureMessage($"no {name}").IsTrue();
+            return part!.MaterialOverride.RenderPriority;
         }
 
         private static void Open(UiRoot ui, Dialog dialog)
@@ -781,7 +940,7 @@ namespace HvGame.RuntimeTests
         /// <summary>No label or button that can be seen names a key, the mouse or the window.</summary>
         private static void NoKeys(Node root)
         {
-            var desktop = new System.Text.RegularExpressions.Regex(@"\bEsc\b|\bF11\b|[Mm]ouse|[Ww]heel|[Cc]lick|\([EIT]\)|\b1-9\b|[Ff]ull screen|^[EIQTVCM]$");
+            var desktop = new System.Text.RegularExpressions.Regex(@"\bEsc\b|\bF11\b|[Mm]ouse|[Ww]heel|[Cc]lick|\([EIT]\)|\b1-9\b|[Ff]ull screen|\b[Pp]ress [EIC]\b|^[EIQTVCM]$");
             foreach (var control in RuntimeWorld.All<Control>(root))
             {
                 var text = control is Label label ? label.Text : control is Button button ? button.Text : "";

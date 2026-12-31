@@ -19,7 +19,6 @@ namespace HvGame.Xr
         private BoardPlan _plan;
         private Vector2 _pointer = new(-1, -1);
         private bool _held, _pressed; // the hand's button; the button the panel knows of
-        private int _frame;
 
         /// <summary>The parent of the controls, as large as the board.</summary>
         public Control Host { get; } = new() { Name = "Host", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -27,7 +26,7 @@ namespace HvGame.Xr
         /// <summary>The empty board of <paramref name="plan"/>; <paramref name="layer"/>: what it lies over (<see cref="XrBoards.ShadeLayer"/>).</summary>
         public static XrBoard Of(string name, BoardPlan plan, int layer, Theme? theme)
         {
-            var board = new XrBoard { Name = name, Visible = false, _plan = plan, _frame = layer };
+            var board = new XrBoard { Name = name, Visible = false, _plan = plan };
             var view = board._view;
             view.Size = new Vector2I(Mathf.RoundToInt(plan.UnitsX * XrBoards.Sharpness), Mathf.RoundToInt(plan.UnitsY * XrBoards.Sharpness));
             view.Size2DOverride = new Vector2I(plan.UnitsX, plan.UnitsY);
@@ -47,6 +46,7 @@ namespace HvGame.Xr
                     Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                     AlbedoTexture = view.GetTexture(),
                     TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
+                    TextureRepeat = false, // else the lowest line of the picture shows at the upper edge as well
                     NoDepthTest = true,
                     RenderPriority = layer,
                     DisableFog = true,
@@ -65,13 +65,12 @@ namespace HvGame.Xr
             return part;
         }
 
-        /// <summary>Shows or hides the board; a <paramref name="lively"/> one is drawn on every frame.</summary>
-        public void Show(bool visible, bool lively = false)
+        /// <summary>Shows or hides the board; its picture is drawn in this frame only if it is <paramref name="due"/> (<see cref="XrTurns"/>).</summary>
+        public void Show(bool visible, bool due)
         {
             Visible = visible;
-            _view.RenderTargetUpdateMode = !visible ? SubViewport.UpdateMode.Disabled
-                : lively ? SubViewport.UpdateMode.Always
-                : _frame++ % XrBoards.PlayFrames == 0 ? SubViewport.UpdateMode.Once : _view.RenderTargetUpdateMode;
+            // Never read the mode back: the node still says "once" after the picture was drawn, and to set it again draws it again.
+            _view.RenderTargetUpdateMode = visible && due ? SubViewport.UpdateMode.Once : SubViewport.UpdateMode.Disabled;
         }
 
         /// <summary>Stands at <paramref name="at"/> with its front to <paramref name="eyes"/>.</summary>
@@ -98,6 +97,16 @@ namespace HvGame.Xr
             if (anew || Mathf.Abs(Mathf.AngleDifference(yaw, Mathf.Atan2(-to.X, -to.Z))) > Mathf.DegToRad(XrBoards.LostDeg))
             {
                 Face(head.Origin + new Basis(Vector3.Up, yaw) * new Vector3(0, -0.1f, -(float)distance), head.Origin);
+            }
+        }
+
+        /// <summary>Where it stands, for the pure code.</summary>
+        public Pane Pane
+        {
+            get
+            {
+                var (at, right, up) = (GlobalPosition, GlobalBasis.X, GlobalBasis.Y);
+                return new(_plan, new(at.X, at.Y, at.Z), new(right.X, right.Y, right.Z), new(up.X, up.Y, up.Z));
             }
         }
 

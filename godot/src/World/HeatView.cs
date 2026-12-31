@@ -51,6 +51,9 @@ namespace HvGame.World
         /// <summary>An active thunderstorm (T-449): how much it rains and how wet the ground is, each 0-1; null in a run without one.</summary>
         public Func<(double Rain, double Wet)>? Storm { get; set; }
 
+        /// <summary>True if this frame's picture must wait for the next one (the headset's boards, T-308); null: never.</summary>
+        public Func<bool>? Waits { get; set; }
+
         /// <summary>How much snow lies on a station's housings, 0-1 (<see cref="WeatherFilm.On"/>); only used in snow.</summary>
         public Func<int, double> SnowOn { get; set; } = _ => 1;
 
@@ -371,6 +374,10 @@ namespace HvGame.World
         /// <inheritdoc/>
         public override void _Process(double delta)
         {
+            if (Waits?.Invoke() == true)
+            {
+                _picture.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+            }
             _clock += delta;
             static double Towards(double x, double to, double step) => x < to ? Math.Min(x + step, to) : Math.Max(x - step, to);
             _veil = Towards(_veil, Falling(), delta / Settle);

@@ -26,6 +26,8 @@
   <!-- The pure parts of the game, and the scene export (T-409), whose file the tests check. -->
   <Import Project="../PureCode.props" />
   <ItemGroup>
+    <!-- The simulated headset of CI (T-425): the packet for Monado. -->
+    <Compile Include="../runtime_tests/simulated/RemoteState.cs" Link="Shared/RemoteState.cs" />
     <Compile Include="../scene_export/SceneExport.cs" Link="Shared/SceneExport.cs" />
     <Compile Include="../scene_export/SceneJson.cs" Link="Shared/SceneJson.cs" />
     <Compile Include="../scene_export/AxisConversion.cs" Link="Shared/AxisConversion.cs" />

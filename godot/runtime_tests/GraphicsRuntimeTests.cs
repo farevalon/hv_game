@@ -163,6 +163,22 @@ namespace HvGame.RuntimeTests
             GD.Print($"[Meshes] C07: {RuntimeWorld.All<MeshInstance3D>(root).Count(m => m.Name != "Contact shade")} drawn");
         }
 
+        /// <summary>T-528: the kiosk's smoke showed the corners of its puffs in the middle, as dark squares.</summary>
+        [TestCase]
+        public void ACardThatFacesTheCameraKeepsItsWholePicture()
+        {
+            var kiosk = RuntimeWorld.Pool().Emergencies.First(e => e.Effect == "smoke");
+            var built = StationBuilder.Build(StationPlan.For(kiosk, RuntimeWorld.Pool().Layout.EmergencySlot), 0);
+            AutoFree(built.Root);
+            StationMeshes.Finish(built);
+            var puffs = RuntimeWorld.All<MeshInstance3D>(built.Groups["Smoke"]);
+            AssertThat(puffs.Count).IsEqual(6);
+            foreach (var puff in puffs)
+            {
+                AssertThat(puff.Mesh is QuadMesh).IsTrue(); // its own coordinates, from 0 to 1
+            }
+        }
+
         [TestCase]
         public void AMeshInTheMovingGroupStaysWhereItIs()
         {

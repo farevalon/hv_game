@@ -67,6 +67,58 @@ namespace HvGame.GodotTests
         }
 
         [Test]
+        public void TheTaskCardNamesTheButtonOfThePrompt()
+        {
+            var (grips, triggers) = (0, 0);
+            try
+            {
+                foreach (var (kase, tools) in TestRuns.Pool.Cases.Concat(TestRuns.Pool.Emergencies).SelectMany(k => new[] { (k, true), (k, false) }))
+                {
+                    var game = new Game(TestRuns.Pool, new[] { kase }, new[] { TestRuns.Station(kase) }, 1, new FloorPoint(0, 0));
+                    using var flow = new UiFlow(game, 1, null, new UserSettings(new MemorySettingsStore()));
+                    foreach (var tool in kase.Steps.OfType<InteractStep>().SelectMany(s => s.Requires).Concat(kase.Steps.OfType<UseStep>().Select(s => s.Tool)).Distinct().Where(_ => tools))
+                    {
+                        game.ToggleItem(tool);
+                    }
+                    for (game.StepIndex = 0; game.StepIndex < kase.Steps.Count; game.StepIndex++)
+                    {
+                        if (((game.Step as InteractStep)?.Target ?? (game.Step as UseStep)?.Target) is not { } target)
+                        {
+                            continue;
+                        }
+                        for (var slot = 1; slot <= Math.Max(1, game.ToolSlots.Count); slot++)
+                        {
+                            game.SelectSlot(slot);
+                            var hit = new Hit(0, target, target);
+                            // From where the prompt names a button, not a way to go.
+                            var prompt = new[] { 0.5, 0.9, 1.3, 1.8, 2.4 }.Select(z => AimModel.Of(game, false, hit, false, 0, z))
+                                .FirstOrDefault(m => m.Emphasised && Regex.IsMatch(m.Prompt, "^[EX]: "))?.Prompt ?? "";
+                            Wording.InHeadset = false;
+                            var desktop = flow.TaskPanelNow(new FloorPoint(0, 0)).Hint;
+                            Wording.InHeadset = true;
+                            var card = flow.TaskPanelNow(new FloorPoint(0, 0));
+                            var where = $"{kase.Id} {game.Step!.Id} with {game.Held ?? "nothing"}: \"{prompt}\", \"{card.Hint}\"";
+                            Assert.That(desktop, Is.EqualTo(game.Hint(0, 0)), "the desktop keeps the rules' text");
+                            if (prompt.Length == 0 || !card.Hint.StartsWith("Go to the highlighted part and press ", StringComparison.Ordinal))
+                            {
+                                continue;
+                            }
+                            var button = Wording.Cap(prompt.Substring(0, 1));
+                            Assert.That(card.Action.Keys, Is.EqualTo(new[] { button }), where);
+                            Assert.That(Wording.Of(card.Hint), Does.EndWith($"press the {button.ToLowerInvariant()}."), where);
+                            _ = button == "Grip" ? grips++ : triggers++;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Wording.InHeadset = false;
+            }
+            Assert.That((grips, triggers), Is.GreaterThan((10, 100)));
+        }
+
+        [Test]
         public void NoTextOfTheRulesOrThePanelsNamesAKey()
         {
             var folders = new[] { "rules/HvGame.Rules/Runtime", "godot/src/Ui", "godot/src/Xr" };

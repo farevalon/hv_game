@@ -57,9 +57,20 @@ namespace HvGame.Ui
         /// <summary>The Guide-me numbers while the task panel is hidden.</summary>
         public GuideStrip Guide { get; } = new GuideStrip();
 
+        /// <summary>
+        /// Counts the changes of what warns: the zone, the clock's colour, the lives, an emergency or a storm. In a headset the board is then drawn at once
+        /// (T-308); distance, time and points wait for its turn.
+        /// </summary>
+        public int News { get; private set; }
+
+        private (string? Zone, string? Clock, string? Lives, bool Alarm) _warns;
+
         /// <summary>Show <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
+            var warns = (m.Zone.Text, m.Clock?.ClassName, m.LivesText, m.Emergency || m.Storm);
+            News += warns == _warns ? 0 : 1;
+            _warns = warns;
             UiTheme.Show(_header, m.Header, m.Emergency || m.Storm ? "now--emergency" : null);
             Text(_score, $"{m.Score}   {m.Hearts}");
             Text(_zone, m.Zone.Text);
@@ -105,6 +116,9 @@ namespace HvGame.Ui
     public partial class MessageLine : Control
     {
         private const float MostText = 620; // about 70 characters: longer lines are hard to read
+
+        /// <summary>In the headset a text is only so wide, that it has room between the boards at the hands (T-530), but wider rather than longer than so many lines.</summary>
+        private const float AloneText = 400, AloneLines = 6;
 
         private readonly Label _kind = UiTheme.Bold(UiTheme.Label("", UiTheme.FontSmall, "text", false));
         private readonly Label _lead = UiTheme.Bold(UiTheme.Label("", UiTheme.FontBody));
@@ -176,7 +190,14 @@ namespace HvGame.Ui
             {
                 return;
             }
-            var gap = _alone ? Size.X : Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
+            if (_alone)
+            {
+                var narrow = System.Math.Clamp((UiTheme.TextWidth(_lead) + UiTheme.TextWidth(_rest)) / AloneLines, AloneText, MostText);
+                UiTheme.FitWidth(_lead, narrow);
+                UiTheme.FitWidth(_rest, narrow);
+                return;
+            }
+            var gap = Size.X - TaskSidebar.Right - HudPanel.Width - 3 * UiTheme.SpaceM;
             var most = System.Math.Clamp(gap - 8 - 2 * UiTheme.SpaceM, 200, MostText);
             UiTheme.FitWidth(_lead, most);
             UiTheme.FitWidth(_rest, most);
@@ -333,8 +354,8 @@ namespace HvGame.Ui
             _action.Visible = view.Hint.Length > 0;
             Text(_title, view.Title);
             Text(_voltage, view.Voltage);
-            Text(_briefing, view.Briefing);
-            Text(_weather, view.Weather?.PanelText ?? "");
+            Text(_briefing, Wording.Of(view.Briefing));
+            Text(_weather, Wording.Of(view.Weather?.PanelText ?? ""));
             Text(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);

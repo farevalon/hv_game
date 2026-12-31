@@ -129,6 +129,9 @@ namespace HvGame.Ui
         /// <summary>What the thermographic camera in hand shows (<see cref="ViewfinderModel.Of"/>), or null without it.</summary>
         public Func<ViewfinderView?>? Viewfinder { get; set; }
 
+        /// <summary>Called in every frame in which a dialog, an accident or the end of the run hides the camera's picture.</summary>
+        public Action? ViewfinderHidden { get; set; }
+
         /// <summary>The camera's picture of the whole site (T-444) and whether falling rain hides it, or null without a world.</summary>
         public Func<(Texture2D Picture, bool Veiled)?>? HeatPicture { get; set; }
 
@@ -224,6 +227,9 @@ namespace HvGame.Ui
 
         /// <summary>The message line.</summary>
         public MessageLine Message => _message;
+
+        /// <summary>Counts the new warnings of the status panel (<see cref="HudPanel.News"/>).</summary>
+        public int HudNews => _hud.News;
 
         /// <summary>The crosshair and prompt.</summary>
         public AimHelp AimHelp => _aim;
@@ -369,7 +375,12 @@ namespace HvGame.Ui
             }
             _aim.Show(Aim?.Invoke() is { } a ? AimModel.Of(game, flow.BlocksPlay, a.Hit, a.Screen, a.X, a.Z) : AimModel.Hidden);
             _message.Show(flow.MessageShown);
-            _viewfinder.Show(flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game), HeatPicture?.Invoke()); // main.js:789
+            var finder = flow.Dialog == Dialog.None && !game.Finished && !game.Dying;
+            if (!finder)
+            {
+                ViewfinderHidden?.Invoke();
+            }
+            _viewfinder.Show(finder ? Viewfinder?.Invoke() : null, ViewfinderModel.OnlyDifferences(game), HeatPicture?.Invoke()); // main.js:789
             var inPlay = flow.Dialog != Dialog.Start;
             _hud.Visible = inPlay && flow.Dialog != Dialog.Report; // main.js hides the HUD with the report
             _tasks.Visible = inPlay && flow.TaskPanelOn && !game.Finished; // and the task panel on finished

@@ -17,8 +17,8 @@ namespace HvGame.World
     /// </summary>
     public partial class WeatherFilm : Node
     {
-        private readonly List<(int Station, ShaderMaterial[] Materials)> _stations = new();
-        private readonly List<GeometryInstance3D> _covered = new();
+        private readonly List<(int Station, ShaderMaterial[] Materials, List<GeometryInstance3D> Meshes)> _stations = new();
+        private readonly List<GeometryInstance3D> _ofSite = new();
         private float[] _amounts = System.Array.Empty<float>();
         private Game _game = null!;
         private bool _shown = true;
@@ -26,20 +26,21 @@ namespace HvGame.World
         /// <summary>For Godot only.</summary>
         public WeatherFilm() { }
 
-        private bool _snow;
+        private bool _snow, _spare;
 
         /// <summary>
         /// The ash or snow of <paramref name="look"/> on <paramref name="site"/> and <paramref name="stations"/> (null: not built), or null in a look without either;
-        /// add it to the world.
+        /// add it to the world. <paramref name="spare"/> (the headset, T-308): where nothing is left of it, it is not drawn at all; it could not be seen there,
+        /// but every mesh under it would be drawn twice.
         /// </summary>
-        public static WeatherFilm? For(WeatherLook look, RunPlan run, Node site, IReadOnlyList<BuiltStation?> stations)
+        public static WeatherFilm? For(WeatherLook look, RunPlan run, Node site, IReadOnlyList<BuiltStation?> stations, bool spare = false)
         {
             if (look.Ash <= 0 && look.Snow <= 0)
             {
                 return null;
             }
             var snow = look.Snow > 0;
-            var film = new WeatherFilm { Name = snow ? "Snow cover" : "Ash film", _game = run.Game, _amounts = new float[stations.Count], _snow = snow };
+            var film = new WeatherFilm { Name = snow ? "Snow cover" : "Ash film", _game = run.Game, _amounts = new float[stations.Count], _snow = snow, _spare = spare };
             var shader = new Shader { Code = snow ? SnowCode : AshCode };
             var sky = snow ? Highest(run) : null;
             // The second one is for signs: no rim hangs over their faces.
@@ -57,17 +58,22 @@ namespace HvGame.World
                 }
                 return m;
             }
-            film.Cover(site, Pair());
+            film.Cover(site, Pair(), film._ofSite);
             for (var i = 0; i < stations.Count; i++)
             {
                 if (stations[i] is { } station)
                 {
                     var own = Pair();
-                    film._stations.Add((i, own));
-                    film.Cover(station.Root, own);
+                    var meshes = new List<GeometryInstance3D>();
+                    film._stations.Add((i, own, meshes));
+                    film.Cover(station.Root, own, meshes);
                 }
             }
             film.Step(1000);
+            foreach (var (i, _, meshes) in film._stations)
+            {
+                film.Lay(meshes, film.Lies(i));
+            }
             return film;
         }
 
@@ -79,7 +85,7 @@ namespace HvGame.World
         }
 
         /// <summary>How many meshes carry the film.</summary>
-        public int Count => _covered.Count;
+        public int Count => _materials.Count;
 
         /// <summary>The film left on station <paramref name="index"/>, 0-1.</summary>
         public double On(int index) => _amounts[index];
@@ -95,10 +101,21 @@ namespace HvGame.World
                     return;
                 }
                 _shown = value;
-                foreach (var one in _covered)
+                Lay(_ofSite, value);
+                foreach (var (i, _, meshes) in _stations)
                 {
-                    one.MaterialOverlay = value ? _materials[one] : null;
+                    Lay(meshes, value && Lies(i));
                 }
+            }
+        }
+
+        private bool Lies(int station) => !_spare || _amounts[station] > 0;
+
+        private void Lay(List<GeometryInstance3D> meshes, bool on)
+        {
+            foreach (var one in meshes)
+            {
+                one.MaterialOverlay = on ? _materials[one] : null;
             }
         }
 
@@ -109,12 +126,17 @@ namespace HvGame.World
 
         private void Step(double delta)
         {
-            foreach (var (i, materials) in _stations)
+            foreach (var (i, materials, meshes) in _stations)
             {
                 var next = Mathf.MoveToward(_amounts[i], AshPlan.Clean(_game, i) ? 0f : 1f, (float)(delta / AshPlan.WipeS));
                 if (next != _amounts[i])
                 {
+                    var lay = Lies(i);
                     _amounts[i] = next;
+                    if (_shown && Lies(i) != lay)
+                    {
+                        Lay(meshes, !lay);
+                    }
                     foreach (var material in materials)
                     {
                         material.SetShaderParameter("amount", next);
@@ -123,7 +145,7 @@ namespace HvGame.World
             }
         }
 
-        private void Cover(Node node, ShaderMaterial[] materials)
+        private void Cover(Node node, ShaderMaterial[] materials, List<GeometryInstance3D> meshes)
         {
             // People and fire carry none; the yellow line and the ground are not equipment.
             if (node is CasualtyEffect or FireEffect || node.Name == SiteBuilder.RouteLine)
@@ -135,12 +157,12 @@ namespace HvGame.World
             {
                 var material = materials[Materials.IsSignBoard(own) ? 1 : 0];
                 mesh.MaterialOverlay = material;
-                _covered.Add(mesh);
+                meshes.Add(mesh);
                 _materials[mesh] = material;
             }
             foreach (var child in node.GetChildren())
             {
-                Cover(child, materials);
+                Cover(child, materials, meshes);
             }
         }
 

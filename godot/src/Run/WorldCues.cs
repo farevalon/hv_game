@@ -3,8 +3,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using HvGame.Player;
 using HvGame.Ui;
 using HvGame.World;
+using HvGame.Xr;
 
 namespace HvGame.Run
 {
@@ -17,6 +19,7 @@ namespace HvGame.Run
     {
         private WorldRoot _world = null!;
         private UiRoot _ui = null!;
+        private readonly XrCone _cone = new();
         private double _time;
         private IReadOnlyList<(double X, double Y, double Z)> _spots = Array.Empty<(double, double, double)>();
         private readonly List<HvGame.Rules.GuideLabel?> _marks = new();
@@ -77,7 +80,21 @@ namespace HvGame.Run
             }
             Place(Beacon, RouteCues.Beacon(game, x, z, guide));
             Place(Cone, RouteCues.Cone(game, x, z, _time));
+            if (_world.Headset is { } rig && Cone.Visible)
+            {
+                Fit(rig, delta);
+            }
             Guide.Show(Marks(storm != null), _time, _share);
+        }
+
+        /// <summary>In a headset the cone shrinks towards its tip, which stays where it is (<see cref="XrCone"/>).</summary>
+        private void Fit(XrRig rig, double delta)
+        {
+            var size = (float)_cone.Tick(delta, rig.Camera.GlobalPosition.DistanceTo(Cone.GlobalPosition), 2 * RouteCues.ConeRadiusM,
+                Aiming.IsStepTarget(_world.Run.Game, rig.AimedHit));
+            Cone.Visible = size > 0;
+            Cone.Scale = Vector3.One * Mathf.Max(size, 0.01f);
+            Cone.Position += Vector3.Down * ((1 - size) * (float)RouteCues.ConeHeightM / 2);
         }
 
         /// <summary>The stations' labels and, in a thunderstorm also without Guide me, the "!" over the van.</summary>
