@@ -13,11 +13,12 @@ Usage::
 plugin (checked by its SHA-256) into ``godot/addons/`` (gitignored), merges ``godot/quest/settings.cfg`` into
 ``project.godot`` and appends ``godot/quest/preset.cfg`` to ``export_presets.cfg``. It changes tracked files, so it is
 for the CI job's checkout; the committed desktop project (version 3.0.0, frozen) has neither OpenXR nor the preset.
+It also has the pictures of :data:`COMPRESSED` compressed for the headset's chip (T-535).
 
 ``check-apk`` opens the exported package and fails unless it holds only arm64 libraries with Godot, the Mono runtime,
 the OpenXR loader and the plugin, the game's and the rules' assemblies, the pool equal to ``godot/data/cases.json``,
 a manifest with the package name, the immersive OpenXR category and exactly the headsets of :data:`DEVICES`, and of the
-game's models and pictures exactly those that ``quest/preset.cfg`` does not exclude.
+game's models and pictures exactly those that ``quest/preset.cfg`` does not exclude, the surfaces' pictures compressed.
 
 ``prepare --simulated`` only switches OpenXR on and writes ``godot/simulated.tscn``, the scene of
 ``godot/runtime_tests/simulated/SimulatedRun.cs``, for ``.github/workflows/godot-quest-simulated.yml``. It takes the
@@ -37,6 +38,7 @@ import fnmatch
 import hashlib
 import io
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -84,6 +86,16 @@ MAX_MB = 250.0
 MODELS_AND_PICTURES = {".glb", ".jpg", ".png"}
 MISSING = re.compile(r"^\[Assets\] missing: (.*)$", re.M)
 """What ``Materials.Exists`` writes about a file it does not find."""
+STILL_PLAIN = "assets/props/"
+"""The toolbox's picture (128 x 128) stays as it is: only 64 KiB in the graphics memory, and hard edges in it."""
+_OWN = "textures/Walkway/Walkway"
+COMPRESSED = {
+    "assets/textures/HazardStripes/HazardStripes_albedo.jpg": f"{_OWN}_albedo.jpg.import",
+    "assets/textures/HazardStripes/HazardStripes_normal.jpg": f"{_OWN}_normal.jpg.import",
+}
+"""Pictures of version 1 that Godot would leave uncompressed, and whose import settings they get: ``godot/assets`` is a
+copy without settings, and the desktop game, which is frozen, keeps them as they are."""
+
 OK, FAILED, TOO_BIG = 0, 1, 8
 
 
@@ -174,6 +186,15 @@ def is_left_out(file: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(file.lower(), pattern.lower()) for pattern in patterns)
 
 
+def compress_pictures(godot: Path = GODOT) -> int:
+    """Give the pictures of :data:`COMPRESSED` in the copy of web/assets the import settings of the game's own ones."""
+    for picture, settings in COMPRESSED.items():
+        if not (godot / picture).is_file():
+            raise QuestError(f"no {picture}: run scripts/godot_assets.py first")
+        shutil.copyfile(godot / settings, godot / f"{picture}.import")
+    return len(COMPRESSED)
+
+
 def prepare(godot: Path = GODOT) -> int:
     """Make the project in ``godot`` the Quest one."""
     project, presets = godot / "project.godot", godot / "export_presets.cfg"
@@ -183,6 +204,7 @@ def prepare(godot: Path = GODOT) -> int:
     added = add_preset(
         presets.read_text(encoding="utf-8"), (godot / "quest" / "preset.cfg").read_text(encoding="utf-8")
     )
+    compress_pictures(godot)
     with urllib.request.urlopen(PLUGIN_URL, timeout=120) as answer:
         count = install_plugin(answer.read(), godot)
     project.write_text(merged, encoding="utf-8", newline="\n")
@@ -207,6 +229,7 @@ def prepare_simulated(godot: Path = GODOT) -> int:
     extra = "\n".join(["[xr]", *settings["xr"]])  # the rest is for Android
     project.write_text(merge_settings(project.read_text(encoding="utf-8"), extra), encoding="utf-8", newline="\n")
     (godot / "simulated.tscn").write_text(SIMULATED_SCENE, encoding="utf-8", newline="\n")
+    compress_pictures(godot)
     patterns = left_out(godot)
     gone = [f for f in (godot / "assets").rglob("*") if is_left_out(f.relative_to(godot).as_posix(), patterns)]
     gone = [f for f in gone if f.is_file()]
@@ -378,6 +401,8 @@ def check_pictures(apk: zipfile.ZipFile, files: set[str], patterns: list[str]) -
         kinds = {kind for kind, path in stored if f"assets/{path}" in names}
         if not kinds:
             problems.append(f"{file}: its imported file is not in the package")
+        elif not file.endswith(".glb") and not file.startswith(STILL_PLAIN) and "etc2" not in kinds:
+            problems.append(f"{file} is not compressed for the headset")
     return problems
 
 
