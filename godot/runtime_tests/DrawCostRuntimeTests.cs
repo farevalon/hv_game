@@ -156,6 +156,7 @@ namespace HvGame.RuntimeTests
                             game.InteractWith(new Hit(null, Game.ShelterTarget, game.Shelter!.Label, game.Shelter.Info), game.Shelter.Approach.X, game.Shelter.Approach.Z);
                         }
                         game.CompleteStep();
+                        World.Film?._Process(AshPlan.WipeS); // a station with a question about the weather is wiped after the answer
                         await RuntimeWorld.Frames(1);
                         Count();
                         each?.Invoke(i);
