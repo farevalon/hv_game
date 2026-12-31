@@ -143,6 +143,10 @@ namespace HvGame.RuntimeTests
                     each?.Invoke(i);
                     while (!game.Results[i].Completed)
                     {
+                        if (game.StormPhase == "near") // into the van first; its question is the step then
+                        {
+                            game.InteractWith(new Hit(null, Game.ShelterTarget, game.Shelter!.Label, game.Shelter.Info), game.Shelter.Approach.X, game.Shelter.Approach.Z);
+                        }
                         game.CompleteStep();
                         await RuntimeWorld.Frames(1);
                         Count();
