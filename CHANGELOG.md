@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Godot VR: play the Quest view on a Linux PC, without a headset (T-540)
 
 - The headset's view can now be played in a window. The mouse looks and points, the keys walk and press the controllers' buttons; most keys are those of the desktop game. A narrow window beside the picture lists them.
+- It also works over a remote desktop: the pointer stays free, holding the left button and moving looks around, the right hand points at the pointer, and a short click acts. The start script recognises a remote desktop by itself.
 - It runs on Monado, an open OpenXR runtime with a simulated headset, in a folder of its own: no administrator rights, nothing installed on the system. One script fills the folder from Ubuntu's servers, another one starts and ends everything.
 - GitHub builds the game for it by hand (*Godot Quest on a PC*, kept for 7 days). The desktop game and the Quest's package are unchanged.
 - [How to use it, and what it cannot show](https://farevalon.github.io/hv_game/godot-v3-vr/#play-it-on-a-linux-pc-without-a-headset): speed, comfort and sharpness still need a Quest 3.

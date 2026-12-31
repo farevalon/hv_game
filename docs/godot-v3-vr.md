@@ -311,24 +311,37 @@ no administrator rights. Nothing is installed on the system: everything is in on
 
 1. **The simulated headset.** `scripts/quest_on_pc/setup.sh <folder>` puts a small Ubuntu 26.04 with [Monado][monado] 25.0 into `<folder>/root`. All of it comes from Ubuntu's servers, with the signatures checked.
 2. **The game.** Start the workflow *Godot Quest on a PC* on GitHub (about 2 minutes) and unpack its artifact `godot-quest-on-pc` into `<folder>/game`. It is the Linux game with OpenXR switched on.
-3. **Play.** `scripts/quest_on_pc/play.sh <folder>`, or with a fixed route `scripts/quest_on_pc/play.sh <folder> -- --seed=7`. Two windows open: the picture (the left eye) and beside it the list of keys. **Click the picture** to play;
-   **F10** gives the mouse back. Close one of the windows to end everything.
+3. **Play.** `scripts/quest_on_pc/play.sh <folder>`, or with a fixed route `scripts/quest_on_pc/play.sh <folder> -- --seed=7`. Two windows open: the picture (the left eye) and beside it the list of keys. **Click the picture** to play.
+   Close one of the windows to end everything.
 
 | Mouse and keys | In the headset |
 |---|---|
-| Mouse | look; the right hand's ray follows the middle of the picture |
+| Mouse | look and point, see below |
 | W A S D | walk in the room |
 | Space, then let go | left stick forward: jump to the ring |
 | Left, right arrow | right stick: turn by one step |
+| Up, down arrow | look up and down |
 | Left click or E | right trigger |
 | Right click or X | right grip: use the tool |
 | Q, C | A (next tool), B (climb down, back) |
 | I, T, Esc | X (equipment), Y (task panel), menu (pause) |
-| Wheel, up and down arrow | right stick: scroll a board |
+| Wheel, Page up, Page down | right stick: scroll a board |
 | G, F | press the right stick (turning step), the left stick (dark edges) |
 | Hold Shift | left hand up, to read its boards; the right hand can point at them |
-| Hold Ctrl, or Ctrl + Shift | mouse and wheel move the right, or the left hand |
-| R | head and hands back to the start |
+| Hold Ctrl, or Ctrl + Shift | the mouse and the wheel move the right, or the left hand |
+| R | look straight ahead, head and hands back to the start |
+
+**The mouse** works in one of two ways. The script guesses which one you need and says so in the terminal; `--mouse remote` or `--mouse capture` sets it. The list of keys shows the one in use.
+
+| | Over a remote desktop (`remote`) | At the PC itself (`capture`) |
+|---|---|---|
+| The pointer | stays free | belongs to the picture after a click; **F10** gives it back |
+| Look around | hold the left button and move | move the mouse |
+| The right hand points | at what is under the pointer | at what is in the middle of the picture |
+| Trigger | a short left click | a left click |
+| Move a hand | hold Ctrl, hold the left button and move | hold Ctrl and move |
+
+VNC and similar programs say where the pointer is, not how far it moved. With a captured mouse the view then runs to the floor and stays there; in that case use `--mouse remote`.
 
 Letters are meant by their place on a US keyboard. When the game's window loses the focus, every button is let go, without a jump or a choice.
 

@@ -98,10 +98,8 @@ class TryOut:
     def picture(self, name: str) -> None:
         self.count += 1
         subprocess.run(["import-im7.q16", "-window", "root", f"/logs/{self.count:02}-{name}.png"], check=True)
-        count, left, up, ahead = state()
-        print(
-            f"{time.monotonic() - self.began:4.0f} s, {count} pictures, view {left} {up}, {ahead} m: {name}", flush=True
-        )
+        count, *view = state()
+        print(f"{time.monotonic() - self.began:4.0f} s, {count} pictures, view {view}: {name}", flush=True)
 
     def click_window(self) -> None:
         tool("windowfocus", "--sync", self.window)
