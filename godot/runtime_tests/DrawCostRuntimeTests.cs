@@ -395,7 +395,9 @@ namespace HvGame.RuntimeTests
             var seen = scene.InView(feet, yaw).ToList();
             var film = seen.Aggregate(default(Cost), (sum, d) => sum + d.Film);
             var parts = seen.GroupBy(Part).Select(g => (Name: g.Key, Draws: g.Sum(d => d.Colour.Draws - d.Film.Draws), Triangles: g.Sum(d => d.Colour.Triangles - d.Film.Triangles))).ToList();
-            yield return $"part | the film on everything | {film.Draws} / {K(film.Triangles)}";
+            var wiped = scene.World.Stations.Where((s, i) => s != null && AshPlan.Clean(scene.Run.Game, i)).Select(s => s!.Root).ToList();
+            var clean = seen.Where(d => wiped.Any(root => root.IsAncestorOf(d.Node))).Aggregate(default(Cost), (sum, d) => sum + d.Film);
+            yield return $"part | the film on everything | {film.Draws} / {K(film.Triangles)}, of it on stations that are wiped clean {clean.Draws} / {K(clean.Triangles)}";
             foreach (var whole in parts.GroupBy(p => p.Name.Split('/')[0]).OrderByDescending(g => g.Sum(p => p.Draws)).Take(12))
             {
                 yield return $"part | {whole.Key} | {whole.Sum(p => p.Draws)} / {K(whole.Sum(p => p.Triangles))}";

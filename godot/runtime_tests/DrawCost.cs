@@ -111,8 +111,36 @@ namespace HvGame.RuntimeTests
             {
                 return null;
             }
-            var own = node.CustomAabb.Size != Vector3.Zero ? node.CustomAabb : node.GetAabb();
+            var own = node.CustomAabb.Size != Vector3.Zero ? node.CustomAabb : Posed(node) ?? node.GetAabb();
             return new Drawn(node.GetPath(), node, node.GlobalTransform * own.Grow(node.ExtraCullMargin), own.Size == Vector3.Zero, node.Layers, node.IsVisibleInTree(), idle, colour, shadow, film);
+        }
+
+        /// <summary>
+        /// The box of a figure with bones as it stands now, or null: the renderer puts the box of each bone's part where the bone is
+        /// (mesh_storage.cpp, mesh_get_aabb), while the node only knows the figure at rest.
+        /// </summary>
+        private static Aabb? Posed(GeometryInstance3D node)
+        {
+            if (node is not MeshInstance3D { Mesh: { } shape } mesh || mesh.GetSkinReference()?.GetSkin() is not { } skin || mesh.GetNodeOrNull<Skeleton3D>(mesh.Skeleton) is not { } bones)
+            {
+                return null;
+            }
+            Aabb? all = null;
+            for (var i = 0; i < shape.GetSurfaceCount(); i++)
+            {
+                var parts = RenderingServer.MeshGetSurface(shape.GetRid(), i).TryGetValue("bone_aabbs", out var found) ? found.AsGodotArray() : new Godot.Collections.Array();
+                for (var j = 0; j < Math.Min(parts.Count, skin.GetBindCount()); j++)
+                {
+                    var part = parts[j].AsAabb();
+                    var bone = skin.GetBindName(j) is { IsEmpty: false } name ? bones.FindBone(name) : skin.GetBindBone(j);
+                    if (part.Size.X >= 0 && bone >= 0)
+                    {
+                        var box = bones.GetBoneGlobalPose(bone) * skin.GetBindPose(j) * part;
+                        all = all?.Merge(box) ?? box;
+                    }
+                }
+            }
+            return all;
         }
 
         private static long Triangles(Godot.Collections.Dictionary surface)
