@@ -45,7 +45,7 @@ namespace HvGame.RuntimeTests
         /// What the largest board of play draws when it is due (<see cref="XrBoards.PlayFrames"/>), as the renderer counted it. The panels are 2D and
         /// cannot be counted without a renderer: <see cref="TheRendererDrawsWhatWasCounted"/> checks that they stay below.
         /// </summary>
-        private const int BoardDraws = 60;
+        private const int BoardDraws = 100;
 
         private const int Directions = 16;
         private const float EyesM = 1.65f, HandsM = 1.2f, Down = -0.17f; // a glance 10 degrees down
@@ -397,11 +397,17 @@ namespace HvGame.RuntimeTests
             rig.SetProcess(false); // it hides the boards of hands that are not tracked: the test places them
             var head = rig.Camera.GlobalTransform;
             var most = new SortedDictionary<string, int>(StringComparer.Ordinal);
-            foreach (var open in new[] { false, true })
+            foreach (var item in scene.Run.Game.Pool.Items) // the fullest belt there can be
             {
-                if (open)
+                scene.Run.Game.Equipped.Add(item.Id);
+            }
+            scene.Ui.Flow!.Say("Wait until the area is safe, then go to the next station and read the task there.", "warning", 60);
+            foreach (var keys in new[] { Array.Empty<UiKey>(), new[] { UiKey.Inventory }, new[] { UiKey.Inventory, UiKey.Pause } }) // play; I opens; I closes, Esc opens
+            {
+                var open = keys.Length > 0;
+                foreach (var key in keys)
                 {
-                    scene.Ui.Command(UiKey.Inventory);
+                    scene.Ui.Command(key);
                 }
                 for (var i = 0; i < 24; i++)
                 {
@@ -411,17 +417,22 @@ namespace HvGame.RuntimeTests
                     {
                         var calls = RenderingServer.ViewportGetRenderInfo(board.GetNode<SubViewport>("View").GetViewportRid(),
                             RenderingServer.ViewportRenderInfoType.Canvas, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
-                        most[board.Name] = Math.Max(most.GetValueOrDefault(board.Name), calls);
+                        var name = open && board == screen.Dialogs ? $"Dialog {scene.Ui.Flow.Dialog}" : board.Name.ToString();
+                        most[name] = Math.Max(most.GetValueOrDefault(name), calls);
                     }
                     await RuntimeWorld.Tree.ToSignal(RuntimeWorld.Tree, SceneTree.SignalName.ProcessFrame);
                 }
             }
+            var hands = scene.Extras();
+            Tell($"hands and boards' faces with the renderer's meshes: {hands.Draws} / {K(hands.Triangles)}");
             Tell($"boards, draw calls each: {string.Join(", ", most.Select(m => $"{m.Key} {m.Value}"))}");
-            AssertThat(most["Hand"]).IsGreater(5); // it was drawn
+            AssertThat(most["Hand"] > 5 && most["Messages"] > 0 && most.Keys.Count(k => k.StartsWith("Dialog ", StringComparison.Ordinal)) == 2).IsTrue(); // they were drawn
             foreach (var name in new[] { "Hand", "Messages", "Finder" })
             {
                 AssertThat(most[name]).OverrideFailureMessage($"{name}: {most[name]}").IsLessEqual(BoardDraws);
             }
+            // An open dialog is drawn in every picture, but then nobody plays: the hands' boards and the camera's picture are not due with it.
+            AssertThat(most.Values.Max()).IsLess(MostDraws / 3);
         }
     }
 }
