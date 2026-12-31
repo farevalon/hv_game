@@ -73,8 +73,8 @@ namespace HvGame.Xr
         /// <summary>The board is below the line of sight by this.</summary>
         public const double Below = 0.35;
 
-        /// <summary>The board follows a view between these pitches only: it never stands overhead or on the floor.</summary>
-        public const double LowestPitch = -0.7, HighestPitch = 0.6;
+        /// <summary>The board follows a view between these pitches only: it never stands overhead or on the floor. A bushing tested from the ground is 55 degrees up: the prompt is still in view then.</summary>
+        public const double LowestPitch = -0.7, HighestPitch = 0.95;
 
         /// <summary>A share of the way left per second (e-folds), and where the board counts as back in its place.</summary>
         public const double Rate = 5, There = 0.03;

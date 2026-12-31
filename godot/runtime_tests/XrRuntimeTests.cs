@@ -458,6 +458,19 @@ namespace HvGame.RuntimeTests
             NoKeys(screen);
         }
 
+        /// <summary>T-527: C11's briefing sends the player to the inventory, and in a storm the weather's line to the van.</summary>
+        [TestCase]
+        public async Task TheBriefingNamesTheButtonsToo()
+        {
+            var (world, ui, screen) = await Panels(30, null);
+            AssertThat(world.Run.Game.Kase!.Id).IsEqual("C11");
+            ui.Flow!.Start();
+            ui.Refresh(0.016);
+            await RuntimeWorld.Frames(3);
+            AssertThat(ui.Tasks.Briefing.Text.Contains("(X)")).IsTrue();
+            NoKeys(screen);
+        }
+
         [TestCase]
         public async Task TheDialogsOfARunNameTheButtonsToo()
         {
@@ -840,15 +853,15 @@ namespace HvGame.RuntimeTests
         [AfterTest]
         public void TheOtherTestsAreOnTheDesktop() => Wording.InHeadset = false;
 
-        private static async Task<(WorldRoot World, UiRoot Ui, XrScreen Screen)> Panels()
+        private static async Task<(WorldRoot World, UiRoot Ui, XrScreen Screen)> Panels(int seed = 42, string? release = "v2.0")
         {
-            var world = AutoFree(WorldRoot.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), 42, "v2.0"), headset: true))!;
+            var world = AutoFree(WorldRoot.Build(RunPlan.ForSeed(RuntimeWorld.Pool(), seed, release), headset: true))!;
             world.Headset!.Input = () => default;
             await RuntimeWorld.Add(world);
             var ui = new UiRoot();
             var screen = AutoFree(XrScreen.For(ui, new XrSettings(new MemorySettingsStore())))!; // the rig does not know it: the test places the boards
             await RuntimeWorld.Add(screen);
-            ui.Attach(world.Run.Game, 42, "v2.0", new UserSettings(new XrSettings(new MemorySettingsStore())));
+            ui.Attach(world.Run.Game, seed, release, new UserSettings(new XrSettings(new MemorySettingsStore())));
             world.Connect(ui);
             await RuntimeWorld.Frames(3);
             return (world, ui, screen);
@@ -871,7 +884,7 @@ namespace HvGame.RuntimeTests
         /// <summary>No label or button that can be seen names a key, the mouse or the window.</summary>
         private static void NoKeys(Node root)
         {
-            var desktop = new System.Text.RegularExpressions.Regex(@"\bEsc\b|\bF11\b|[Mm]ouse|[Ww]heel|[Cc]lick|\([EIT]\)|\b1-9\b|[Ff]ull screen|^[EIQTVCM]$");
+            var desktop = new System.Text.RegularExpressions.Regex(@"\bEsc\b|\bF11\b|[Mm]ouse|[Ww]heel|[Cc]lick|\([EIT]\)|\b1-9\b|[Ff]ull screen|\b[Pp]ress [EIC]\b|^[EIQTVCM]$");
             foreach (var control in RuntimeWorld.All<Control>(root))
             {
                 var text = control is Label label ? label.Text : control is Button button ? button.Text : "";

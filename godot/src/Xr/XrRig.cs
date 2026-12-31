@@ -276,8 +276,8 @@ namespace HvGame.Xr
             var board = Screen?.Point(_rightAim.GlobalTransform, press, scroll);
             var length = board ?? _onHand?.Distance ?? (open ? 2 : Aimed != null ? _aimedM : 0.6f);
             (_left.Visible, _right.Visible) = (Tracked(_left), Tracked(_right));
-            // It points where the ray does, leaning forwards as in the desktop's first person.
-            var (up, turn) = HandTools.ViewPose(_held ?? "");
+            // It points where the ray does.
+            var (up, turn) = XrTools.Pose(_held ?? "");
             _tool.GlobalBasis = _rightAim.GlobalBasis * new Basis(Vector3.Right, (float)turn);
             _tool.GlobalPosition = _right.GlobalPosition + _rightAim.GlobalBasis.Y * (float)up;
             _laser.Visible = Tracked(_rightAim);
