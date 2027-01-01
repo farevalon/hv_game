@@ -199,16 +199,24 @@ namespace HvGame.Tests
             var runner = GameRunner.Current;
             var (game, player) = (runner.Game, runner.Player);
             var station = game.Station;
+            for (var i = 0; i < 10 && !(game.Step is InteractStep); i++) // before the worker is there: so no dialog opens
+            {
+                if (game.Step is EquipStep equip)
+                {
+                    foreach (var item in equip.Items.Where(id => !game.Equipped.Contains(id)).ToList())
+                    {
+                        game.ToggleItem(item);
+                    }
+                }
+                else if (game.Step is ChooseStep question)
+                {
+                    game.Answer(question.Answer);
+                    game.CloseQuestion();
+                }
+                yield return Frames(2);
+            }
             player.Teleport((float)station.Approach.X, (float)station.Approach.Z, player.Yaw);
             yield return Frames(3);
-            if (game.Step is EquipStep equip) // C08, the first of seed 42
-            {
-                foreach (var item in equip.Items)
-                {
-                    game.ToggleItem(item);
-                }
-                yield return Frames(3);
-            }
             Assert.IsInstanceOf<InteractStep>(game.Step);
             var step = (InteractStep)game.Step;
             var aim = runner.Panels.Panels.OfType<AimPanel>().Single();
