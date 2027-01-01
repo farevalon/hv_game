@@ -43,7 +43,7 @@ namespace HvGame.Game
     public sealed partial class DesktopPlaythrough
     {
         /// <summary>The same limit for a run in the headset, which waits before every press of a button, as a person does, and draws more.</summary>
-        public const float HeadsetLimitSeconds = 1500f;
+        public static float HeadsetLimitSeconds => XRSettings.isDeviceActive ? 2700f : 1500f; // a mock headset on a processor takes longest
 
         /// <summary>One eye's picture, pixels, and its angle: more than the headset shows, less sharp.</summary>
         public const int EyePixels = 1024, EyeFov = 96;
@@ -388,7 +388,7 @@ namespace HvGame.Game
                 for (var eye = 0; eye < 2; eye++)
                 {
                     Graphics.CopyTexture(eyes, eye, 0, flat, 0, 0);
-                    Graphics.Blit(flat, one);
+                    Graphics.Blit(flat, one, new Vector2(1, -1), new Vector2(0, 1)); // it stands on its head there
                     CameraPicture.Copy(one, all, eye * EyePixels);
                 }
                 RenderTexture.ReleaseTemporary(flat);

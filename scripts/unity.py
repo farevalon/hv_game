@@ -89,7 +89,7 @@ DEFAULT_MAX_MB = 40.0
 MB = 1_000_000
 DEFAULT_SMOKE_TIMEOUT_S = 240
 DEFAULT_PLAY_TIMEOUT_S = 300  # above DesktopPlaythrough.LimitSeconds, so that the player says what failed
-DEFAULT_HEADSET_TIMEOUT_S = 1600  # above its HeadsetLimitSeconds
+DEFAULT_HEADSET_TIMEOUT_S, DEFAULT_MOCK_TIMEOUT_S = 1600, 2800  # above its HeadsetLimitSeconds
 
 OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
 
@@ -608,8 +608,9 @@ EYES_LINE = re.compile(
     r"(?P<apart>\d\.\d+) apart at .*, mean (?P<mean>\d\.\d+)$",
     re.M,
 )
-EYES_APART_MAX, EYES_MEAN_MIN = 0.12, 0.02
-"""``--both-eyes``: how much brighter than its twin a block of one eye may be (0 to 1), and the darkest picture."""
+EYES_APART_MAX, EYES_MEAN_MIN = 0.06, 0.02
+"""``--both-eyes``: how much brighter than its best twin a block of one eye may be (0 to 1), and the darkest picture.
+The first 50 pictures had 0.026 at most; without the sky or the ground in one eye it was 0.13 and more."""
 
 
 COST_LINE = re.compile(
@@ -868,7 +869,8 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             headset = args.headset or args.both_eyes
             if args.both_eyes and args.shots is None:
                 raise RunnerError("--both-eyes needs --shots: it is there for the pictures", USAGE)
-            default = DEFAULT_HEADSET_TIMEOUT_S if headset else DEFAULT_PLAY_TIMEOUT_S
+            default = DEFAULT_HEADSET_TIMEOUT_S if args.headset else DEFAULT_PLAY_TIMEOUT_S
+            default = DEFAULT_MOCK_TIMEOUT_S if args.both_eyes else default
             limit = timeout_seconds(env, default, "HVGAME_UNITY_PLAY_S")
             shots = args.shots.resolve() if args.shots else None
             return command_playthrough(player_of(args), shots, args.seed, args.release, limit, headset, args.both_eyes)
