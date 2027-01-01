@@ -236,6 +236,10 @@ namespace HvGame.Game
                 await Draw(name);
                 (_yaw, _pitch, _turned) = looked;
                 _devices.LeftM = 0.2f;
+                if (name == "02-walk" && CameraPicture.CanDraw && FindAnyObjectByType<GroundShadow>() is { } shadow && shadow != null)
+                {
+                    Debug.Log(FormattableString.Invariant($"[Play] shadows: {100 * shadow.Covered():0.0} % of the ground, {shadow.Drawn} draw calls, once"));
+                }
                 if (name == "02-walk" && !Device)
                 {
                     Sleeves("sleeves-work.png", new WorkerLook(WorkerSuit.Work, false, false, WorkerGloves.Bare, false, null),

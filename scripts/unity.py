@@ -618,6 +618,11 @@ COST_LINE = re.compile(
     r"counted (?P<counted>\d+) and (?P<counted_triangles>\d+); panels (?P<panels>\d+) and (?P<panel_triangles>\d+);",
     re.M,
 )
+SHADOWS_LINE = re.compile(
+    r"^\[Play\] shadows: (?P<share>[\d.]+) % of the ground, (?P<draws>\d+) draw calls, once$", re.M
+)
+SHADOWS_MIN, SHADOWS_MAX = 0.5, 35.0
+"""Percent of the ground in the sun's shadow: nothing was drawn, or the ground itself was (T-550)."""
 DRAWS_MAX, TRIANGLES_MAX = 400, 1_300_000
 """The budget of a picture in the headset, as Godot's app has it (docs/unity-v4-vr.md)."""
 
@@ -631,6 +636,9 @@ def check_cost(output: str) -> list[str]:
         triangles = max(int(view["triangles"]), int(view["counted_triangles"])) + int(view["panel_triangles"])
         if draws > DRAWS_MAX or triangles > TRIANGLES_MAX:
             problems.append(f"{view['name']}: {draws} draw calls and {triangles} triangles in one picture")
+    for shadows in SHADOWS_LINE.finditer(output):  # none below clouds
+        if not SHADOWS_MIN <= float(shadows["share"]) <= SHADOWS_MAX:
+            problems.append(f"{shadows['share']} % of the ground lies in shadow")
     return problems
 
 

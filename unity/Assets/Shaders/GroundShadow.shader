@@ -20,13 +20,26 @@ Shader "HvGame/GroundShadow"
 
             float4x4 _GroundShadowFlat; // from the scene to the picture
 
-            float4 Vertex(float4 positionOS : POSITION) : SV_POSITION
+            static const float Low = 0.02; // metres: the ground and what lies on it cast no shadow, though they are joined with higher parts of their look
+
+            struct Varyings
             {
-                return mul(_GroundShadowFlat, float4(TransformObjectToWorld(positionOS.xyz), 1));
+                float4 positionCS : SV_POSITION;
+                float height : TEXCOORD0;
+            };
+
+            Varyings Vertex(float4 positionOS : POSITION)
+            {
+                float3 at = TransformObjectToWorld(positionOS.xyz);
+                Varyings output;
+                output.positionCS = mul(_GroundShadowFlat, float4(at, 1));
+                output.height = at.y;
+                return output;
             }
 
-            half4 Fragment() : SV_Target
+            half4 Fragment(Varyings input) : SV_Target
             {
+                clip(input.height - Low);
                 return half4(0, 0, 0, 1);
             }
             ENDHLSL
