@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using HvGame.SceneData;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 using UnityEngine.XR;
@@ -26,6 +27,20 @@ namespace HvGame.Game
         /// <summary>What the script moves, or null in every other run.</summary>
         public static StandIn? Devices { get; private set; }
 
+        private static VirtualHeadset? _virtual;
+
+        /// <summary>
+        /// What the script set goes through the Input System to the game's own <see cref="XrDevices"/>, which every scene makes anew, as in the headset. Only a mock
+        /// headset, which has devices of its own, gets the values directly.
+        /// </summary>
+        public static void Say()
+        {
+            if (Devices is { } devices && !XRSettings.isDeviceActive)
+            {
+                (_virtual ??= new VirtualHeadset()).Say(devices);
+            }
+        }
+
         // After the statics were reset and before the first scene asks which game this is.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void Create()
@@ -34,7 +49,10 @@ namespace HvGame.Game
             Devices = DesktopApp.IsDesktop && ScriptedRun.ValueOf(args, ScriptedRun.PlaythroughOption) != null && args.Contains(Option) ? new StandIn() : null;
             if (Devices is { } devices)
             {
-                XrRoom.StandInDevices = () => devices;
+                _virtual = null;
+                Application.runInBackground = true; // nobody gives a scripted run the focus
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                XrRoom.StandInDevices = () => XRSettings.isDeviceActive ? devices : (IXrDevices)new XrDevices(() => true);
                 Headset.Override = true;
             }
         }
@@ -106,6 +124,7 @@ namespace HvGame.Game
                 var head = new Vector3(_body.x, EyeHeightM, _body.y);
                 _devices.Head = new Pose(head, look);
                 _devices.Hold(_at is { } at ? room.transform.InverseTransformPoint(at) : head + look * Vector3.forward * 2);
+                HeadsetRun.Say();
                 room.Follow();
             }
 
@@ -145,9 +164,9 @@ namespace HvGame.Game
             {
                 await Frames(Mathf.CeilToInt((float)XrControls.QuietSeconds * FramesPerSecond) + 3);
                 _devices.Input = buttons;
-                await Frames(3);
+                await Frames(4); // the Input System gives it to the game in the next frame
                 _devices.Input = default;
-                await Frames(3);
+                await Frames(4);
             }
 
             // An answer has a button on the board; the tools come to the hand one after the other.
