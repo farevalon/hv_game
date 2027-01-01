@@ -43,6 +43,7 @@ namespace HvGame.Tests
         [TearDown]
         public void Reset()
         {
+            Time.captureDeltaTime = 0;
             Headset.Override = null;
             XrRoom.StandInDevices = null;
             DesktopSettings.Forget();
@@ -273,6 +274,7 @@ namespace HvGame.Tests
         public IEnumerator APullInTheFirstHalfSecondChoosesNothing()
         {
             yield return Play();
+            Time.captureDeltaTime = 0.02f; // on GitHub's computers a few slow frames are already half a second
             yield return Push(new XrInput { Menu = true });
             IsOpen(Dialog.Pause);
             PointAt(_rig.Screen.Dialogs, _ui.PanelOf(Dialog.Pause).Q("pause-resume"), _rig.Room.transform);
