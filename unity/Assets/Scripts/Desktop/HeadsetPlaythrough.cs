@@ -291,7 +291,7 @@ namespace HvGame.Game
                 _pitch = Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg;
             }
 
-            private static async Task Settle()
+            private async Task Settle()
             {
                 for (var i = 0; i < 90 && (i < 3 || Rig?.Screen is { Settled: false }); i++) // the boards glide
                 {
@@ -327,6 +327,7 @@ namespace HvGame.Game
             private async Task BothEyes(string name, Camera head)
             {
                 (_draws, head.cullingMask) = (true, _mask);
+                HeatView.Leave(head); // the mask may be older than that
                 await Frames(3);
                 var drawn = new TaskCompletionSource<Texture2D?>();
                 _play.StartCoroutine(AtTheEnd(drawn));
