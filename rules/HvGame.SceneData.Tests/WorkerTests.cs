@@ -148,11 +148,23 @@ namespace HvGame.SceneData.Tests
             Assert.That(arm.Select(p => p.Name), Is.EqualTo(new[] { WorkerShape.Skin, WorkerHands.GloveMaterial }), "the sleeve, then the hand");
             arm.Add(WorkerKit.Cuff(arm, ours.ViewWrist, ours.ViewBack));
             theirArm.Add(Three.WorkerKit.Cuff(theirArm, theirs.ViewWrist, theirs.ViewBack));
+            // The headset's hands (T-551): the sleeve cut behind the wrist and closed, and each part for a right and a left hand of its own.
+            Assert.That(WorkerHold.SleeveM, Is.EqualTo(Three.WorkerHold.SleeveM));
+            arm.Add(ours.ShortSleeve(arm[0]));
+            theirArm.Add(theirs.ShortSleeve(theirArm[0]));
+            Assert.That(WorkerHold.OpenEdges(arm[3].Points, arm[3].Index), Is.EqualTo(Three.WorkerHold.OpenEdges(theirArm[3].Points, theirArm[3].Index)));
+            Assert.That(arm[3].Points, Has.Length.Not.EqualTo(arm[0].Points.Length), "it is cut");
+            foreach (var left in new[] { false, true })
+            {
+                arm.AddRange(arm.Take(4).Select(p => WorkerHold.HandOf(p, left)).ToList());
+                theirArm.AddRange(theirArm.Take(4).Select(p => Three.WorkerHold.HandOf(p, left)).ToList());
+            }
             foreach (var (a, b) in arm.Zip(theirArm))
             {
                 Assert.That(a.Points, Is.EqualTo(b.Points), a.Name);
                 Assert.That(a.Normals, Is.EqualTo(b.Normals), a.Name);
                 Assert.That(a.Uv, Is.EqualTo(b.Uv), a.Name);
+                Assert.That((a.Right, a.Shade), Is.EqualTo((b.Right, b.Shade)), a.Name);
                 Assert.That(a.Index, Is.EqualTo(b.Index), a.Name);
             }
         }
