@@ -22,6 +22,7 @@ namespace HvGame.Game
         private readonly TaskRoom _room = new TaskRoom();
         private string _key = "", _route = "";
         private int _current = -1;
+        private double _place;
 
         /// <summary>The panel, empty.</summary>
         public TaskSidebar()
@@ -173,22 +174,22 @@ namespace HvGame.Game
 
         private void Follow()
         {
-            var offset = 0.0;
+            var (offset, place) = (0.0, 0.0);
             if (_current > 0 && _current < _steps.childCount) // at the first step the briefing has the place; the card shows the step
             {
                 var step = _steps[_current].layout;
                 var shown = _steps[System.Math.Min(_current + 1, _steps.childCount - 1)].layout;
                 var top = _steps.layout.y;
                 offset = TaskScroll.Offset(_view.layout.height, _body.layout.height, top + step.y, top + shown.yMax);
+                place = TaskScroll.Place(offset, _place);
             }
             if (double.IsNaN(offset)) // not laid out yet
             {
                 return;
             }
-            var place = -(float)System.Math.Ceiling(offset);
-            if (_body.style.top != place)
+            if (place != _place)
             {
-                _body.style.top = place;
+                _body.style.top = (float)(_place = place);
             }
         }
     }

@@ -211,8 +211,16 @@ namespace HvGame.Game
         /// </summary>
         public void Within(float units)
         {
+            var caps = 0f;
             _words.style.maxWidth = units;
-            _caps.RegisterCallback<GeometryChangedEvent>(e => _words.style.maxWidth = units - e.newRect.width); // in the same picture (T-518)
+            _caps.RegisterCallback<GeometryChangedEvent>(e => // in the same picture (T-518)
+            {
+                if (Math.Abs(e.newRect.width - caps) >= TaskScroll.Still) // not for the rounding of its edges, which changes with the width of the box
+                {
+                    caps = e.newRect.width;
+                    _words.style.maxWidth = units - caps;
+                }
+            });
         }
 
         /// <summary>What to do.</summary>
