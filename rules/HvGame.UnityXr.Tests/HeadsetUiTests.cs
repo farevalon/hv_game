@@ -1,0 +1,259 @@
+#nullable enable
+
+using System.Text.RegularExpressions;
+using HvGame.Rules;
+using HvGame.Rules.Tests;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using Mine = HvGame.Game;
+using Three = HvGame.Ui;
+
+namespace HvGame.UnityXr.Tests
+{
+    /// <summary>
+    /// The panels' texts and their flow in a headset (T-551) against version 3's: both play every trace of the rules, each with a game of its own. On the desktop,
+    /// where nothing switches the headset on, both stay as they were.
+    /// </summary>
+    public class HeadsetUiTests
+    {
+        private static void Wear(bool headset) => Mine.Wording.InHeadset = Three.Wording.InHeadset = headset;
+
+        [TearDown]
+        public void TakeItOff() => Wear(false);
+
+        /// <summary>Every text a player may read: the pool's, the lists', and the literals of the rules and of both games' panels.</summary>
+        private static IReadOnlyList<string> Texts()
+        {
+            var all = JToken.Parse(File.ReadAllText(RepoData.CasesJson)).SelectTokens("$..*").Where(t => t.Type == JTokenType.String).Select(t => (string)t!).ToList();
+            foreach (var folder in new[] { "rules/HvGame.Rules/Runtime", "godot/src/Ui", "unity/Assets/Scripts/Ui", "unity/Assets/Scripts/Interaction" })
+            {
+                foreach (var file in Directory.EnumerateFiles(Path.Combine(RepoData.Root, folder), "*.cs", SearchOption.AllDirectories))
+                {
+                    all.AddRange(Regex.Matches(File.ReadAllText(file), "\"((?:[^\"\\\\\n]|\\\\.)*)\"").Select(m => m.Groups[1].Value));
+                }
+            }
+            return all.Distinct().ToList();
+        }
+
+        [Test]
+        public void EveryTextNamesTheSameButtons()
+        {
+            var (texts, changed) = (Texts(), 0);
+            Assert.That(texts, Has.Count.GreaterThan(1000));
+            foreach (var headset in new[] { true, false })
+            {
+                Wear(headset);
+                foreach (var text in texts)
+                {
+                    var ours = Mine.Wording.Of(text);
+                    Assert.That(ours, Is.EqualTo(Three.Wording.Of(text)));
+                    changed += ours != text ? 1 : 0;
+                    if (!headset)
+                    {
+                        Assert.That(ours, Is.SameAs(text), "the desktop keeps its keys");
+                    }
+                    Assert.That(Mine.Wording.Headset(text, k => $"<{k}>"), Is.EqualTo(Three.Wording.Headset(text, k => $"<{k}>")));
+                    Twin.Same(Mine.KeyedText.Of(text), Three.KeyedText.Of(text), text);
+                }
+            }
+            Assert.That(changed, Is.GreaterThan(40));
+        }
+
+        [Test]
+        public void TheListsAndTheFixedTextsAreEqual()
+        {
+            foreach (var key in new[] { "E", "X", "I", "C", "Q", "1-9", "T", "Esc", "F11" })
+            {
+                Assert.That(Mine.Wording.Cap(key), Is.EqualTo(Three.Wording.Cap(key)));
+            }
+            Assert.That(Mine.Wording.Controls, Is.SameAs(Mine.HowToPlay.DesktopControls), "the desktop's list");
+            Wear(true);
+            Twin.Same(Mine.Wording.Controls, Three.Wording.Controls, "the controllers");
+            foreach (var field in typeof(Three.HeadsetText).GetFields())
+            {
+                Assert.That(typeof(Mine.HeadsetText).GetField(field.Name)!.GetValue(null), Is.EqualTo(field.GetValue(null)), field.Name);
+            }
+            Assert.That(typeof(Mine.HeadsetText).GetFields(), Has.Length.EqualTo(typeof(Three.HeadsetText).GetFields().Length));
+        }
+
+        [Test]
+        public void TheSeedIsTypedAlike()
+        {
+            var random = new Random(3);
+            for (var run = 0; run < 100; run++)
+            {
+                var entry = Twin.Of<Three.SeedEntry>($"{random.Next()}");
+                for (var i = 0; i < 40; i++)
+                {
+                    _ = random.Next(3) == 0 ? entry.Do("Delete") : entry.Do("Add", random.Next(10));
+                }
+            }
+        }
+
+        [Test]
+        public void TheOutlineIsAsThick()
+        {
+            var random = new Random(4);
+            (double, double, double) At(double most) => (random.NextDouble() * most, random.NextDouble() * most, random.NextDouble() * most);
+            for (var i = 0; i < 2000; i++)
+            {
+                var (middle, size, eye) = (At(2), At(1.5), At(4));
+                Twin.Same(Mine.BoxEdges.Thickness(middle, size, eye), World.BoxEdges.Thickness(middle, size, eye), "thickness");
+            }
+            Twin.Same(Mine.BoxEdges.Of(1, 2, 3), World.BoxEdges.Of(1, 2, 3), "bars");
+            Assert.That((Mine.BoxEdges.EdgeM, Mine.BoxEdges.MostDeg, Mine.BoxEdges.ThinnestM), Is.EqualTo((World.BoxEdges.EdgeM, World.BoxEdges.MostDeg, World.BoxEdges.ThinnestM)));
+        }
+
+        /// <summary>One game with its rules' events and its panels' flow.</summary>
+        private sealed class Side
+        {
+            public Side(Trace trace, Pool pool)
+            {
+                Game = trace.NewGame(pool);
+                Replay = new Replay(Game);
+            }
+
+            public Rules.Game Game { get; }
+
+            public Replay Replay { get; }
+        }
+
+        private static readonly Dictionary<string, int> Met = new();
+
+        private static void Count(string what, bool happened) => Met[what] = Met.GetValueOrDefault(what) + (happened ? 1 : 0);
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void EveryTraceShowsTheSame(bool headset)
+        {
+            Wear(headset);
+            Met.Clear();
+            var pool = RepoData.Pool;
+            foreach (var name in Trace.Names())
+            {
+                Play(Trace.Load(name), pool, name);
+            }
+            Assert.That(Trace.Names().Count(), Is.GreaterThan(30));
+            foreach (var what in new[] { "message", "question", "summary", "report", "inventory", "page" })
+            {
+                Assert.That(Met.GetValueOrDefault(what), Is.GreaterThan(20), what);
+            }
+            foreach (var what in new[] { "question 2 of", "last words", "grip", "cause again", "dropped" })
+            {
+                Assert.That(Met.GetValueOrDefault(what), headset ? Is.GreaterThan(0) : Is.Zero, what);
+            }
+        }
+
+        private static void Play(Trace trace, Pool pool, string name)
+        {
+            var (ours, theirs) = (new Side(trace, pool), new Side(trace, pool));
+            using var mine = new Mine.UiFlow(ours.Game, "run", new Mine.UserSettings(new Mine.MemorySettingsStore()));
+            using var original = new Three.UiFlow(theirs.Game, 1, "run", new Three.UserSettings(new Three.MemorySettingsStore()));
+            original.Start(); // Unity's start screen is a scene of its own
+            var (at, page, ourPage, i) = (new FloorPoint(0, 0), original.Page, mine.Page, 0);
+
+            void Look(string after)
+            {
+                var where = $"{name}, op {i}, after {after}";
+                Assert.That($"{mine.Dialog}", Is.EqualTo($"{original.Dialog}"), where);
+                Assert.That(mine.Page != ourPage, Is.EqualTo(original.Page != page), $"{where}: the page changes");
+                Assert.That(mine.Page == 0, Is.EqualTo(original.Page == 0), $"{where}: in play");
+                Count("page", original.Page != page);
+                (page, ourPage) = (original.Page, mine.Page);
+                Twin.Same(mine.MessageShown, original.MessageShown, $"{where}: message");
+                Twin.Same(mine.Messages.Remaining, original.Messages.Remaining, $"{where}: its time");
+                Twin.Same(mine.Messages.Log, original.Messages.Log, $"{where}: the log");
+                Twin.Same(mine.Question, original.Question, $"{where}: question");
+                Twin.Same(mine.Summary, original.Summary, $"{where}: summary");
+                Twin.Same(mine.TaskPanelNow(at).Hint, original.TaskPanelNow(at).Hint, $"{where}: hint");
+                Twin.Same(mine.TaskPanelNow(at).Action, original.TaskPanelNow(at).Action, $"{where}: what to do");
+                Count("grip", original.TaskPanelNow(at).Hint.EndsWith("press X.", StringComparison.Ordinal) && !theirs.Game.Hint(at.X, at.Z).EndsWith("press X.", StringComparison.Ordinal));
+                Count("question", original.Question != null);
+                Count("question 2 of", original.Question?.Heading.StartsWith("Question 2 of", StringComparison.Ordinal) == true);
+                Count("summary", original.Summary != null);
+                Count("last words", original.Summary?.Last.Length > 0);
+                Count("report", original.Report != null);
+            }
+
+            void Both(string what, Action<Mine.UiFlow> our, Action<Three.UiFlow> their)
+            {
+                var (message, newest) = (original.Messages.Current, original.Messages.Log.FirstOrDefault());
+                our(mine);
+                their(original);
+                Count("dropped", what is "close" or "next" or "inventory" && message != null && original.Messages.Current != message && original.Messages.Log.FirstOrDefault() == newest);
+                Look(what);
+            }
+
+            void Time(double dt)
+            {
+                var message = original.Messages.Current;
+                Both("time", f => f.Tick(dt), f => f.Tick(dt));
+                Count("message", message != null);
+            }
+
+            Look("start");
+            foreach (JObject op in trace.Ops)
+            {
+                i++;
+                var what = op.Value<string>("op")!;
+                switch (what)
+                {
+                    case "answer" when original.Dialog == Three.Dialog.Question:
+                        Both(what, f => f.AnswerQuestion(op.Value<int>("index")), f => f.AnswerQuestion(op.Value<int>("index")));
+                        Time(3);
+                        break;
+                    case "close" when original.Question?.Answered == true:
+                        Both(what, f => f.ContinueQuestion(), f => f.ContinueQuestion());
+                        break;
+                    case "next":
+                        Time(1);
+                        if (original.Dialog != Three.Dialog.Summary)
+                        {
+                            goto default;
+                        }
+                        Time(2);
+                        Both(what, f => f.ContinueSummary(), f => f.ContinueSummary());
+                        break;
+                    case "toggle" when original.Dialog is Three.Dialog.None && !theirs.Game.Finished && !theirs.Game.Dying:
+                        Both("inventory", f => f.ToggleInventory(), f => f.ToggleInventory());
+                        Assert.That(original.Dialog, Is.EqualTo(Three.Dialog.Inventory));
+                        Both(what, f => f.PickItem(op.Value<string>("id")!), f => f.PickItem(op.Value<string>("id")!));
+                        Time(1);
+                        Both("inventory", f => f.ToggleInventory(), f => f.ToggleInventory());
+                        Count("inventory", true);
+                        break;
+                    default:
+                        ours.Replay.Run(op);
+                        theirs.Replay.Run(op);
+                        var said = original.Messages.Current;
+                        Look(what);
+                        if (what == "frame")
+                        {
+                            at = new FloorPoint(op.Value<double>("x"), op.Value<double>("z"));
+                            Time(op.Value<double>("dt"));
+                        }
+                        Count("cause again", said != null && !ReferenceEquals(said, original.Messages.Log.FirstOrDefault()) && !original.Messages.Log.Contains(said));
+                        break;
+                }
+                Assert.That(TraceJson.Difference(Replay.State(theirs.Game), Replay.State(ours.Game)), Is.Null, $"{name}, op {i}: the games");
+            }
+            Time(5);
+            Twin.Same(mine.Report?.Verdict, original.Report?.Verdict, name);
+        }
+
+        [Test]
+        public void TheClockHasNoSymbolInAHeadset()
+        {
+            foreach (var headset in new[] { true, false })
+            {
+                Wear(headset);
+                foreach (var seconds in new[] { 0.0, 12.4, 61, 599 })
+                {
+                    var (ours, theirs) = (Mine.HudFormat.ClockOf(seconds, 20, seconds > 60), Three.HudFormat.ClockOf(seconds, 20, seconds > 60));
+                    Twin.Same(ours, theirs, $"{seconds}");
+                    Assert.That(ours!.Text.StartsWith("⏱ ", StringComparison.Ordinal), Is.EqualTo(!headset));
+                }
+            }
+        }
+    }
+}

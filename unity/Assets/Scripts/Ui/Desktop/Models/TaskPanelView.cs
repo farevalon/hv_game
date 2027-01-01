@@ -232,8 +232,11 @@ namespace HvGame.Game
         /// <summary>Guide me on only when the stored value is "on" (taskpanel.js <c>chooseGuide</c>).</summary>
         public static bool ChooseGuide(string? stored) => stored == "on";
 
-        /// <summary>The view of <paramref name="m"/> (from <see cref="TaskPanel.Model"/>).</summary>
-        public static TaskPanelView Of(TaskPanelModel m)
+        /// <summary>
+        /// The view of <paramref name="m"/> (from <see cref="TaskPanel.Model"/>); <paramref name="withTool"/>: the hint names the button that uses the
+        /// tool in the hand, not the one that acts on the aimed part (<see cref="ToolDoesTheStep"/>).
+        /// </summary>
+        public static TaskPanelView Of(TaskPanelModel m, bool withTool = false)
         {
             if (m == null)
             {
@@ -269,7 +272,7 @@ namespace HvGame.Game
                 c?.Briefing ?? "",
                 steps,
                 c == null || c.Needs.Count == 0 ? "" : "Needs: " + string.Join(", ", c.Needs.Select(n => n.Label)),
-                HintOf(c),
+                withTool ? WithTool(HintOf(c)) : HintOf(c),
                 c?.Emergency ?? false,
                 clock,
                 emergencyClock,
@@ -291,6 +294,18 @@ namespace HvGame.Game
             var hint = current?.Hint ?? "";
             return hint.EndsWith(": .", StringComparison.Ordinal) ? "" : hint;
         }
+
+        private const string PressE = "press E.", PressX = "press X.";
+
+        private static string WithTool(string hint) =>
+            hint.EndsWith(PressE, StringComparison.Ordinal) ? hint.Substring(0, hint.Length - PressE.Length) + PressX : hint;
+
+        /// <summary>
+        /// The tool in the hand does the current step, although it is one for E: the prompt at its target then says "X: ..."
+        /// (<c>Game.UseAction</c>), while the rules' hint says "press E". Both keys work; the headset's panel names the prompt's (T-533).
+        /// </summary>
+        public static bool ToolDoesTheStep(HvGame.Rules.Game game) =>
+            game.Held is { Length: > 0 } held && game.Step is InteractStep step && step.Requires.Contains(held);
 
         /// <summary>The mark of <paramref name="status"/> (○ for an unknown one).</summary>
         public static string MarkOf(string status) => Marks.TryGetValue(status, out var mark) ? mark : "○";
