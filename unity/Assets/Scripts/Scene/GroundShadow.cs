@@ -85,6 +85,15 @@ namespace HvGame.Game
 
         private void Draw()
         {
+            var casting = _world.GetComponentsInChildren<MeshRenderer>()
+                .Where(r => r.enabled && r.shadowCastingMode != ShadowCastingMode.Off && r.gameObject.layer != HeatView.Layer)
+                .Select(r => (Mesh: r.GetComponent<MeshFilter>() is { } filter && filter != null ? filter.sharedMesh : null, At: r.localToWorldMatrix))
+                .Where(c => c.Mesh != null).ToList();
+            Drawn = casting.Sum(c => c.Mesh!.subMeshCount);
+            if (!CameraPicture.CanDraw)
+            {
+                return; // without a graphics device nothing of this exists: no pass, no picture
+            }
             var rays = _sun.forward; // down
             var (x, z) = (rays.x / -rays.y, rays.z / -rays.y); // how far the shadow of a point one metre up falls from its foot
             const float half = SideM / 2f;
@@ -94,27 +103,15 @@ namespace HvGame.Game
             commands.SetRenderTarget(clear);
             commands.ClearRenderTarget(false, true, Color.clear);
             commands.SetGlobalMatrix(Flat, GL.GetGPUProjectionMatrix(flat, true));
-            Drawn = 0;
-            foreach (var renderer in _world.GetComponentsInChildren<MeshRenderer>())
+            foreach (var (mesh, at) in casting)
             {
-                if (renderer.enabled && renderer.shadowCastingMode != ShadowCastingMode.Off && renderer.gameObject.layer != HeatView.Layer
-                    && renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh is { } mesh && mesh != null)
+                for (var part = 0; part < mesh!.subMeshCount; part++)
                 {
-                    for (var part = 0; part < mesh.subMeshCount; part++)
-                    {
-                        if (CameraPicture.CanDraw)
-                        {
-                            commands.DrawMesh(mesh, renderer.localToWorldMatrix, _black, part, 0);
-                        }
-                        Drawn++;
-                    }
+                    commands.DrawMesh(mesh, at, _black, part, 0);
                 }
             }
-            if (CameraPicture.CanDraw) // without a graphics device the shader has no pass
-            {
-                Graphics.ExecuteCommandBuffer(commands);
-                Graphics.Blit(clear, _picture);
-            }
+            Graphics.ExecuteCommandBuffer(commands);
+            Graphics.Blit(clear, _picture);
             RenderTexture.ReleaseTemporary(clear);
             _picture!.GenerateMips();
             Debug.Log($"[Scene] shadows on the ground: {Drawn} draw calls, once");
