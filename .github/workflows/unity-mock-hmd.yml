@@ -10,6 +10,7 @@ on:
     paths:
       - "unity/Assets/Shaders/**"
       - "unity/Assets/Editor/Mock/**"
+      - "unity/Assets/Scripts/Desktop/HeadsetPlaythrough.cs"
       - ".github/workflows/unity-mock-hmd.yml"
   workflow_dispatch:
 

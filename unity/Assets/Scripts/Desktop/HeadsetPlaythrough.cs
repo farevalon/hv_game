@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 using UnityEngine.XR;
 
@@ -60,7 +61,9 @@ namespace HvGame.Game
             private float _yaw, _pitch; // where the head looks, in the scene, degrees
             private Vector3? _at; // what the right hand points at, in the scene; null: where the head looks
             private Vector2 _body; // where the person stands in the play space
-            private bool _walks, _turned;
+            private bool _walks, _turned, _draws;
+            private Camera? _masked; // the camera whose own layers are in _mask
+            private int _mask;
 
             public HeadsetDriver(DesktopPlaythrough play, StandIn devices) : base(play) => (_play, _devices) = (play, devices);
 
@@ -83,6 +86,14 @@ namespace HvGame.Game
                 if (Room is not { } room || room == null)
                 {
                     return;
+                }
+                if (Device && !_draws) // a device draws every frame, and on a processor that takes long: only the pictures need the world
+                {
+                    if (_masked != room.Head)
+                    {
+                        (_masked, _mask) = (room.Head, room.Head.cullingMask);
+                    }
+                    room.Head.cullingMask = 0;
                 }
                 var space = Quaternion.Inverse(room.transform.rotation);
                 var look = _turned ? space * Quaternion.Euler(_pitch, _yaw, 0) : Quaternion.identity; // on the start screen: straight ahead
@@ -296,7 +307,7 @@ namespace HvGame.Game
                 }
                 if (Device)
                 {
-                    await BothEyes(name);
+                    await BothEyes(name, room.Head);
                     return;
                 }
                 var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
@@ -311,23 +322,23 @@ namespace HvGame.Game
                 }
             }
 
-            // What the device drew, side by side in the window. A shader that forgets the second eye leaves its half of the picture without something.
-            private async Task BothEyes(string name)
+            // What the device drew for each eye, side by side. A shader that forgets the second eye leaves its half of the picture without something.
+            private async Task BothEyes(string name, Camera head)
             {
-                var displays = new List<XRDisplaySubsystem>();
-                SubsystemManager.GetSubsystems(displays);
-                foreach (var display in displays)
-                {
-                    display.SetPreferredMirrorBlitMode(XRMirrorViewBlitMode.SideBySide);
-                }
+                (_draws, head.cullingMask) = (true, _mask);
                 await Frames(3);
-                var drawn = new TaskCompletionSource<Texture2D>();
+                var drawn = new TaskCompletionSource<Texture2D?>();
                 _play.StartCoroutine(AtTheEnd(drawn));
                 while (!drawn.Task.IsCompleted)
                 {
                     await Frames(1);
                 }
-                var picture = drawn.Task.Result;
+                _draws = false;
+                if (!(drawn.Task.Result is { } picture))
+                {
+                    Debug.Log($"[Play] picture {name}.png: the device has no picture with a layer for each eye");
+                    return;
+                }
                 var (pixels, width, height) = (picture.GetPixels32(), picture.width, picture.height);
                 var apart = EyesApart.Most(width, height, (x, y) => pixels[y * width + x].g / 255.0);
                 var problem = CameraPicture.Save(picture, Path.Combine(_play._folder, $"{name}.png"));
@@ -335,10 +346,36 @@ namespace HvGame.Game
                     $"[Play] eyes {name}.png {width}x{height} {XRSettings.stereoRenderingMode}: {apart.Difference:0.000} apart at ({apart.X}, {apart.Y}), mean {apart.Mean:0.000}"));
             }
 
-            private static System.Collections.IEnumerator AtTheEnd(TaskCompletionSource<Texture2D> drawn)
+            private static System.Collections.IEnumerator AtTheEnd(TaskCompletionSource<Texture2D?> drawn)
             {
                 yield return new WaitForEndOfFrame();
-                drawn.SetResult(ScreenCapture.CaptureScreenshotAsTexture());
+                drawn.SetResult(Layers());
+            }
+
+            // The device's picture has one layer for each eye; the window shows only one of them.
+            private static Texture2D? Layers()
+            {
+                var displays = new List<XRDisplaySubsystem>();
+                SubsystemManager.GetSubsystems(displays);
+                var eyes = displays.Count > 0 && displays[0].GetRenderPassCount() > 0 ? displays[0].GetRenderTextureForRenderPass(0) : null;
+                if (eyes == null || eyes.dimension != TextureDimension.Tex2DArray || eyes.volumeDepth < 2)
+                {
+                    return null;
+                }
+                var all = new Texture2D(EyePixels * 2, EyePixels, TextureFormat.RGB24, false);
+                var layer = eyes.descriptor;
+                (layer.dimension, layer.volumeDepth, layer.vrUsage, layer.msaaSamples, layer.depthBufferBits) = (TextureDimension.Tex2D, 1, VRTextureUsage.None, 1, 0);
+                var flat = RenderTexture.GetTemporary(layer);
+                var one = CameraPicture.New(EyePixels, EyePixels);
+                for (var eye = 0; eye < 2; eye++)
+                {
+                    Graphics.CopyTexture(eyes, eye, 0, flat, 0, 0);
+                    Graphics.Blit(flat, one);
+                    CameraPicture.Copy(one, all, eye * EyePixels);
+                }
+                RenderTexture.ReleaseTemporary(flat);
+                CameraPicture.Free(one);
+                return all;
             }
 
             // What the headset would have to draw for this view: one eye's picture, as both are drawn at once there. Without a window nothing else of the world is drawn.
