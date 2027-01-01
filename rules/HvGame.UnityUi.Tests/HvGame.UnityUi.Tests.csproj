@@ -19,19 +19,13 @@
     <Compile Include="../HvGame.Rules.Tests/Traces.cs" Link="Shared/Traces.cs" />
     <Compile Include="../HvGame.Rules.Tests/TraceJson.cs" Link="Shared/TraceJson.cs" />
     <Compile Include="../HvGame.Rules.Tests/RepoData.cs" Link="Shared/RepoData.cs" />
-    <!-- Version 3's counter of flashes, and the electrocution in the scene, whose light adds to the view's. -->
+    <!-- Version 3's counter of flashes. -->
     <Compile Include="../../godot/tests/Ui/FlashCount.cs" Link="Shared/FlashCount.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" Link="Shared/ElectrocutionLook.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" Link="Shared/FallPlan.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" Link="Shared/FootprintMover.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" Link="Shared/PushOut.cs" />
     <!-- What the play-through (T-419) needs of a run on the scene data: its plan, the aim and the ray at its bodies. -->
-    <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" Link="Game/Aiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Interaction/SceneAiming.cs" Link="Game/SceneAiming.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/RunPlan.cs" Link="Game/RunPlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Run/WorldAxes.cs" Link="Game/WorldAxes.cs" />
     <Compile Include="../../unity/Assets/Scripts/Site/PartMesh.cs" Link="Game/PartMesh.cs" />
-    <Compile Include="../../unity/Assets/Scripts/Site/SiteDimensions.cs" Link="Game/SiteDimensions.cs" />
     <Compile Include="../../unity/Assets/Scripts/Site/SitePlan.cs" Link="Game/SitePlan.cs" />
     <Compile Include="../../unity/Assets/Scripts/Site/Surface.cs" Link="Game/Surface.cs" />
     <Compile Include="../../unity/Assets/Scripts/Stations/StationPlan.cs" Link="Game/StationPlan.cs" />

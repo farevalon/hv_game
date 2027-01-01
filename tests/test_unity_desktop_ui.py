@@ -212,3 +212,4 @@ def test_dotnet_compiles_the_models_as_unity_does():
     assert "<LangVersion>9.0</LangVersion>" in project and "netstandard2.1" in project
     solution = (ROOT / "rules" / "HvGame.Rules.sln").read_text(encoding="utf-8-sig")
     assert "HvGame.UnityUi.Tests.csproj" in solution  # so `dotnet test rules` runs them, here and in CI
+    assert "../../unity/Assets/Scripts/Xr/Models/**/*.cs" in project and "HvGame.UnityXr.Tests.csproj" in solution  # T-551
