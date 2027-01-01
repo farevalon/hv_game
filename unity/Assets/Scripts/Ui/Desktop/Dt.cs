@@ -133,7 +133,7 @@ namespace HvGame.Game
             return button;
         }
 
-        /// <summary>A part with its heading, set apart by a bar in <paramref name="accent"/>.</summary>
+        /// <summary>A part with its heading, set apart by a bar in <paramref name="accent"/>; its <paramref name="lines"/> name the keys or buttons of the device in use.</summary>
         public static VisualElement Section(string heading, IEnumerable<string> lines, string accent = "accent-held")
         {
             var card = Box("dt-card");
@@ -141,7 +141,7 @@ namespace HvGame.Game
             Text(heading, Small, "accent-held", bold: true).In(card);
             foreach (var line in lines)
             {
-                Text(line).In(card);
+                Text(Wording.Of(line)).In(card);
             }
             return card;
         }
@@ -169,7 +169,7 @@ namespace HvGame.Game
         public static VisualElement ZoneLegend()
         {
             var legend = Box("dt-gap--m", "zone-legend");
-            Text(HowToPlay.ZonesHeading, Small).In(legend, "dt-gap");
+            Text(Wording.Of(HowToPlay.ZonesHeading), Small).In(legend, "dt-gap");
             foreach (var zone in HowToPlay.Zones)
             {
                 var row = Box("dt-row dt-row--top dt-control").In(legend);

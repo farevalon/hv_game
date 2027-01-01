@@ -94,7 +94,7 @@ namespace HvGame.Game
             Dt.Show(_card, view.Now.Length > 0);
             Dt.Set(_progress, view.Alarm ? $"⚠ {view.Progress}" : view.Progress, view.Alarm ? "now--emergency" : "now--task");
             Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
-            Dt.Set(_now, view.Now);
+            Dt.Set(_now, Wording.Of(view.Now));
             _help.Show(TaskHelp.Of(view));
             if (_room.See(view, flow))
             {
@@ -102,8 +102,8 @@ namespace HvGame.Game
             }
             Dt.Set(_title, view.Title);
             Dt.Set(_voltage, view.Voltage);
-            Dt.Set(_briefing, view.Briefing);
-            Dt.Set(_weather, view.Weather?.PanelText ?? "");
+            Dt.Set(_briefing, Wording.Of(view.Briefing));
+            Dt.Set(_weather, Wording.Of(view.Weather?.PanelText ?? ""));
             Dt.Set(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);

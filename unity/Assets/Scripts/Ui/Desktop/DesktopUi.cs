@@ -50,6 +50,7 @@ namespace HvGame.Game
         private int _changedFrame = -1;
         private bool _alarm;
         private bool _leaving;
+        private ViewfinderView? _seen; // what the thermographic camera looks at now
         private string? _stormShown; // instead of the rules' phase
         private bool _stormHeld;
 
@@ -82,6 +83,19 @@ namespace HvGame.Game
 
         /// <summary>The thermographic camera shows something.</summary>
         public bool FinderShown => _viewfinder != null && _viewfinder.style.display != DisplayStyle.None;
+
+        /// <summary>Another number whenever a headset's board shows something that must not wait for its turn (<see cref="XrPictureTurns"/>).</summary>
+        public int News => (Hud?.News ?? 0) + (Message?.News ?? 0) + (Prompt?.News ?? 0) + (_signs?.News ?? 0);
+
+        /// <summary>The thermographic camera's picture of the site is drawn in this frame. At a screen in every frame, in a headset in its turn (<see cref="XrScreen"/>).</summary>
+        public void DrawHeat()
+        {
+            if (_seen is { } seen && _runner != null)
+            {
+                var looks = _runner.Rig!.Looks;
+                _world!.Heat?.Look(looks.At, looks.FovDeg, looks.Aspect, ViewfinderModel.OwnScale(seen));
+            }
+        }
 
         /// <summary>What lies over the whole view now, each 0 to 1: the red of a violation, the glow of a fire at the edge, and the dark half hour in the van.</summary>
         public (double Violation, double Glow, double Dark) Wash { get; private set; }
@@ -165,7 +179,7 @@ namespace HvGame.Game
             var flat = Dt.Box("dt-layer", "flat").In(Root); // what lies over the picture of a window; a headset has XrShade instead
             Dt.Show(flat, !Headset.Is);
             _wash = new ViewWash().In(flat);
-            _signs = new WorldSigns(game, _world!, flat);
+            _signs = new WorldSigns(game, _world!, Headset.Is ? Root : flat);
             Tasks = new TaskSidebar().In(On(XrPart.Hand));
             Hud = new DesktopHud().In(On(XrPart.Hand));
             _viewfinder = new ViewfinderPanel().In(On(XrPart.Finder));
@@ -338,6 +352,7 @@ namespace HvGame.Game
         /// <inheritdoc/>
         public void Tick(float dt)
         {
+            XrPicture.Wake();
             var flow = Flow;
             var runner = _runner;
             if (flow == null || runner == null || runner.Player == null || Root == null || _leaving)
@@ -384,14 +399,15 @@ namespace HvGame.Game
             }
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);
+            _signs!.Aimed = _aim?.Aimed is { } aimed && Aiming.IsStepTarget(game, aimed);
             _signs!.Tick(game, guide, flow.StormMark, player.FeetX, player.FeetZ, camera, play, flow.Guide, _world!.Storm?.Dark ?? 0);
             var looks = runner.Rig!.Looks;
-            var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, looks) : null;
-            if (seen != null)
+            _seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, looks) : null;
+            if (!Headset.Is)
             {
-                _world!.Heat?.Look(looks.At, looks.FovDeg, looks.Aspect, ViewfinderModel.OwnScale(seen));
+                DrawHeat();
             }
-            _viewfinder!.Show(seen, ViewfinderModel.OnlyDifferences(game), _world!.Heat);
+            _viewfinder!.Show(_seen, ViewfinderModel.OnlyDifferences(game), _world!.Heat);
 
             var bright = _blink.Tick(Time.unscaledTimeAsDouble, play > 0 && _violation.Level > 0, settings.ReduceFlash, game.Dying);
             _world!.Refresh();

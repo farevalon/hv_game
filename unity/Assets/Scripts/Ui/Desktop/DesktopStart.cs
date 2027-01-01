@@ -26,6 +26,7 @@ namespace HvGame.Game
         private readonly TextField _seed;
         private readonly OptionsBox _options;
         private BootResult? _result;
+        private SeedEntry? _typed; // since the seed of the run was shown
 
         private DesktopStart(Action start)
         {
@@ -38,7 +39,7 @@ namespace HvGame.Game
             card.style.height = Length.Percent(98);
             var head = Dt.Box("dt-dialog-head").In(card);
             Dt.Text(StartModel.Title, Dt.Title, bold: true).In(head);
-            Dt.Text(StartModel.Intro, Dt.Read).In(head);
+            Dt.Text(Wording.Of(StartModel.Intro), Dt.Read).In(head);
             var scroll = new ScrollView(ScrollViewMode.Vertical) { name = "start-scroll" }.In(card, "dt-dialog-scroll");
             var columns = Dt.Box("dt-columns").In(scroll);
             var left = Dt.Box("dt-grow dt-grow--wide dt-space").In(columns);
@@ -57,7 +58,12 @@ namespace HvGame.Game
                 }
             }, TrickleDown.TrickleDown);
             Dt.Button("start-seed-play", "Use this seed", PlaySeed).In(seeds);
-            Dt.Button("start-new", "New random route", () => Reload(RunOptions.NewSeed())).In(seeds);
+            var fresh = Dt.Button("start-new", "New random route", () => Reload(RunOptions.NewSeed())).In(seeds);
+            if (Headset.Is)
+            {
+                Dt.Show(fresh, false); // it is among the digits
+                SeedPad().In(left);
+            }
             var ways = Dt.Box("dt-flow").In(left); // one line at 1280 x 720: then all options are in view
             _releases.In(ways);
             _orders.In(ways);
@@ -73,6 +79,29 @@ namespace HvGame.Game
             Dt.Text(StartModel.Disclaimer, Dt.Small, "text-muted").In(foot, "dt-grow");
             schedule.Execute(() => _options.ShowFullScreen(Screen.fullScreen)).Every(250); // F11 works here too
         }
+
+        // The digits as buttons, because a headset has no keyboard (HeadsetText); the field only shows them. Random also uses the new seed.
+        private VisualElement SeedPad()
+        {
+            (_seed.isReadOnly, _seed.focusable, _seed.pickingMode) = (true, false, PickingMode.Ignore);
+            var pad = Dt.Box("dt-flow dt-gap", "start-digits");
+            void Key(string key, string text, Func<SeedEntry, string> press) => Dt.Button("digit-" + key, text, () =>
+            {
+                _typed ??= new SeedEntry(_seed.value);
+                _seed.SetValueWithoutNotify(press(_typed));
+            }).In(pad, "dt-digit");
+            for (var digit = 0; digit <= 9; digit++)
+            {
+                var d = digit;
+                Key($"{d}", $"{d}", e => e.Add(d));
+            }
+            Key("delete", HeadsetText.Delete, e => e.Delete());
+            Dt.Button("start-random", HeadsetText.Random, () => Reload(RunOptions.NewSeed())).In(pad);
+            return pad;
+        }
+
+        /// <summary>Another number whenever it shows something else (<see cref="XrControls.Read"/>).</summary>
+        public int Page { get; private set; }
 
         /// <summary>The start button.</summary>
         public Button StartButton => _start;
@@ -101,12 +130,15 @@ namespace HvGame.Game
         /// <summary>Shows Boot's <paramref name="result"/>; <paramref name="canStart"/> is false once Start was pressed.</summary>
         public void Show(BootResult? result, bool canStart)
         {
+            Page++;
             _result = result;
             var ready = result?.Status == BootStatus.Ready;
             _run.Clear();
             _weather.Clear();
             _start.SetEnabled(ready && canStart);
-            Dt.Set(_problem, result != null && (result.Status == BootStatus.LoadError || result.Status == BootStatus.UnknownRelease) ? result.Message : "");
+            var failed = result?.Status == BootStatus.LoadError;
+            Dt.Set(_problem, failed || result?.Status == BootStatus.UnknownRelease
+                ? failed && Headset.Is ? $"{HeadsetText.Failed}. {result!.Message} {HeadsetText.FailedHelp}" : result!.Message : "");
             if (result == null || result.Status == BootStatus.Loading)
             {
                 Dt.Text("Loading the stations ...").In(_run);
@@ -114,6 +146,7 @@ namespace HvGame.Game
             }
             if (result.Options != null)
             {
+                _typed = null;
                 _seed.SetValueWithoutNotify(result.Options.Seed.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
             ShowReleases(result);
@@ -147,7 +180,7 @@ namespace HvGame.Game
         private void ShowReleases(BootResult result)
         {
             _releases.Clear();
-            if (result.Pool == null)
+            if (result.Pool == null || Headset.Is) // the headset draws from all cases, as version 3's
             {
                 return;
             }

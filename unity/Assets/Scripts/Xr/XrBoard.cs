@@ -12,6 +12,8 @@ namespace HvGame.Game
     internal sealed class XrBoard
     {
         private readonly MeshRenderer _face;
+        private readonly Mesh _mesh; // both kept: at the end of the scene the face may be gone first
+        private readonly Material? _paint;
         private readonly BoardPlan _plan;
         private readonly Rect _area;
 
@@ -19,7 +21,8 @@ namespace HvGame.Game
         public XrBoard(XrPart part, int layer, XrPicture picture, Transform? parent)
         {
             (_plan, _area) = (XrPicture.PlanOf(part), XrPicture.AreaOf(part));
-            _face = XrRoom.Part($"Board {part}", parent, Shape(), XrLooks.Picture(picture.Picture, layer));
+            (_mesh, _paint) = (Shape(_area, (float)_plan.WidthM, (float)_plan.HeightM), XrLooks.Picture(picture.Picture, layer));
+            _face = XrRoom.Part($"Board {part}", parent, _mesh, _paint);
             _face.enabled = false;
         }
 
@@ -35,12 +38,12 @@ namespace HvGame.Game
         /// <summary>The way back.</summary>
         public static Vector3 InScene(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, -v.Z);
 
-        // Its front looks along −z.
-        private Mesh Shape()
+        /// <summary>A rectangle of this size in metres that shows <paramref name="area"/> of the picture; its front looks along −z. The caller destroys it.</summary>
+        internal static Mesh Shape(Rect area, float width, float height)
         {
-            var (w, h) = ((float)_plan.WidthM / 2, (float)_plan.HeightM / 2);
-            var (left, right) = (_area.xMin / XrPicture.Units.x, _area.xMax / XrPicture.Units.x);
-            var (top, bottom) = (1 - _area.yMin / XrPicture.Units.y, 1 - _area.yMax / XrPicture.Units.y);
+            var (w, h) = (width / 2, height / 2);
+            var (left, right) = (area.xMin / XrPicture.Units.x, area.xMax / XrPicture.Units.x);
+            var (top, bottom) = (1 - area.yMin / XrPicture.Units.y, 1 - area.yMax / XrPicture.Units.y);
             var mesh = new Mesh
             {
                 name = "Board",
@@ -103,13 +106,12 @@ namespace HvGame.Game
         /// <summary>Destroys what it made.</summary>
         public void Free()
         {
-            if (_face == null)
+            SiteBuilder.DestroyNow(_mesh);
+            SiteBuilder.DestroyNow(_paint);
+            if (_face != null)
             {
-                return;
+                SiteBuilder.DestroyNow(_face.gameObject);
             }
-            SiteBuilder.DestroyNow(_face.GetComponent<MeshFilter>().sharedMesh);
-            SiteBuilder.DestroyNow(_face.sharedMaterial);
-            SiteBuilder.DestroyNow(_face.gameObject);
         }
     }
 }

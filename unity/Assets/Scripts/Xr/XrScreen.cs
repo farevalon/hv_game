@@ -23,6 +23,8 @@ namespace HvGame.Game
         private readonly VisualElement _root;
         private readonly DesktopUi? _ui;
         private readonly VisualElement[] _onHand = Array.Empty<VisualElement>(); // the most important first
+        private readonly XrPictureTurns _turns = new XrPictureTurns();
+        private (int Parts, bool Hand, bool View, bool Finder, int? Slot) _news;
         private bool _open, _placed;
         private int? _slot;
 
@@ -111,7 +113,19 @@ namespace HvGame.Game
             Over(Hand, XrBoards.Hand, room.Left, Shown(ui.Tasks!) || Shown(ui.Hud!), eyes, outward);
             Over(Finder, XrBoards.Finder, room.Right, ui.FinderShown, eyes, -XrPlaces.RightOutM);
             MakeRoom(dt, ui, head);
+
+            var news = (ui.News, Hand.Visible, View.Visible, Finder.Visible, _slot); // a board that appears is new too
+            _turns.Tick(news != _news, _aside.Moving, ui.FinderShown, open);
+            _news = news;
+            if (_turns.Camera)
+            {
+                ui.DrawHeat();
+            }
+            _picture.Draw(_turns.Panels);
         }
+
+        /// <summary>The panels were drawn in this frame (tests).</summary>
+        internal bool Drawn => _turns.Panels;
 
         // Above the hand, always with its front to the eyes.
         private static void Over(XrBoard board, BoardPlan plan, XrRoom.HandPlace hand, bool shown, Vector3 eyes, double outward)
