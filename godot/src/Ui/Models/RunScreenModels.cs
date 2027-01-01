@@ -238,11 +238,12 @@ namespace HvGame.Ui
         public const string NoMistakes = "No mistakes. Well done.";
 
         private SummaryModel(string title, string score, IReadOnlyList<string> events, string recommendation,
-            string commonMistake, string sources, string button, bool outage)
+            string commonMistake, string sources, string button, bool outage, string last)
         {
             Title = title;
             Score = score;
             Events = events;
+            Last = last;
             Recommendation = recommendation;
             CommonMistake = commonMistake;
             Sources = sources;
@@ -258,6 +259,12 @@ namespace HvGame.Ui
 
         /// <summary>"−20 Vicinity zone ...", one per result event, or <see cref="NoMistakes"/>.</summary>
         public IReadOnlyList<string> Events { get; }
+
+        /// <summary>
+        /// What the last step said, or "": in the headset the summary hides that message after 0.9 s, and some say how the work ends safely ("The earths
+        /// stay on until everybody is clear"; T-536).
+        /// </summary>
+        public string Last { get; }
 
         /// <summary>The pool's recommendation.</summary>
         public string Recommendation { get; }
@@ -290,7 +297,8 @@ namespace HvGame.Ui
                 : new List<string> { NoMistakes };
             return new SummaryModel(kase.Title, $"{result.Points} / 100", events, kase.Recommendation, kase.CommonMistake,
                 string.Join(" · ", kase.Sources), isLast ? "See the final report" : freeOrder ? "Continue" : "Continue to the next station",
-                result.Events.Any(e => e.Kind == "outage"));
+                result.Events.Any(e => e.Kind == "outage"),
+                Wording.InHeadset && result.Completed ? kase.Steps.LastOrDefault() switch { InteractStep i => i.DoneText, UseStep u => u.DoneText, _ => "" } : "");
         }
     }
 

@@ -75,6 +75,9 @@ namespace HvGame.Stations
                 case "Alarm lamp":
                     build.Beacon();
                     break;
+                case "Barrier post left" or "Barrier post right":
+                    build.PostInRail();
+                    break;
                 case "locker":
                     build.Locker();
                     break;
@@ -302,6 +305,13 @@ namespace HvGame.Stations
             {
                 Add(SmoothShapes.Round(_w, 0.6 * _d, 0.002, 28), 0, 0, -0.2 * _d, Zinc, SmoothShapes.Along(x: false));
                 Add(SmoothShapes.Round(0.84 * _w, _d, 0.001, 28), 0, 0, 0, Glass, SmoothShapes.Along(x: false));
+            }
+
+            /// <summary>A barrier's post that ends inside its rail: 2 mm slimmer than its box, so that the two never share a face (T-543).</summary>
+            public void PostInRail()
+            {
+                const double inside = 0.002;
+                Add(SmoothShapes.Block(_w - 2 * inside, _h - inside, _d - 2 * inside), 0, (_h - inside) / 2, 0, _part.Look);
             }
 
             /// <summary>A rolled steel post: two flanges and what is between them.</summary>

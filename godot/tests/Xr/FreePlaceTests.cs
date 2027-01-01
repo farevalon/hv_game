@@ -241,6 +241,21 @@ namespace HvGame.GodotTests
             Assert.That(Degrees(up, boxes, place.Goal), Is.LessThanOrEqualTo(Sight.MostDeg));
         }
 
+        /// <summary>From the review of T-541: a warning that joins the prompt is brought into sight at once, not after the half second for looks away.</summary>
+        [Test]
+        public void AWarningThatJoinsThePromptIsLookedAfterAtOnce()
+        {
+            var both = Boxes(430, 5, 300);
+            var (warning, prompt) = (both[0], both[1..]);
+            var place = new FreePlace();
+            var low = LooksAt(350, 760); // only the prompt is in sight
+            place.Tick(Frame, prompt, default, low);
+            Assert.That(place.Goal, Is.EqualTo((0.0, 0.0)));
+            Assert.That(Degrees(low, new[] { warning }, (0, 0)), Is.GreaterThan(FreePlace.LostDeg));
+            place.Tick(Frame, both, default, low);
+            Assert.That(Degrees(low, both, place.Goal), Is.LessThanOrEqualTo(Sight.MostDeg));
+        }
+
         /// <summary>The board follows the view freely by 0.3 rad to the side and 0.22 up or down: in the first place nothing is lost then.</summary>
         [Test]
         public void InTheFirstPlaceTheyStayWhileTheBoardNeedNotFollow([Values(-0.21, 0, 0.21)] double lag, [Values(-0.5, 0, 0.5)] double pitch)

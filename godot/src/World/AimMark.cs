@@ -33,8 +33,8 @@ namespace HvGame.World
             return mark;
         }
 
-        /// <summary>Outlines <paramref name="aimed"/>, or hides the mark for null.</summary>
-        public void Show(CollisionObject3D? aimed)
+        /// <summary>Outlines <paramref name="aimed"/>, or hides the mark for null. <paramref name="eye"/>: of a headset, for which near bars are thinner (<see cref="BoxEdges.Thickness"/>).</summary>
+        public void Show(CollisionObject3D? aimed, Vector3? eye = null)
         {
             var node = aimed?.GetChildren().OfType<CollisionShape3D>().FirstOrDefault();
             Vector3? size = node?.Shape switch
@@ -50,11 +50,18 @@ namespace HvGame.World
             }
             GlobalTransform = node!.GlobalTransform;
             var edges = BoxEdges.Of(s.X, s.Y, s.Z);
+            var from = eye is { } e ? ToLocal(e) : default;
             for (var i = 0; i < _bars.Count; i++)
             {
                 var (centre, bar) = edges[i];
                 _bars[i].Position = new Vector3((float)centre.X, (float)centre.Y, (float)centre.Z);
-                _bars[i].Scale = new Vector3((float)bar.X, (float)bar.Y, (float)bar.Z);
+                var scale = new Vector3((float)bar.X, (float)bar.Y, (float)bar.Z);
+                if (eye != null)
+                {
+                    var less = (float)(BoxEdges.EdgeM - BoxEdges.Thickness(centre, bar, (from.X, from.Y, from.Z)));
+                    scale -= Vector3.One * less; // thinner, and as much shorter: the corners stay closed
+                }
+                _bars[i].Scale = scale;
             }
         }
     }

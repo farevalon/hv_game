@@ -69,6 +69,7 @@ namespace HvGame.Ui
         private double _guard;
         private readonly UserSettings _settings;
         private ChooseStep? _question;
+        private string _heading = "Question";
         private int? _picked;
         private AnswerResult? _answer;
         private (Case Kase, CaseResult Result)? _pendingSummary;
@@ -133,6 +134,12 @@ namespace HvGame.Ui
         /// </summary>
         public bool BlocksPlay => Dialog != Dialog.None;
 
+        /// <summary>
+        /// Another number whenever the player sees something else to press: another dialog, the explanation instead of the answers, a confirmation instead of
+        /// the pause screen's buttons. Not after a pick in the inventory. 0 in play (T-546).
+        /// </summary>
+        public int Page => ((int)Dialog * 8) + (_answer != null ? 4 : 0) + (int)PauseConfirm;
+
         /// <summary>No sound of the weather (T-459): before Start, in a pause and behind the report. Behind the other dialogs it goes on.</summary>
         public bool WeatherHushed => Dialog is Dialog.Start or Dialog.Pause or Dialog.Report;
 
@@ -146,7 +153,7 @@ namespace HvGame.Ui
         public event Action? Started;
 
         /// <summary>The question card now, or null when no question is open.</summary>
-        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer);
+        public QuestionModel? Question => _question == null ? null : QuestionModel.Of(_question, _picked, _answer, _heading);
 
         /// <summary>The inventory now.</summary>
         public InventoryModel Inventory => InventoryModel.Of(_game);
@@ -188,7 +195,10 @@ namespace HvGame.Ui
         /// <summary>Count down the message line, the summary delay and the report delay.</summary>
         public void Tick(double dt)
         {
-            Messages.Tick(dt);
+            if (!Wording.InHeadset || Dialog == Dialog.None)
+            {
+                Messages.Tick(dt); // in a headset a dialog hides the message (XrScreen), so its time waits (T-536)
+            }
             _guard = Math.Max(0, _guard - Math.Max(0, dt));
             if (_pendingReport is { } report)
             {
@@ -299,6 +309,10 @@ namespace HvGame.Ui
             }
             Summary = null;
             Open(Dialog.None);
+            if (Wording.InHeadset && _game.Kase is { } over)
+            {
+                Messages.Drop(m => MessageAge.AfterStation(m, over));
+            }
             _game.NextCase();
         }
 
@@ -448,6 +462,9 @@ namespace HvGame.Ui
         /// <inheritdoc/>
         public void Dispose() => _game.Emitted -= OnEvent;
 
+        private string? _cause; // of the last accident, until it is said again after the respawn (headset)
+        private bool _again;
+
         private void OnEvent(GameEvent e)
         {
             switch (e.Name)
@@ -455,6 +472,22 @@ namespace HvGame.Ui
                 case "say":
                     Messages.Add(e.Args[0] as string ?? "", e.Args.Count > 1 ? e.Args[1] as string : null,
                         e.Args.Count > 2 && e.Args[2] is double s ? s : (double?)null, StationNumber());
+                    if (_again && _cause != null)
+                    {
+                        Messages.Before(_cause, "danger", FlashSchedule.DeathFadeSeconds); // it begins in the dark
+                        _cause = null;
+                    }
+                    _again = false;
+                    break;
+                case "electrocuted" when Wording.InHeadset: // the view turns black over the rules' own message
+                    var shock = e.Arg<ElectrocutionInfo>(0);
+                    _cause = $"ELECTROCUTED ({shock.Voltage}): {shock.Text}";
+                    break;
+                case "burned" when Wording.InHeadset:
+                    _cause = $"CLOTHES ON FIRE: {e.Arg<BurnInfo>(0).Text}";
+                    break;
+                case "respawn": // the rules' next message says where the player is now
+                    _again = true;
                     break;
                 case "emergency": // the rules give no text here: main.js writes the alarm
                     var seconds = Math.Floor(e.Arg<double>(1) + 0.5).ToString(CultureInfo.InvariantCulture); // Math.round
@@ -471,6 +504,7 @@ namespace HvGame.Ui
                     if (e.Args.Count > 0 && e.Args[0] is ChooseStep step)
                     {
                         _question = step;
+                        _heading = Wording.InHeadset ? QuestionModel.HeadingOf(step, _game.Kase) : "Question";
                         _picked = null;
                         _answer = null;
                         Open(Dialog.Question);
@@ -519,12 +553,29 @@ namespace HvGame.Ui
                 _question = null;
                 _picked = null;
                 _answer = null;
+                if (Wording.InHeadset && _game.Kase is { } kase)
+                {
+                    Messages.Drop(m => MessageAge.AfterQuestion(m, kase, _game.StepIndex));
+                }
                 _game.CloseQuestion();
             }
         }
 
+        // What was worn and said when the inventory opened. A message said since then is about what the player just did there.
+        private List<string> _worn = new List<string>();
+        private Message? _said;
+
         private void Open(Dialog dialog)
         {
+            if (Wording.InHeadset && Dialog == Dialog.Inventory && ReferenceEquals(Messages.Log.FirstOrDefault(), _said))
+            {
+                var changed = _worn.Except(_game.Equipped).Concat(_game.Equipped.Except(_worn)).ToList();
+                Messages.Drop(m => MessageAge.AfterInventory(m, _game, changed));
+            }
+            if (dialog == Dialog.Inventory)
+            {
+                (_worn, _said) = (_game.Equipped.ToList(), Messages.Log.FirstOrDefault());
+            }
             Dialog = dialog;
             PauseConfirm = PauseConfirm.None;
             _guard = dialog == Dialog.Report ? GuardSeconds : 0;

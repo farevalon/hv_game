@@ -57,7 +57,7 @@ namespace HvGame.Ui
             Outline = outline;
         }
 
-        /// <summary>"⏱ mm:ss".</summary>
+        /// <summary>"⏱ mm:ss", without the symbol in a headset.</summary>
         public string Text { get; }
 
         /// <summary>"route clock" or "emergency countdown", with " · LOW TIME" when low.</summary>
@@ -329,7 +329,8 @@ namespace HvGame.Ui
             var low = ClockLow(seconds, total);
             var caption = emergency ? "emergency countdown" : "route clock";
             var outline = low ? ((int)Math.Ceiling(seconds) % 2 != 0 ? 4 : 2) : 0;
-            return new ClockView($"⏱ {FormatClock(seconds)}", low ? $"{caption} · LOW TIME" : caption, low, emergency, outline);
+            var symbol = Wording.InHeadset ? "" : "⏱ "; // a pale emoji on the board, or none, by the headset's fonts; the caption names the clock (T-532)
+            return new ClockView($"{symbol}{FormatClock(seconds)}", low ? $"{caption} · LOW TIME" : caption, low, emergency, outline);
         }
 
         /// <summary>A full ♥ per life left, an empty ♡ per life lost.</summary>

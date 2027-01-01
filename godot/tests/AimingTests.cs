@@ -224,6 +224,19 @@ namespace HvGame.GodotTests
             Assert.That(RouteCues.GuideBeside(eye, (0, 4.5, -5), (0, 2.7, -4)), Is.EqualTo(1), "above a low one");
         }
 
+        /// <summary>T-532: in a headset at the ladders of C02 and C09 the bars were centimetres in front of the eyes.</summary>
+        [Test]
+        public void InAHeadsetTheOutlineOfANearTargetIsThin()
+        {
+            double At(double z) => BoxEdges.Thickness((0, 0, 0), (1, BoxEdges.EdgeM, BoxEdges.EdgeM), (0.2, 0, z));
+            Assert.That(At(3), Is.EqualTo(BoxEdges.EdgeM), "as on the desktop");
+            foreach (var z in new[] { 0.3, 0.6, 1.2 })
+            {
+                Assert.That(Math.Atan(At(z) / z) * 180 / Math.PI, Is.LessThanOrEqualTo(BoxEdges.MostDeg).And.GreaterThan(0.45), $"{z} m");
+            }
+            Assert.That(At(0), Is.EqualTo(BoxEdges.ThinnestM));
+        }
+
         [Test]
         public void TheOutlineHasTwelveBarsOnTheEdges()
         {

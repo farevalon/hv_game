@@ -31,6 +31,9 @@ namespace HvGame.Xr
         /// <summary>The dialogs, in front of the player.</summary>
         public static readonly BoardPlan Dialog = new(1120, 880, 0.0018, 1.5);
 
+        /// <summary>The smallest letters of the SCADA picture, units of <see cref="Dialog"/>: one degree (T-531).</summary>
+        public const int ScadaText = 15;
+
         /// <summary>The message line and the prompt, below the line of sight.</summary>
         public static readonly BoardPlan View = new(700, 360, 0.00165, 1.3);
 

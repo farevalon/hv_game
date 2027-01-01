@@ -6,6 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: play the Quest view on a Linux PC, without a headset (T-540) ([#121](https://github.com/farevalon/hv_game/pull/121))
+
+- The headset's view can now be played in a window. The mouse looks and points, the keys walk and press the controllers' buttons; most keys are those of the desktop game. A narrow window beside the picture lists them.
+- It also works over a remote desktop: the pointer stays free, holding the left button and moving looks around, the right hand points at the pointer, and a short click acts. The start script recognises a remote desktop by itself.
+- A question or a summary opens in the middle of the window and, with the free pointer, comes round when you look away, so its button stays in reach.
+- It runs on Monado, an open OpenXR runtime with a simulated headset, in a folder of its own: no administrator rights, nothing installed on the system. One script fills the folder from Ubuntu's servers, another one starts and ends everything.
+- GitHub builds the game for it by hand (*Godot Quest on a PC*, kept for 7 days). The desktop game and the Quest's package are unchanged.
+- [How to use it, and what it cannot show](https://farevalon.github.io/hv_game/godot-v3-vr/#play-it-on-a-linux-pc-without-a-headset): speed, comfort and sharpness still need a Quest 3.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
+### Godot VR: messages, SCADA picture and outline easier to read, the arc suit's sleeve, no double pull, a smaller app (T-391, T-531, T-532, T-534 to T-536, T-542, T-543, T-546) ([#121](https://github.com/farevalon/hv_game/pull/121))
+
+In the VR app:
+
+- A message keeps its time while a dialog hides it, unless the dialog has settled it, as "You need: gloves" once the gloves are on. Warnings stay unless they are about just that, and so does what a step says when it is done, until its station is over; the summary repeats what the last step said. After an electrocution or a burn the cause is said again once the player is back at the station, long enough to be read; the view was black over it before.
+- The SCADA picture fills its board, and its smallest letters are one degree high instead of about two thirds.
+- The blue outline of a target close to the eyes is thin instead of centimetres thick.
+- The clocks have no pale symbol any more; the words below say which clock it is.
+- With the arc suit or the fleece worn, both hands have its sleeve. That costs two draw calls: now at most 395 anywhere inside the fence, 489 with the inventory open.
+- A warning that appears beside the prompt is in sight at once.
+- For half a second after a dialog has closed, the trigger, the grip and B do nothing in the world, and for half a second after one has opened, the trigger does not click on it: a double pull on Continue no longer opens the next question at once, and an explanation or a summary that appears under the ray is not closed unread. Where a station has several questions, the card says which one it is, as "Question 2 of 3".
+- Kept on purpose: the thermographic camera's picture stays while the camera is in the hand, as on the desktop. It shows the heat of the whole site, and taking another tool puts it away.
+- The Quest app is 109.4 MB instead of 117.2 MB. The 17 pictures of version 1 that this game never loads are no longer in it.
+- A picture that the game needs cannot get lost unnoticed: a test compares what the code loads with what stays out, the build compares it with the finished app, and the simulated headset plays without these pictures and fails if one is missing.
+- The hazard stripes on the barrier are compressed for the headset: 0.5 instead of 2 MiB of graphics memory. All pictures from files together need 10.5 instead of 12 MiB. Signs and texts are not touched.
+
+In the VR app and in the next desktop builds:
+
+- Red no longer flickers through the striped rail of C01's barrier: its posts now end inside the rail. A new test looks for such places in everything the scene file draws and found four more, corrected too: the foot of the back wall of C05's
+  and C10's panel, C11's scorch mark, C04's switch handle and a pipe clamp in C09. Only what is drawn moved, by 1 to 30 mm; rules and collisions are the same. Unity gets it too.
+
+For the project:
+
+- The simulated headset on GitHub also takes a picture of two summaries, C02's and C10's, whose texts are the longest.
+- The desktop's package is as before. It holds the same unused pictures (T-544).
+- `scripts/usage.py` finds the sessions from a git worktree too. Without a session it warns and writes no line.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity desktop 4.0.1: small corrections (T-505, T-506, T-508, T-509, T-512 to T-514, T-518) ([#120](https://github.com/farevalon/hv_game/pull/120))
 
 - The lines of the task panel stay where they are when you reach a station; a line that gets longer, as after an unsuitable item, moves them once and not back. Where the panel scrolls, in a low window, a new step no longer shows its lines at the old place for one picture (T-518).

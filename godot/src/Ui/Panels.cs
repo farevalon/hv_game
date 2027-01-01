@@ -580,7 +580,7 @@ namespace HvGame.Ui
         public void Show(QuestionModel model)
         {
             Clear();
-            InHeader(UiTheme.Bold(UiTheme.Label("Question", UiTheme.FontSmall, "accent-held")));
+            InHeader(UiTheme.Bold(UiTheme.Label(model.Heading, UiTheme.FontSmall, "accent-held")));
             // The question takes the focus, not an option: Space or Enter, still held from play, must not answer.
             FocusLine(model.Question, UiTheme.FontLead);
             foreach (var option in model.Options)
@@ -686,6 +686,14 @@ namespace HvGame.Ui
         /// <summary>Writes the button's keys for the device in use.</summary>
         public void Reword() => Close.Text = Wording.Of("Close (E or Esc)");
 
+        /// <summary>The headset's board is farther away than a screen: the card fills it, and the diagram's letters are at least <paramref name="leastText"/> units high (T-531).</summary>
+        public void Enlarge(double leastText)
+        {
+            (AnchorLeft, AnchorRight, AnchorTop, AnchorBottom) = (0.01f, 0.99f, 0.01f, 0.99f);
+            Diagram.CustomMinimumSize = new Vector2(0, 540);
+            Diagram.LeastText = leastText;
+        }
+
         /// <summary>The single-line diagram, as on the kiosk's screen; the same follows in words below it, without the title.</summary>
         public ScadaDiagram Diagram { get; } = new ScadaDiagram
         {
@@ -789,6 +797,10 @@ namespace HvGame.Ui
             else
             {
                 Section("Mistakes", model.Events, "zone-vicinity");
+            }
+            if (model.Last.Length > 0)
+            {
+                Section("Your last step", new[] { model.Last });
             }
             Section("Recommendation", new[] { model.Recommendation });
             Section("Common mistake", new[] { model.CommonMistake });
