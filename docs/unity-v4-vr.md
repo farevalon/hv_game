@@ -1,6 +1,6 @@
 # Version 4.1 (Unity): the VR app for Meta Quest 3 - plan
 
-**State (2027-01-01): a plan. Nothing of it is built yet, and nothing has run on a headset.**
+**State (2027-01-01): in work. GitHub builds the app; nothing has run on a headset yet.**
 
 Version 4.1.0 is the Unity game as an app for the Meta Quest 3. The model is Godot's app ([version 3.1](godot-v3-vr.md)): same controls, boards, texts, values and names, and the rules for
 [VR only](desktop-guidelines.md). Godot's app itself has not been tried on a headset yet. What that try finds must be easy to take over, so a value is changed in one place and a test compares both apps.
@@ -56,11 +56,11 @@ So three things replace it. Each shows another part:
 
 | | What it is | What it proves | What it does not |
 |---|---|---|---|
-| **1. Stand-in headset** | our own: the real rig, but head and hands come from a list of poses and the buttons from the script, as in Godot's tests. Two cameras, 64 mm apart, draw a picture for each eye | **every station** from the approach and with each tool in the hand, all boards, all weathers; reach, teleport, turning; that boards do not cover each other; draw calls and triangles | OpenXR, and drawing both eyes at once |
+| **1. Stand-in headset** | our own: the real rig, but a script moves head, hands and buttons (`--headset` with `--playthrough=`, which plays a whole run to its report). Each picture is drawn for both eyes, 64 mm apart, and once more for the middle of the view, as sharp as in the headset | **every station** with the hand at its target, the boards and dialogs of a run; reach, aim, walking; that boards do not cover each other; draw calls and triangles | OpenXR, and drawing both eyes at once |
 | **2. Mock HMD** | Unity's package for an app that believes in a headset | both eyes in one pass: **our 13 own shaders** must do that (they have the macros for it, never tried). One wrong one shows nothing in the right eye | the Quest's chip and Vulkan's multiview |
 | **3. OpenXR's mock runtime** | a part of the OpenXR package, for tests | that OpenXR starts with our settings, that the names of buttons and poses fit, going away and coming back | pictures |
 
-**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. A Windows player is built from the prepared checkout for it. Whether 2 and 3 run there is **open**, and step 3 begins with that.
+**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. For the stand-in the normal Windows game is enough: `unity-desktop.yml` plays three runs with it, which together show all 12 cases and the 4 emergencies. 2 and 3 need a player built from the prepared checkout; whether they run there is **open**.
 If one does not, 1 still gives the pictures of every station, and the plan says what stays unproven. 1 also works without the packages, so it runs in the Linux player too, for quick tests without pictures, and with software Vulkan if that turns out to be easier.
 
 The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, of one colour or the same for both eyes, a target is out of reach, or a board covers the message or the target.
@@ -85,11 +85,12 @@ interface instead, as Godot's `IPlayerRig`:
 
 | `IPlayerRig` | In the desktop game | In the headset |
 |---|---|---|
-| `FeetX`, `FeetZ`, `Yaw`, `Elevation`, `Bumped`, `Active`, `InputEnabled` | `FirstPersonPlayer` | the feet under the head; `Active` = the headset is worn |
-| `Eye` (the camera), `Teleport`, `Climb`, `Obstacles` | the same | moves the room, behind a short dark moment |
-| `Worker`, `Fall` | `PlayerView`, `WorkerView` | no body, only hands with sleeves and the tool; the fall is Godot's (`XrComfort`) |
-| `Aimed`, `AimedHit`, `AimedScreen` | the camera's ray | the right hand's ray, same order of targets |
-| `SprayFrom`, `Looks` | nozzle and camera of the worker | the tool in the hand |
+| `InHeadset`, `Eye` | no; the player's camera | yes; the camera between the eyes |
+| `Pointer` | none: the camera aims | the right hand's ray, or nothing while the hand is in a wall |
+| `Looks` | what the camera sees, for the thermographic camera in the hand | where the right hand points |
+| `SprayFrom` | the nozzle in the worker's hand | the right hand |
+
+The feet, the heading, climbing and being put somewhere stay in `FirstPersonPlayer` for both: the headset's rig tells it how far to go (`Driven`) instead of the keyboard, and learns from it when the rules have moved the player (`Placed`).
 
 `DesktopRig` wraps today's classes without changing them, so nothing moves for the desktop, and its tests, its play-throughs and its pictures say so. Version 2's browser part keeps its own way.
 
