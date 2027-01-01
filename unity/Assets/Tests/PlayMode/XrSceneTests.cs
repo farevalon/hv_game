@@ -284,7 +284,7 @@ namespace HvGame.Tests
                 foreach (var (level, ground, live) in new[] { (QualityLevel.Medium, true, false), (QualityLevel.High, false, true), (QualityLevel.Low, false, false), (QualityLevel.Medium, true, false) })
                 {
                     settings.Quality = level;
-                    DesktopSettings.Apply(OptionsBox.Graphics);
+                    SceneQuality.Use(level); // here no XrDisplay does it
                     yield return Frames(2);
                     var shadow = Object.FindAnyObjectByType<GroundShadow>();
                     Assert.AreEqual(ground, shadow != null, $"{level}: a picture on the ground");
@@ -298,7 +298,7 @@ namespace HvGame.Tests
             finally
             {
                 settings.Quality = quality;
-                DesktopSettings.Apply(OptionsBox.Graphics);
+                SceneQuality.Use(quality);
             }
         }
 
