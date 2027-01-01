@@ -60,8 +60,7 @@ namespace HvGame.Game
             private float _yaw, _pitch; // where the head looks, in the scene, degrees
             private Vector3? _at; // what the right hand points at, in the scene; null: where the head looks
             private Vector2 _body; // where the person stands in the play space
-            private bool _walks, _turned, _counts;
-            private int? _mask;
+            private bool _walks, _turned;
 
             public HeadsetDriver(DesktopPlaythrough play, StandIn devices) : base(play) => (_play, _devices) = (play, devices);
 
@@ -84,11 +83,6 @@ namespace HvGame.Game
                 if (Room is not { } room || room == null)
                 {
                     return;
-                }
-                if (!Device && !_counts) // the window is not looked at: only the pictures are drawn
-                {
-                    _mask ??= room.Head.cullingMask;
-                    room.Head.cullingMask = 0;
                 }
                 var space = Quaternion.Inverse(room.transform.rotation);
                 var look = _turned ? space * Quaternion.Euler(_pitch, _yaw, 0) : Quaternion.identity; // on the start screen: straight ahead
@@ -178,6 +172,7 @@ namespace HvGame.Game
 
             protected override async Task<bool> LookAtOne(Func<AimMarker, bool> of, Func<bool> found)
             {
+                await Frames(2); // the feet may just have been placed: the room follows them in the next frame
                 foreach (var body in Bodies(of))
                 {
                     var way = body.bounds.center - Player.Eye.transform.position;
@@ -234,11 +229,9 @@ namespace HvGame.Game
                 var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
                 var problem = heat != null && !heat.DrawPanelNow() ? "the renderer cannot draw the thermographic camera's picture" : null;
                 await Frames(1); // the panels' picture with it
-                room.Head.cullingMask = _mask ?? ~0;
                 await Count(room.Head, name);
                 problem ??= Save(room.Head, new[] { -HalfEyesM, HalfEyesM }, EyePixels, EyeFov, $"{name}.png");
                 problem ??= Save(room.Head, new[] { 0f }, NearPixels, NearFov, $"{name}-near.png");
-                room.Head.cullingMask = 0;
                 if (problem != null)
                 {
                     Debug.Log($"[Play] picture {name}.png: {problem}");
@@ -275,18 +268,22 @@ namespace HvGame.Game
                 drawn.SetResult(ScreenCapture.CaptureScreenshotAsTexture());
             }
 
-            // What the headset would have to draw for this view: one eye's angle, as both are drawn at once there.
+            // What the headset would have to draw for this view: one eye's picture, as both are drawn at once there. Without a window nothing else of the world is drawn.
             private async Task Count(Camera head, string name)
             {
                 using var count = new DrawCount();
-                var angle = head.fieldOfView;
-                (head.fieldOfView, head.aspect, _counts) = (EyeFov, 1, true);
                 await Frames(3);
-                var (draws, triangles) = count.Last;
-                _counts = false;
+                var (otherDraws, otherTriangles) = count.Last; // the panels
+                var angle = head.fieldOfView;
+                var one = CameraPicture.New(EyePixels, EyePixels);
+                (head.fieldOfView, head.aspect) = (EyeFov, 1);
+                CameraPicture.Draw(head, one);
                 head.fieldOfView = angle;
                 head.ResetAspect();
-                Debug.Log($"[Play] drawn {name}: {draws} draw calls, {triangles} triangles");
+                CameraPicture.Free(one);
+                await Frames(1);
+                var (draws, triangles) = count.Last;
+                Debug.Log($"[Play] drawn {name}: {draws - otherDraws} draw calls, {triangles - otherTriangles} triangles, panels {otherDraws} and {otherTriangles}");
             }
 
             private string? Save(Camera head, IReadOnlyList<float> eyes, int size, float fov, string name)
