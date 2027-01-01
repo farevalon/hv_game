@@ -289,6 +289,7 @@ OWN_MATERIALS = {
     "SnowFilm": "SnowFilm",
     "LandCover": "LandCover",
     "Shimmer": "Shimmer",
+    "GroundShadow": "GroundShadow",
     "Heat": "Heat",
     "HeatSeeThrough": "HeatSeeThrough",
 }
@@ -307,7 +308,8 @@ SCENE = ASSETS / "Resources" / "Scene"
 def test_scene_materials_have_their_keywords() -> None:
     folder = ASSETS / "Scripts" / "Scene"
     code = "".join(
-        (folder / f"{n}.cs").read_text(encoding="utf-8") for n in ("SceneLooks", "SceneSurfaces", "SceneAtmosphere")
+        (folder / f"{n}.cs").read_text(encoding="utf-8")
+        for n in ("SceneLooks", "SceneSurfaces", "SceneAtmosphere", "GroundShadow")
     )
     both = SCENE_MATERIALS | LIT_MATERIALS
     assert (
@@ -432,6 +434,8 @@ def test_own_shaders_draw_for_both_eyes_in_one_pass() -> None:
     vertex = ("UNITY_VERTEX_INPUT_INSTANCE_ID", "UNITY_VERTEX_OUTPUT_STEREO")
     vertex += ("UNITY_SETUP_INSTANCE_ID(", "UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(")
     for file in sorted((ASSETS / "Shaders").glob("*.shader")):
+        if file.name == "GroundShadow.shader":  # drawn into a picture from above, which belongs to no eye
+            continue
         text = file.read_text(encoding="utf-8")
         missing = [macro for macro in vertex if macro not in text]
         assert not missing, f"{file.name}: {missing}"

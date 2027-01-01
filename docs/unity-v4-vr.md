@@ -76,7 +76,7 @@ Godot's values: 72 pictures a second, up to 2016 x 2112 pixels for each eye, 4 s
 shows on the headset only; the colours themselves are compared with the desktop's pictures. If it fails, the curve goes into the surfaces' shaders, which is more work.
 
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
-them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. The sun's shadows are one picture on the ground, drawn once at the start, as in Godot's app (`GroundShadow`): one draw call in each view, and the log says how many the picture took (`[Scene] shadows on the ground`). Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
 
 ## What the desktop and the headset share
 

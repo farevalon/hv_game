@@ -8,7 +8,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using Atmosphere = HvGame.SceneData.Atmosphere;
 using Object = UnityEngine.Object;
+using QualityLevel = HvGame.Game.QualityLevel;
 
 namespace HvGame.Tests
 {
@@ -266,6 +268,38 @@ namespace HvGame.Tests
             player.Climb(feet.x, feet.y, 0f);
             yield return Frames(3);
             Assert.AreEqual(1.65f, rig.Eye.transform.position.y, 0.01f);
+        }
+
+        /// <summary>Medium draws the sun's shadows as one picture on the ground, high has live ones, low none; an overcast sky has none at all.</summary>
+        [UnityTest]
+        public IEnumerator TheSunDrawsItsShadowsOnTheGroundOnce()
+        {
+            yield return Play(_ => { });
+            var settings = DesktopSettings.Current;
+            var quality = settings.Quality;
+            try
+            {
+                var air = GameRunner.Current.Scene.Atmosphere;
+                air.Use(Atmosphere.Of("normal", GameRunner.Current.Scene.Run.File.Light));
+                foreach (var (level, ground, live) in new[] { (QualityLevel.Medium, true, false), (QualityLevel.High, false, true), (QualityLevel.Low, false, false), (QualityLevel.Medium, true, false) })
+                {
+                    settings.Quality = level;
+                    DesktopSettings.Apply(OptionsBox.Graphics);
+                    yield return Frames(2);
+                    var shadow = Object.FindAnyObjectByType<GroundShadow>();
+                    Assert.AreEqual(ground, shadow != null, $"{level}: a picture on the ground");
+                    Assert.AreEqual(live, air.Sun.shadows != LightShadows.None, $"{level}: live shadows");
+                    if (shadow != null)
+                    {
+                        Assert.That(shadow.Drawn, Is.InRange(20, 400), "the site and its stations, once");
+                    }
+                }
+            }
+            finally
+            {
+                settings.Quality = quality;
+                DesktopSettings.Apply(OptionsBox.Graphics);
+            }
         }
 
         [UnityTest]

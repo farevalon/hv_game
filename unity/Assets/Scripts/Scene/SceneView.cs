@@ -231,6 +231,7 @@ namespace HvGame.Game
                 Place(Add(body, SceneAiming.Of(body, null), site));
                 Storm = StormView.Build(this, shelter, _looks, transform);
             }
+            Atmosphere.Cast(transform, _looks);
         }
 
         /// <summary>How wet the ground is, as a share of the weather's look (T-450).</summary>
