@@ -1,6 +1,6 @@
 # Version 4.1 (Unity): the VR app for Meta Quest 3 - plan
 
-**State (2027-01-01): in work. GitHub builds the app; nothing has run on a headset yet.**
+**State (2027-01-01): in work. GitHub builds the app and plays whole runs in it without a headset; nothing has run on a headset yet.**
 
 Version 4.1.0 is the Unity game as an app for the Meta Quest 3. The model is Godot's app ([version 3.1](godot-v3-vr.md)): same controls, boards, texts, values and names, and the rules for
 [VR only](desktop-guidelines.md). Godot's app itself has not been tried on a headset yet. What that try finds must be easy to take over, so a value is changed in one place and a test compares both apps.
