@@ -117,6 +117,21 @@ namespace HvGame.Game
             Debug.Log($"[Scene] shadows on the ground: {Drawn} draw calls, once");
         }
 
+        /// <summary>The share of the square that lies in shadow, read back from the picture's smallest step: for the scripted runs, as it makes the processor wait.</summary>
+        internal float Covered()
+        {
+            var one = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            Graphics.Blit(_picture, one);
+            var (before, pixel) = (RenderTexture.active, new Texture2D(1, 1, TextureFormat.RGBA32, false, true));
+            RenderTexture.active = one;
+            pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0);
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(one);
+            var share = pixel.GetPixel(0, 0).a;
+            SiteBuilder.DestroyNow(pixel);
+            return share;
+        }
+
         // The system may have taken the picture away while the app was not shown.
         private void OnApplicationPause(bool away)
         {

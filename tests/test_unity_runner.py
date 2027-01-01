@@ -465,6 +465,10 @@ def test_the_cost_of_a_picture_in_the_headset():
     assert unity.check_cost("") != []
     assert "C01: 401 draw calls" in unity.check_cost(line.format("C01", 150, 1, 341, 1, 60))[0]
     assert unity.check_cost(line.format("C01", 1, 1_295_000, 1, 1, 1)) != []
+    shadows = "[Play] shadows: {} % of the ground, 117 draw calls, once\n"
+    assert unity.check_cost(good + shadows.format("9.4")) == []
+    for share in ("0.0", "98.7"):
+        assert unity.check_cost(good + shadows.format(share)) == [f"{share} % of the ground lies in shadow"]
 
 
 def test_the_pictures_for_both_eyes(tmp_path):

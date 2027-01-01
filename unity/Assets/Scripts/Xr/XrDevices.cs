@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
+using InputDevice = UnityEngine.InputSystem.InputDevice;
 
 namespace HvGame.Game
 {
@@ -38,7 +39,8 @@ namespace HvGame.Game
 
     /// <summary>
     /// The real devices through the Input System. The controls are named by text, so that nothing here needs the headset's package: without it the names match no
-    /// device, and nothing is tracked.
+    /// device, and nothing is tracked. The state of the controls is read, not the value of the actions: those tell only what changes after they were made, and the
+    /// devices of a new scene come when the controllers have long been tracked (T-550). The actions find the controls, whenever a device comes or goes.
     /// </summary>
     public sealed class XrDevices : IXrDevices
     {
@@ -56,7 +58,27 @@ namespace HvGame.Game
                 (First, Second, Menu) = (on(device + "primaryButton"), on(device + "secondaryButton"), on(device + "menu"));
             }
 
-            public (Pose, Pose)? Now => Pressed(Tracked) && At(GripAt, GripTurn) is { } grip ? (grip, At(AimAt, AimTurn) ?? grip) : ((Pose, Pose)?)null;
+            /// <summary>The controller that is tracked, else the first, else none.</summary>
+            public InputDevice? Device
+            {
+                get
+                {
+                    InputDevice? first = null;
+                    foreach (var control in Tracked.controls)
+                    {
+                        if (Pressed(control))
+                        {
+                            return control.device;
+                        }
+                        first ??= control.device;
+                    }
+                    return first;
+                }
+            }
+
+            public bool Lost => Device is not { } device || Of<float>(Tracked, device) <= 0.5f;
+
+            public (Pose, Pose)? Now => !Lost && At(GripAt, GripTurn, Device) is { } grip ? (grip, At(AimAt, AimTurn, Device) ?? grip) : ((Pose, Pose)?)null;
         }
 
         private readonly List<InputAction> _all = new List<InputAction>();
@@ -64,11 +86,14 @@ namespace HvGame.Game
         private readonly InputAction _headAt, _headTurn, _worn;
         private readonly Hand _left, _right;
         private XRInputSubsystem? _system;
-        private bool _recentred, _told;
+        private readonly Func<bool> _inFront;
+        private readonly HashSet<InputAction> _old = new HashSet<InputAction>(); // held since before the first reading
+        private bool _recentred, _told, _read;
 
-        /// <summary>Starts to listen.</summary>
-        public XrDevices()
+        /// <summary>Starts to listen. <paramref name="inFront"/>: the game has the focus; only scripted runs and tests, which have no window, say it themselves.</summary>
+        public XrDevices(Func<bool>? inFront = null)
         {
+            _inFront = inFront ?? (() => Application.isFocused);
             InputAction On(string path)
             {
                 var action = new InputAction(path, InputActionType.PassThrough, path);
@@ -80,20 +105,58 @@ namespace HvGame.Game
             (_left, _right) = (new Hand(On, "LeftHand"), new Hand(On, "RightHand"));
         }
 
-        private static bool Pressed(InputAction button) => button.ReadValue<float>() > 0.5f;
+        private static bool Pressed(InputControl control) => control is InputControl<float> button && button.ReadValue() > 0.5f;
 
-        private static Pose? At(InputAction place, InputAction turn)
+        // What a control of this device reads now; nothing if the device has none.
+        private static T Of<T>(InputAction action, InputDevice? device) where T : struct
         {
-            var q = turn.ReadValue<Quaternion>();
-            return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w > 0.5f ? new Pose(place.ReadValue<Vector3>(), q) : (Pose?)null; // all zero: no device
+            foreach (var control in action.controls)
+            {
+                if (control.device == device && control is InputControl<T> read)
+                {
+                    return read.ReadValue();
+                }
+            }
+            return default;
+        }
+
+        private static Pose? At(InputAction place, InputAction turn, InputDevice? device)
+        {
+            var q = Of<Quaternion>(turn, device);
+            return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w > 0.5f ? new Pose(Of<Vector3>(place, device), q) : (Pose?)null; // all zero: no pose yet
         }
 
         // A headset that has never told that it is worn cannot tell, and counts as worn: else the game would wait for ever.
         /// <inheritdoc/>
-        public bool Worn => Application.isFocused && (Pressed(_worn) ? _told = true : !_told);
+        public bool Worn
+        {
+            get
+            {
+                var on = false;
+                foreach (var control in _worn.controls)
+                {
+                    on |= Pressed(control);
+                }
+                _told |= on;
+                return _inFront() && (on || !_told);
+            }
+        }
 
         /// <inheritdoc/>
-        public Pose? Head => At(_headAt, _headTurn);
+        public Pose? Head
+        {
+            get
+            {
+                foreach (var control in _headTurn.controls)
+                {
+                    if (At(_headAt, _headTurn, control.device) is { } head)
+                    {
+                        return head;
+                    }
+                }
+                return null;
+            }
+        }
 
         /// <inheritdoc/>
         public (Pose Grip, Pose Aim)? Left => _left.Now;
@@ -104,22 +167,48 @@ namespace HvGame.Game
         /// <inheritdoc/>
         public XrInput Read()
         {
-            var (left, right) = (_left.Stick.ReadValue<Vector2>(), _right.Stick.ReadValue<Vector2>());
-            return new XrInput
+            var (left, right) = (_left.Device, _right.Device);
+            var (leftStick, rightStick) = (Stick(_left.Stick, left), Stick(_right.Stick, right));
+            var input = new XrInput
             {
-                LeftStick = (left.x, left.y),
-                LeftLost = !Pressed(_left.Tracked),
-                RightStick = (right.x, right.y),
-                Trigger = _right.Trigger.ReadValue<float>(),
-                Grip = _right.Grip.ReadValue<float>(),
-                A = Pressed(_right.First),
-                B = Pressed(_right.Second),
-                X = Pressed(_left.First),
-                Y = Pressed(_left.Second),
-                Menu = Pressed(_left.Menu),
-                LeftClick = Pressed(_left.Click),
-                RightClick = Pressed(_right.Click),
+                LeftStick = (leftStick.x, leftStick.y),
+                LeftLost = _left.Lost,
+                RightStick = (rightStick.x, rightStick.y),
+                Trigger = Button(_right.Trigger, right),
+                Grip = Button(_right.Grip, right),
+                A = Button(_right.First, right) > 0.5f,
+                B = Button(_right.Second, right) > 0.5f,
+                X = Button(_left.First, left) > 0.5f,
+                Y = Button(_left.Second, left) > 0.5f,
+                Menu = Button(_left.Menu, left) > 0.5f,
+                LeftClick = Button(_left.Click, left) > 0.5f,
+                RightClick = Button(_right.Click, right) > 0.5f,
             };
+            _read = true;
+            return input;
+        }
+
+        private float Button(InputAction action, InputDevice? device)
+        {
+            var value = Of<float>(action, device);
+            return Old(action, value) ? 0 : value;
+        }
+
+        private Vector2 Stick(InputAction action, InputDevice? device)
+        {
+            var value = Of<Vector2>(action, device);
+            return Old(action, value.magnitude) ? Vector2.zero : value;
+        }
+
+        // What is held when a scene begins was pressed for the one before: it counts again when it was let go.
+        private bool Old(InputAction action, float value)
+        {
+            if (value < XrControls.Off)
+            {
+                _old.Remove(action);
+                return false;
+            }
+            return !_read ? _old.Add(action) : _old.Contains(action);
         }
 
         /// <inheritdoc/>

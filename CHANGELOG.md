@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
+
+Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no download yet.
+
+- GitHub builds the app as an APK and checks it. The headset's packages exist only in that build, so the desktop game keeps its packages.
+- The controls are those of Godot's app: real steps, snap turn, the jump along an arc, aiming with the right hand, ladders. Every dialog, the SCADA screen and the tool belt are on boards, and the texts name the controllers' buttons instead of keys.
+- In the headset the sun's shadows are one picture on the ground, drawn once, and a glove without the suit shows the bare forearm.
+- GitHub plays four whole runs as in the headset, with pictures: all 12 cases and the 4 emergencies. They fail if a target is out of reach, a button does not work, or a view needs more than 400 draw calls or 1.3 million triangles.
+- A second job plays with Unity's mock headset and compares both eyes, in snow, ash and a thunderstorm.
+- Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list no longer moves to and fro without end at some sizes. The frozen 4.0.1 stays as it is.
+- The plan, and what is still open: [Version 4.1](https://farevalon.github.io/hv_game/unity-v4-vr/).
+
+**Claude Code usage:** not measured separately; part of the work on 2027-01-01. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows, test build 4 for the Quest 3 (T-547) ([#122](https://github.com/farevalon/hv_game/pull/122))
 
 - Both corrected desktop games are finished and frozen. Each is **one zip file**, downloaded with one click and without a GitHub account: a table in the README and on the page

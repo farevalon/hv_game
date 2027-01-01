@@ -60,6 +60,7 @@ namespace HvGame.Tests
 #if UNITY_EDITOR
             InputSystem.settings.editorInputBehaviorInPlayMode = _editorInput;
 #endif
+            Time.captureDeltaTime = 0;
             DesktopApp.IsDesktopOverride = null;
             Boot.QueryOverride = null;
             RunContext.Clear();
@@ -184,7 +185,10 @@ namespace HvGame.Tests
             var skins = WorkerMeshes.SkinsOf(view.Model!, "Worker_Feet").ToList();
             Assert.IsNotEmpty(skins);
             var baked = new Mesh();
+            Time.captureDeltaTime = 1 / 60f; // in real time a slow computer looks at other moments of the step than a fast one (T-550)
+            yield return null;
             var before = Shoes();
+            var longest = 0f;
             foreach (var keys in new[] { new[] { Key.W }, new[] { Key.W, Key.LeftShift } })
             {
                 for (var stop = 0; stop < 3; stop++) // in other moments of the step
@@ -198,6 +202,7 @@ namespace HvGame.Tests
                     {
                         yield return null;
                         var now = Shoes();
+                        longest = Mathf.Max(longest, now.Left / before.Left, now.Right / before.Right);
                         Assert.Less(now.Left, 1.2f * before.Left, $"left, {t:0.00} s after a stop; {view.LegsLine()}");
                         Assert.Less(now.Right, 1.2f * before.Right, $"right, {t:0.00} s after a stop; {view.LegsLine()}");
                     }
@@ -209,6 +214,7 @@ namespace HvGame.Tests
                 }
             }
             UnityEngine.Object.Destroy(baked);
+            Debug.Log($"[Test] the longest shoe: {longest:0.000} times the standing one");
 
             // From the middle of each shoe to its farthest point, whatever way it is turned, and the middle, in the player's frame.
             (float Left, float Right, Vector3 LeftAt, Vector3 RightAt) Shoes()
