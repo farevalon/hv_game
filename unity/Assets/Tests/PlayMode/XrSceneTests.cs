@@ -281,7 +281,7 @@ namespace HvGame.Tests
             Assert.AreEqual(Dialog.Pause, ui.Flow.Dialog);
             Assert.IsTrue(rig.Screen.Dialogs.Visible);
             Assert.IsFalse(rig.Screen.View.Visible, "no message in front of a dialog");
-            Assert.IsNull(rig.Pointer, "the hand reaches nothing behind the board");
+            Assert.IsNull(GameRunner.Current.Panels.Panels.OfType<AimPanel>().Single().Aimed, "the hand reaches nothing behind the board");
             var feet = Feet(GameRunner.Current.Player);
             _devices.Input = new XrInput { LeftStick = (0, 1), RightStick = (1, 0) };
             yield return Frames(3);
