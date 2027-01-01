@@ -147,7 +147,7 @@ namespace HvGame.Game
             _view.Atmosphere.Clear();
             _view.Volcano.Weather(_view.Volcano.Air.VolcanoGone, 1);
             _view.Soak(Show.Wet);
-            if (_player != null) // out of the van: the way back into the site, not the closed doors
+            if (_player != null && !Headset.Is) // out of the van: the way back into the site, not the closed doors; in a headset nothing turns the view
             {
                 var player = _player.Player;
                 player.Teleport(player.FeetX, player.FeetZ, PlayerMotion.YawTowards(-player.FeetX, -player.FeetZ));

@@ -208,7 +208,13 @@ namespace HvGame.Game
                 var at = Vector3.Lerp(worker.BoneAt(from, 0.3f + 0.12f * i), worker.BoneAt(to, 0.3f + 0.12f * i), share);
                 middle += at / _flames.Count;
                 var height = FlameHeight * level * (float)FlameLook.Sway(seconds, i, reduced);
-                if (worker.View == ViewMode.First)
+                if (Headset.Is)
+                {
+                    var (x, y, z) = BurnLook.AroundTheEyes(i, _flames.Count);
+                    at = eye.position + new Vector3((float)x, (float)y, -(float)z);
+                    height *= 0.6f;
+                }
+                else if (worker.View == ViewMode.First)
                 {
                     // Along the lower edge of the view.
                     at = eye.position + eye.rotation * new Vector3((i - (_flames.Count - 1) / 2f) * 0.15f, -0.46f, 0.5f + i % 2 * 0.06f);
