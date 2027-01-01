@@ -60,7 +60,7 @@ namespace HvGame.Game
             private float _yaw, _pitch; // where the head looks, in the scene, degrees
             private Vector3? _at; // what the right hand points at, in the scene; null: where the head looks
             private Vector2 _body; // where the person stands in the play space
-            private bool _walks, _turned;
+            private bool _walks, _turned, _counts;
             private int? _mask;
 
             public HeadsetDriver(DesktopPlaythrough play, StandIn devices) : base(play) => (_play, _devices) = (play, devices);
@@ -85,7 +85,7 @@ namespace HvGame.Game
                 {
                     return;
                 }
-                if (!Device) // the window is not looked at: only the pictures are drawn
+                if (!Device && !_counts) // the window is not looked at: only the pictures are drawn
                 {
                     _mask ??= room.Head.cullingMask;
                     room.Head.cullingMask = 0;
@@ -235,6 +235,7 @@ namespace HvGame.Game
                 var problem = heat != null && !heat.DrawPanelNow() ? "the renderer cannot draw the thermographic camera's picture" : null;
                 await Frames(1); // the panels' picture with it
                 room.Head.cullingMask = _mask ?? ~0;
+                await Count(room.Head, name);
                 problem ??= Save(room.Head, new[] { -HalfEyesM, HalfEyesM }, EyePixels, EyeFov, $"{name}.png");
                 problem ??= Save(room.Head, new[] { 0f }, NearPixels, NearFov, $"{name}-near.png");
                 room.Head.cullingMask = 0;
@@ -272,6 +273,20 @@ namespace HvGame.Game
             {
                 yield return new WaitForEndOfFrame();
                 drawn.SetResult(ScreenCapture.CaptureScreenshotAsTexture());
+            }
+
+            // What the headset would have to draw for this view: one eye's angle, as both are drawn at once there.
+            private async Task Count(Camera head, string name)
+            {
+                using var count = new DrawCount();
+                var angle = head.fieldOfView;
+                (head.fieldOfView, head.aspect, _counts) = (EyeFov, 1, true);
+                await Frames(3);
+                var (draws, triangles) = count.Last;
+                _counts = false;
+                head.fieldOfView = angle;
+                head.ResetAspect();
+                Debug.Log($"[Play] drawn {name}: {draws} draw calls, {triangles} triangles");
             }
 
             private string? Save(Camera head, IReadOnlyList<float> eyes, int size, float fov, string name)
