@@ -250,7 +250,7 @@ namespace HvGame.Game
                     : r.Status == "outage" ? "outage" : r.Status == "missed" ? "not completed" : "";
                 var label = r.Guide?.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     ?? (r.Emergency ? "!" : r.Number?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "");
-                var text = $"{label} {r.Title}{(r.Voltage.Length > 0 ? " " + r.Voltage : "")}";
+                var text = $"{label} {r.Title}{(r.Voltage.Length > 0 ? " · " + r.Voltage : "")}";
                 return new TaskLine(MarkOf(status), text, extra, status, r.Emergency, label, r.Title, r.Voltage);
             }).ToList();
             var c = m.Current;

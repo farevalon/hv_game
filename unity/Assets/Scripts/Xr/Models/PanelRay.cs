@@ -5,7 +5,7 @@ using System;
 namespace HvGame.Game
 {
     /// <summary>
-    /// here the hand's ray meets a flat panel, as a pixel of its picture. Pure. Version 3's class of the same name (T-551): change both.
+    /// Where the hand's ray meets a flat panel, as a pixel of its picture. Pure. Version 3's class of the same name (T-551): change both.
     /// </summary>
     public static class PanelRay
     {

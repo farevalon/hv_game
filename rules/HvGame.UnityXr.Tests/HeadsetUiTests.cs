@@ -173,10 +173,11 @@ namespace HvGame.UnityXr.Tests
                 Play(Trace.Load(name), pool, name);
             }
             Assert.That(Trace.Names().Count(), Is.GreaterThan(30));
-            foreach (var what in new[] { "message", "question", "summary", "report", "inventory", "page" })
+            foreach (var what in new[] { "message", "question", "summary", "report", "inventory", "page", "zone" })
             {
                 Assert.That(Met.GetValueOrDefault(what), Is.GreaterThan(20), what);
             }
+            Assert.That(Met["unsuitable"], Is.GreaterThan(0));
             foreach (var what in new[] { "question 2 of", "last words", "grip", "cause again", "dropped" })
             {
                 Assert.That(Met.GetValueOrDefault(what), headset ? Is.GreaterThan(0) : Is.Zero, what);
@@ -186,7 +187,7 @@ namespace HvGame.UnityXr.Tests
         private static void Play(Trace trace, Pool pool, string name)
         {
             var (ours, theirs) = (new Side(trace, pool), new Side(trace, pool));
-            using var mine = new Mine.UiFlow(ours.Game, "run", new Mine.UserSettings(new Mine.MemorySettingsStore()));
+            using var mine = new Mine.UiFlow(ours.Game, TaskPanel.RunLabel(1, "run"), new Mine.UserSettings(new Mine.MemorySettingsStore()));
             using var original = new Three.UiFlow(theirs.Game, 1, "run", new Three.UserSettings(new Three.MemorySettingsStore()));
             original.Start(); // Unity's start screen is a scene of its own
             var (at, page, ourPage, i) = (new FloorPoint(0, 0), original.Page, mine.Page, 0);
@@ -204,8 +205,17 @@ namespace HvGame.UnityXr.Tests
                 Twin.Same(mine.Messages.Log, original.Messages.Log, $"{where}: the log");
                 Twin.Same(mine.Question, original.Question, $"{where}: question");
                 Twin.Same(mine.Summary, original.Summary, $"{where}: summary");
-                Twin.Same(mine.TaskPanelNow(at).Hint, original.TaskPanelNow(at).Hint, $"{where}: hint");
-                Twin.Same(mine.TaskPanelNow(at).Action, original.TaskPanelNow(at).Action, $"{where}: what to do");
+                Twin.Same(mine.TaskPanelNow(at), original.TaskPanelNow(at), $"{where}: task panel");
+                Twin.Same(Mine.TaskHelp.Of(mine.TaskPanelNow(at)), Three.TaskHelp.Of(original.TaskPanelNow(at)), $"{where}: help");
+                Twin.Same(mine.Inventory, original.Inventory, $"{where}: inventory");
+                Twin.Same(mine.PauseNow, original.PauseNow, $"{where}: pause");
+                Twin.Same(mine.GuideMarks, original.GuideMarks, $"{where}: Guide me");
+                Twin.Same(mine.StormMark, original.StormMark, $"{where}: the van's mark");
+                Twin.Same(mine.Report, original.Report, $"{where}: report");
+                var (status, other) = (Mine.HudModel.Of(ours.Game, ours.Replay.LastUpdate, "run", accidents: true), Three.HudModel.Of(theirs.Game, theirs.Replay.LastUpdate, "run"));
+                Twin.Same(status, other, $"{where}: status");
+                Count("zone", other.Distance.Length > 0);
+                Count("unsuitable", original.Inventory.PpeCards.Concat(original.Inventory.ToolCards).Any(c => c.Unsuitable));
                 Count("grip", original.TaskPanelNow(at).Hint.EndsWith("press X.", StringComparison.Ordinal) && !theirs.Game.Hint(at.X, at.Z).EndsWith("press X.", StringComparison.Ordinal));
                 Count("question", original.Question != null);
                 Count("question 2 of", original.Question?.Heading.StartsWith("Question 2 of", StringComparison.Ordinal) == true);
@@ -277,7 +287,48 @@ namespace HvGame.UnityXr.Tests
                 Assert.That(TraceJson.Difference(Replay.State(theirs.Game), Replay.State(ours.Game)), Is.Null, $"{name}, op {i}: the games");
             }
             Time(5);
-            Twin.Same(mine.Report?.Verdict, original.Report?.Verdict, name);
+            Look("the end");
+        }
+
+        /// <summary>What is said about every aimed thing (T-554): the site's, and every target, live part and housing, in every state that a trace reaches.</summary>
+        [Test]
+        public void TheAimedThingsAreCalledAlike()
+        {
+            var (pool, alarms, calm) = (RepoData.Pool, 0, 0);
+            foreach (var name in Trace.Names())
+            {
+                var side = new Side(Trace.Load(name), pool);
+                foreach (JObject op in Trace.Load(name).Ops)
+                {
+                    side.Replay.Run(op);
+                    var game = side.Game;
+                    void Same(Mine.AimKind kind, Hit theirs, int? station = null, string? target = null, int live = -1, bool screen = false)
+                    {
+                        var original = HvGame.Player.Aiming.Describe(game, theirs, screen)!;
+                        Twin.Same(Mine.Aiming.HitFor(game, new Mine.AimCandidate(kind, station, target, live)), original, $"{name}: {kind} {station} {target} {live}");
+                        alarms += original.Info.StartsWith("ALARM: top-oil", StringComparison.Ordinal) ? 1 : 0;
+                        calm += original.Info.StartsWith("oil-immersed", StringComparison.Ordinal) ? 1 : 0;
+                    }
+                    Same(Mine.AimKind.Tank, new Hit(null, null, World.SitePlan.TankLabel));
+                    Same(Mine.AimKind.Fence, new Hit(null, null, World.SitePlan.FenceLabel));
+                    Same(Mine.AimKind.Mast, new Hit(null, null, World.SitePlan.MastLabel));
+                    Same(Mine.AimKind.Screen, new Hit(null, null, ""), screen: true);
+                    for (var i = 0; i < game.Stations.Count; i++)
+                    {
+                        Same(Mine.AimKind.Equipment, new Hit(i, null, ""), i);
+                        foreach (var target in game.Stations[i].Targets.Keys)
+                        {
+                            Same(Mine.AimKind.Target, new Hit(i, target, ""), i, target);
+                        }
+                        for (var k = 0; k < game.Stations[i].Live.Count; k++)
+                        {
+                            Same(Mine.AimKind.Live, new Hit(i, game.Stations[i].Live[k].Target, "") { Live = k }, i, live: k);
+                        }
+                    }
+                }
+            }
+            Assert.That(alarms, Is.GreaterThan(3), "the transformer's alarm");
+            Assert.That(calm, Is.GreaterThan(1000));
         }
 
         [Test]

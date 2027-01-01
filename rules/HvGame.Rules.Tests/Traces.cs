@@ -99,6 +99,9 @@ namespace HvGame.Rules.Tests
 
         public Game Game { get; }
 
+        /// <summary>What the last frame found, or null before the first.</summary>
+        public UpdateResult? LastUpdate { get; private set; }
+
         /// <summary>Run one recorded input; returns {events, result, state} as the trace records them.</summary>
         public JObject Run(JObject op)
         {
@@ -157,6 +160,7 @@ namespace HvGame.Rules.Tests
             {
                 case "frame":
                     var update = Game.Update(op.Value<double>("dt"), X(), Z(), op.Value<bool?>("bumped") ?? false);
+                    LastUpdate = update;
                     Game.CheckEquip();
                     var frame = new JObject { ["update"] = TraceJson.Ser(update), ["hint"] = Game.Hint(X(), Z()) };
                     if (op.ContainsKey("aim"))
