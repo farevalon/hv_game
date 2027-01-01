@@ -141,6 +141,8 @@ GOOD_MANIFEST = f"""N: android={A} (line=2)
         A: {A}:targetSdkVersion(0x01010270)=34
       E: uses-permission (line=9)
         A: {A}:name(0x01010003)="{quest.OWN_PERMISSION}" (Raw: "{quest.OWN_PERMISSION}")
+      E: uses-permission (line=10)
+        A: {A}:name(0x01010003)="{quest.LOADER_PERMISSIONS[0]}" (Raw: "{quest.LOADER_PERMISSIONS[0]}")
       E: application (line=20)
           E: meta-data (line=22)
             A: {A}:name(0x01010003)="com.oculus.supportedDevices" (Raw: "com.oculus.supportedDevices")

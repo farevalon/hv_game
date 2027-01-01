@@ -36,16 +36,16 @@ the headset. The committed manifest, its lock file, `ProjectSettings/` and the q
 
 | Point | Plan | Known or open |
 |---|---|---|
-| Image | `unityci/editor:ubuntu-6000.7.1f1-android-4.0.0` with game-ci, pinned as in the other workflows | exists, 8.9 GB packed (WebGL 7.9 GB). Disk space: the same clean-up as `unity.yml`, more if it is not enough; **open** |
+| Image | `unityci/editor:ubuntu-6000.7.1f1-android-4.0.0` with game-ci, pinned as in the other workflows | exists, 8.9 GB packed (WebGL 7.9 GB). Disk space: the same clean-up as `unity.yml` is enough; of 145 GB, 106 GB were free before the build and 69 GB after it |
 | Licence | the three Unity secrets, as in the other workflows; no builds from forks | known |
 | Settings | IL2CPP, ARM64 only, Vulkan only, one picture for both eyes (multiview), linear colours | Unity and Meta recommend Vulkan |
 | Android | at least API 32, target API 34 | [Meta's table][manifest] of today; the image must have that SDK: **open** |
 | Name | package `hvgame.safetytrainer.vr.unity`, in the library *HV Safety Trainer VR (Unity)*, so that it can sit next to Godot's app on one headset | decided |
 | Key | Unity's debug key, which it makes new in each job: no secret. A new build is installed after removing the old one, as with Godot's | known from Godot's app |
-| Time | WebGL, also IL2CPP, takes 6 to 8 minutes with a warm cache. Expected for Android: 10 to 20 minutes, without a cache 30 to 60 | **estimate** |
+| Time | WebGL, also IL2CPP, takes 6 to 8 minutes with a warm cache. Android without a cache: 23 minutes for the build, 25 for the job (the first one, 2027-01-01); the app has 70 MB | measured |
 
 `scripts/unity_quest.py check-apk` fails the job unless the package has only arm64 libraries, among them the OpenXR loader and Unity's OpenXR part; the pool and `scene.json` equal to this checkout's; a manifest with our package name, the
-start category that [Meta asks for][manifest] (`com.oculus.intent.category.VR`) and **only the Quest 3** as device; no permission that we did not ask for (internet is taken out); no mock headset; a valid signature; and at most
+start category that [Meta asks for][manifest] (`com.oculus.intent.category.VR`) and **only the Quest 3** as device; no permission that we did not ask for (internet is taken out; the OpenXR loader brings two of its own, which let it ask the headset for its runtime and ask the player nothing); no mock headset; a valid signature; and at most
 250 MB, as Godot's. Unity's package would write the Quest 3 under its old name `eureka`; the build writes Meta's own, `quest3`.
 
 ## Pictures without a headset
