@@ -102,13 +102,19 @@ namespace HvGame.Game
                 {
                     for (var part = 0; part < mesh.subMeshCount; part++)
                     {
-                        commands.DrawMesh(mesh, renderer.localToWorldMatrix, _black, part, 0);
+                        if (CameraPicture.CanDraw)
+                        {
+                            commands.DrawMesh(mesh, renderer.localToWorldMatrix, _black, part, 0);
+                        }
                         Drawn++;
                     }
                 }
             }
-            Graphics.ExecuteCommandBuffer(commands);
-            Graphics.Blit(clear, _picture);
+            if (CameraPicture.CanDraw) // without a graphics device the shader has no pass
+            {
+                Graphics.ExecuteCommandBuffer(commands);
+                Graphics.Blit(clear, _picture);
+            }
             RenderTexture.ReleaseTemporary(clear);
             _picture!.GenerateMips();
             Debug.Log($"[Scene] shadows on the ground: {Drawn} draw calls, once");
