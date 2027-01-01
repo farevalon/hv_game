@@ -67,6 +67,7 @@ Shader "HvGame/Puddle"
 
             half4 Fragment(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float water = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _Amount;
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float rim = 4.0 * water * (1.0 - water); // its thin edge is lighter

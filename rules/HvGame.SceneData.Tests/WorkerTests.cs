@@ -183,6 +183,23 @@ namespace HvGame.SceneData.Tests
             Assert.That(WorkerHold.OpenEdges(sleeve.Points, sleeve.Index).SelectMany(l => l).Max(i => Behind(sleeve.Points[i])), Is.LessThan(0.03), "open only under the cuff");
         }
 
+        /// <summary>The bare forearm in a headset (T-550) goes on from the hand without a gap or a step, is no thicker than the sleeve, and ends closed.</summary>
+        [Test]
+        public void TheBareForearmGoesOnFromTheHand()
+        {
+            var hold = new WorkerHold(Ours(Glb.Pose("Idle", 0)), true);
+            var bare = hold.ViewArm(OurBody, Glb.ToModel, Ours(Glb.Bones), j => j, bare: true);
+            var (arm, hand) = (hold.ShortSleeve(bare[0]), bare[1]);
+            float Behind(Vector3 p) => Vector3.Dot(p - hold.ViewWrist, hold.ViewBack);
+            float Far(Vector3 p) => (p - hold.ViewWrist - hold.ViewBack * Behind(p)).Length();
+            Assert.That(arm.Points.Max(Behind), Is.EqualTo(WorkerHold.SleeveM).Within(1e-4));
+            foreach (var i in WorkerHold.OpenEdges(arm.Points, arm.Index).SelectMany(l => l))
+            {
+                Assert.That(hand.Points.Min(p => Vector3.Distance(p, arm.Points[i])), Is.LessThan(1e-4), "open only where the hand begins");
+            }
+            Assert.That(arm.Points.Max(Far), Is.LessThan(hold.ShortSleeve(hold.ViewArm(OurBody, Glb.ToModel, Ours(Glb.Bones), j => j)[0]).Points.Max(Far)));
+        }
+
         /// <summary>
         /// The first-person hand holds the tool: around the handle's axis there is hand on every side, with no wide gap, and no finger goes through
         /// the handle. Those of version 3's one hand for every tool do, so this is not compared with it.

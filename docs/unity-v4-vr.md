@@ -60,8 +60,8 @@ So three things replace it. Each shows another part:
 | **2. Mock HMD** | Unity's package for an app that believes in a headset | both eyes in one pass: **our 13 own shaders** must do that (they have the macros for it, never tried). One wrong one shows nothing in the right eye | the Quest's chip and Vulkan's multiview |
 | **3. OpenXR's mock runtime** | a part of the OpenXR package, for tests | that OpenXR starts with our settings, that the names of buttons and poses fit, going away and coming back | pictures |
 
-**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. For the stand-in the normal Windows game is enough: `unity-desktop.yml` plays four runs with it, which together show all 12 cases and the 4 emergencies. For 2 `unity-mock-hmd.yml` builds a player from a checkout prepared with `--mock`; whether 2 and 3 run there is **open**.
-If one does not, 1 still gives the pictures of every station, and the plan says what stays unproven. 1 also works without the packages, so it runs in the Linux player too, for quick tests without pictures, and with software Vulkan if that turns out to be easier.
+**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. For the stand-in the normal Windows game is enough: `unity-desktop.yml` plays four runs with it, which together show all 12 cases and the 4 emergencies. For 2 `unity-mock-hmd.yml` builds a player from a checkout prepared with `--mock`. **Mock HMD runs there** (first try, 2027-01-01): it draws both eyes in one pass (`SinglePassInstanced`), but on the processor a frame takes so long that a whole run does not fit into 25 minutes; so the world is drawn only for the pictures. Whether 3 runs there is **open**.
+If it does not, 1 still gives the pictures of every station, and the plan says what stays unproven. 1 also works without the packages, so it runs in the Linux player too, for quick tests without pictures, and with software Vulkan if that turns out to be easier.
 
 The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, of one colour or the same for both eyes, a target is out of reach, or a board covers the message or the target.
 
@@ -76,7 +76,7 @@ Godot's values: 72 pictures a second, up to 2016 x 2112 pixels for each eye, 4 s
 shows on the headset only; the colours themselves are compared with the desktop's pictures. If it fails, the curve goes into the surfaces' shaders, which is more work.
 
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
-them for every view. The desktop game has never been counted, so the first numbers may be higher. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
 
 ## What the desktop and the headset share
 

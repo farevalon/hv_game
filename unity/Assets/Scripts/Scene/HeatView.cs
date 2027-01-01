@@ -379,11 +379,11 @@ namespace HvGame.Game
 
         /// <summary>
         /// Draws the panel's picture at once, if somebody looks through the camera: without a window the renderer draws no camera by itself, and the panel stayed
-        /// black in the pictures of <see cref="DesktopPlaythrough"/> (T-463). False if the renderer cannot.
+        /// black in the pictures of <see cref="DesktopPlaythrough"/> (T-463). In a headset it has its turn only once in some frames. False if the renderer cannot.
         /// </summary>
         internal bool DrawPanelNow()
         {
-            if (_picture == null || Time.frameCount - _looked > 1)
+            if (_picture == null || Time.frameCount - _looked > (Headset.Is ? XrBoards.PlayFrames : 1))
             {
                 return true;
             }
