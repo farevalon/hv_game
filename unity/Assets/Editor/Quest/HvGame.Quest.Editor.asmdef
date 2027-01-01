@@ -1,0 +1,31 @@
+{
+    "name": "HvGame.Quest.Editor",
+    "rootNamespace": "HvGame.Editor.Quest",
+    "references": [
+        "HvGame.Editor",
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.OpenXR",
+        "Unity.XR.OpenXR.Editor",
+        "Unity.XR.OpenXR.Features.MetaQuestSupport"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "HVGAME_OPENXR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.openxr",
+            "expression": "1.19.1",
+            "define": "HVGAME_OPENXR"
+        }
+    ],
+    "noEngineReferences": false
+}
