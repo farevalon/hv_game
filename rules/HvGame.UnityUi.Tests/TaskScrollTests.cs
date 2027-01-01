@@ -82,8 +82,9 @@ namespace HvGame.UnityUi.Tests
         public void TheStepsStillMoveForAnotherStep()
         {
             Assert.That(TaskScroll.Place(20.3, 0), Is.EqualTo(-21));
-            Assert.That(TaskScroll.Place(22, -21), Is.EqualTo(-21));
-            Assert.That(TaskScroll.Still, Is.LessThan(TaskScroll.Margin), "nothing is cut for it");
+            Assert.That(TaskScroll.Place(19, -21), Is.EqualTo(-21), "only rounding: they stay");
+            Assert.That(TaskScroll.Place(22, -21), Is.EqualTo(-22), "they would stand too low: the end of the last step would be cut");
+            Assert.That(TaskScroll.Place(10, -21), Is.EqualTo(-10));
         }
     }
 }

@@ -34,7 +34,8 @@ namespace HvGame.UnityXr.Tests
         // What only one of the two has, and why.
         private static readonly Dictionary<string, string> OnlyInVersion3 = new()
         {
-            ["AimWatch.Describe"] = "Unity's ray gives a candidate, so its twin is HitFor (AimedEquipmentIsDescribedAlike)",
+            ["AimWatch"] = "Unity's rig aims with the desktop's AimPanel, which describes what it hits by itself",
+            ["XrTurns"] = "version 3 draws each board by itself; Unity's boards share one picture (XrPictureTurns)",
             ["XrSettings.Keys"] = "version 3's start screen also stores the choice of cases and its last resolution (TheChoicesInAHeadsetAreStoredAlike)",
         };
 
@@ -45,7 +46,7 @@ namespace HvGame.UnityXr.Tests
         {
             const BindingFlags shown = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             Assert.That(Parts.Count(), Is.GreaterThan(20));
-            foreach (var type in Parts.Append(typeof(Godot.ActionFrame)))
+            foreach (var type in Parts.Append(typeof(Godot.ActionFrame)).Where(t => !OnlyInVersion3.ContainsKey(t.Name)))
             {
                 var ours = Twin.TypeOf(type);
                 foreach (var member in type.GetMembers(shown).Where(m => m is FieldInfo or PropertyInfo or MethodInfo { IsSpecialName: false }))
@@ -427,16 +428,6 @@ namespace HvGame.UnityXr.Tests
         }
 
         [Test]
-        public void ThePicturesTakeTheSameTurns()
-        {
-            var turns = Twin.Of<XrTurns>();
-            for (var i = 0; i < 20000; i++)
-            {
-                turns.Do("Tick", Now(0.05), Now(0.05), i % 200 > 170, i % 700 > 200);
-            }
-        }
-
-        [Test]
         public void TheSpeedHasTheSameLines()
         {
             var (speed, lines) = (Twin.Of<XrSpeed>(), new List<string>());
@@ -487,30 +478,6 @@ namespace HvGame.UnityXr.Tests
                 changes += (bool)watch.Do("Changed", game.Equipped, game.Held)! ? 1 : 0;
             }
             Assert.That(changes, Is.InRange(50, 550));
-        }
-
-        [Test]
-        public void AimedEquipmentIsDescribedAlike()
-        {
-            var (game, _) = Run();
-            var (ours, theirs) = (new Game.AimWatch(), new AimWatch());
-            var all = new List<(Hit? Hit, Game.AimCandidate? What, bool Screen)> { (null, null, false), (new Hit(null, null, "x"), new Game.AimCandidate(Game.AimKind.Screen), true) };
-            all.Add((new Hit(null, null, World.SitePlan.FenceLabel), new Game.AimCandidate(Game.AimKind.Fence), false));
-            all.Add((new Hit(null, null, World.SitePlan.MastLabel), new Game.AimCandidate(Game.AimKind.Mast), false));
-            for (var s = 0; s < game.Stations.Count; s++)
-            {
-                all.Add((new Hit(s, null, "x"), new Game.AimCandidate(Game.AimKind.Equipment, s), false));
-                all.AddRange(game.Stations[s].Targets.Keys.Select(t => ((Hit?)new Hit(s, t, "x"), (Game.AimCandidate?)new Game.AimCandidate(Game.AimKind.Target, s, t), false)));
-                all.AddRange(game.Stations[s].Live.Select((p, i) => ((Hit?)new Hit(s, p.Target, "x") { Live = i }, (Game.AimCandidate?)new Game.AimCandidate(Game.AimKind.Live, s, live: i), false)));
-            }
-            Assert.That(all, Has.Count.GreaterThan(12));
-            foreach (var (hit, what, screen) in all)
-            {
-                var (mine, original) = (ours.HitFor(game, what), theirs.Describe(game, hit, screen));
-                Twin.Same((mine?.Station, mine?.Target, mine?.Label, mine?.Info, mine?.Live), (original?.Station, original?.Target, original?.Label, original?.Info, original?.Live), $"{what}");
-                var closer = what is { } w ? new Game.AimCandidate(w.Kind, w.Station, w.Target, w.Live, 1, 2, 3) : what;
-                Assert.That(ours.HitFor(game, closer), Is.SameAs(mine), "the point on it does not count");
-            }
         }
     }
 }
