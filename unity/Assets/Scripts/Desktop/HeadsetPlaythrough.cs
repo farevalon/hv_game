@@ -175,10 +175,7 @@ namespace HvGame.Game
                 await Frames(2); // the feet may just have been placed: the room follows them in the next frame
                 foreach (var body in Bodies(of))
                 {
-                    var way = body.bounds.center - Player.Eye.transform.position;
-                    _turned = true;
-                    _yaw = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
-                    _pitch = Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg;
+                    Towards(body.bounds.center);
                     _at = body.bounds.center;
                     foreach (var reach in new[] { 0.35f, NearReachM }) // close to a housing the arm is bent: a hand in a wall reaches nothing
                     {
@@ -212,10 +209,41 @@ namespace HvGame.Game
                 {
                     return;
                 }
+                var looked = (_yaw, _pitch, _turned);
+                await Settle();
+                if (Boards is { Dialogs: { Visible: true } board }) // who opens a board reads it
+                {
+                    Towards(board.At(XrPicture.AreaOf(XrPart.Dialog).size / 2));
+                }
+                else if (name.Contains("task-panel"))
+                {
+                    (_devices.LeftM, _pitch) = (0, 10);
+                }
+                await Settle();
+                await Draw(name);
+                (_yaw, _pitch, _turned) = looked;
+                _devices.LeftM = 0.2f;
+            }
+
+            // The head turns to a place in the scene.
+            private void Towards(Vector3 place)
+            {
+                var way = place - Room!.Head.transform.position;
+                _turned = true;
+                _yaw = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
+                _pitch = Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude) * Mathf.Rad2Deg;
+            }
+
+            private static async Task Settle()
+            {
                 for (var i = 0; i < 90 && (i < 3 || Rig?.Screen is { Settled: false }); i++) // the boards glide
                 {
                     await Frames(1);
                 }
+            }
+
+            private async Task Draw(string name)
+            {
                 if (Room is not { } room || room == null)
                 {
                     Debug.Log($"[Play] picture {name}.png: nobody is there");

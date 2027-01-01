@@ -210,6 +210,9 @@ namespace HvGame.Game
         /// <summary>How far before the eyes the hands are, metres.</summary>
         public float ReachM { get; set; } = 0.35f;
 
+        /// <summary>How far left of the eyes the left hand is, metres; 0 to read its board.</summary>
+        public float LeftM { get; set; } = 0.2f;
+
         /// <summary>The player sets a new middle of the room.</summary>
         public bool Recentred { get; set; }
 
@@ -251,7 +254,7 @@ namespace HvGame.Game
                 // The fist is turned up from the way it points, as OpenXR has the two poses of a Touch controller.
                 return (new Pose(place, turn * Quaternion.Euler(-60, 0, 0)), new Pose(place, turn));
             }
-            (Left, Right) = (Hand(-0.2f, leftAt), Hand(0.2f, at));
+            (Left, Right) = (Hand(-LeftM, leftAt), Hand(0.2f, at));
         }
     }
 }
