@@ -125,11 +125,15 @@ jobs:
         if: always()
         run: df -h / && sudo du -sh unity/Library unity/Builds || true
 
+      - name: Put the warning about flashing light next to the package
+        run: sudo cp "unity/quest/1 READ FIRST.txt" unity/Builds/Quest/ # the build's container owns the folder
       - name: Upload the app
         uses: actions/upload-artifact@v4
         with:
           name: unity-quest-apk
-          path: unity/Builds/Quest/HvGameVR-Unity.apk
+          path: |
+            unity/Builds/Quest/HvGameVR-Unity.apk
+            unity/Builds/Quest/1 READ FIRST.txt
           retention-days: 7
           compression-level: 0
           if-no-files-found: error

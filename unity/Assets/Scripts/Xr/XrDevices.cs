@@ -33,6 +33,9 @@ namespace HvGame.Game
         /// <summary>True once after the player has set a new middle of the room.</summary>
         bool TakeRecentred();
 
+        /// <summary>The headset knows where the floor is; else the eyes are put at a usual height, and the player should be told.</summary>
+        bool FloorKnown { get; }
+
         /// <summary>Lets one hand vibrate.</summary>
         void Vibrate(bool left, double strength, double seconds);
     }
@@ -89,6 +92,10 @@ namespace HvGame.Game
         private readonly Func<bool> _inFront;
         private readonly HashSet<InputAction> _old = new HashSet<InputAction>(); // held since before the first reading
         private bool _recentred, _told, _read;
+        private float _liftM, _askAgain;
+
+        /// <summary>The height of the eyes of a standing person, for a headset that does not know the floor, metres.</summary>
+        public const float UsualEyesM = 1.65f;
 
         /// <summary>Starts to listen. <paramref name="inFront"/>: the game has the focus; only scripted runs and tests, which have no window, say it themselves.</summary>
         public XrDevices(Func<bool>? inFront = null)
@@ -119,6 +126,10 @@ namespace HvGame.Game
             }
             return default;
         }
+
+        private Pose? Lifted(Pose? pose) => pose is { } at ? new Pose(at.position + Vector3.up * _liftM, at.rotation) : pose;
+
+        private (Pose Grip, Pose Aim)? Lifted((Pose Grip, Pose Aim)? hand) => hand is { } at ? (Lifted(at.Grip)!.Value, Lifted(at.Aim)!.Value) : hand;
 
         private static Pose? At(InputAction place, InputAction turn, InputDevice? device)
         {
@@ -151,7 +162,7 @@ namespace HvGame.Game
                 {
                     if (At(_headAt, _headTurn, control.device) is { } head)
                     {
-                        return head;
+                        return Lifted(head);
                     }
                 }
                 return null;
@@ -159,10 +170,10 @@ namespace HvGame.Game
         }
 
         /// <inheritdoc/>
-        public (Pose Grip, Pose Aim)? Left => _left.Now;
+        public (Pose Grip, Pose Aim)? Left => Lifted(_left.Now);
 
         /// <inheritdoc/>
-        public (Pose Grip, Pose Aim)? Right => _right.Now;
+        public (Pose Grip, Pose Aim)? Right => Lifted(_right.Now);
 
         /// <inheritdoc/>
         public XrInput Read()
@@ -218,6 +229,10 @@ namespace HvGame.Game
             {
                 Find();
             }
+            else if (!FloorKnown && Time.unscaledTime > _askAgain)
+            {
+                AskForTheFloor(_system);
+            }
             var was = _recentred;
             _recentred = false;
             return was;
@@ -235,13 +250,25 @@ namespace HvGame.Game
                 }
                 Forget();
                 _system = system;
-                var floor = system.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+                AskForTheFloor(system);
                 system.trackingOriginUpdated += OnRecentred;
                 _recentred = true;
                 Debug.Log($"[XR] {XRSettings.loadedDeviceName} on {SystemInfo.deviceModel}, {XRSettings.eyeTextureWidth}x{XRSettings.eyeTextureHeight} per eye, "
-                    + $"{XRSettings.stereoRenderingMode}, {(floor ? "heights from the floor" : "no heights from the floor: " + system.GetTrackingOriginMode())}");
+                    + $"{XRSettings.stereoRenderingMode}, {(FloorKnown ? "heights from the floor" : "no heights from the floor: " + system.GetTrackingOriginMode())}");
                 return;
             }
+        }
+
+        /// <inheritdoc/>
+        public bool FloorKnown { get; private set; } = true;
+
+        // Without a floor the heights count from where the head was at the start. Then a standing person's are taken, and the headset is asked again every other second.
+        private void AskForTheFloor(XRInputSubsystem system)
+        {
+            var knew = FloorKnown;
+            FloorKnown = system.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+            (_liftM, _askAgain) = (FloorKnown ? 0 : UsualEyesM, Time.unscaledTime + 2);
+            _recentred |= FloorKnown && !knew; // the play space has moved
         }
 
         private void OnRecentred(XRInputSubsystem _) => _recentred = true;
@@ -304,6 +331,9 @@ namespace HvGame.Game
 
         /// <summary>The player sets a new middle of the room.</summary>
         public bool Recentred { get; set; }
+
+        /// <inheritdoc/>
+        public bool FloorKnown { get; set; } = true;
 
         /// <summary>The vibrations asked for.</summary>
         public List<(bool Left, double Strength, double Seconds)> Pulses { get; } = new List<(bool, double, double)>();

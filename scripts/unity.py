@@ -642,6 +642,32 @@ def check_cost(output: str) -> list[str]:
     return problems
 
 
+LOOK_LINE = re.compile(
+    r"^\[Play\] look (?P<name>\S+\.png): (?P<eyes>\d) eyes, (?P<colours>\d+) colours, most common (?P<most>[\d.]+) %, "
+    r"the eyes differ in (?P<differ>[\d.]+) %",
+    re.M,
+)
+COVERED_LINE = re.compile(r"^\[Play\] covered: (.*?)\s*$", re.M)
+LOOK_COLOURS_MIN, LOOK_MOST_MAX, LOOK_DIFFER_MIN = 500, 60.0, 1.0
+"""Godot's limits (``godot_quest.py``). The worst of the first 68 pictures: 734 colours, 37 % (near: 47 %), 7.4 %."""
+
+
+def check_looks(output: str) -> list[str]:
+    """Pictures of the stand-in headset that show nothing or the same to both eyes, and boards that hide something."""
+    looks = {look["name"]: look for look in LOOK_LINE.finditer(output)}
+    drawn = [name for name in PLAY_SHOT_LINE.findall(output) if not name.startswith("sleeves-")]
+    problems = [f"{name}: nobody looked at it" for name in drawn if name not in looks]
+    for name, look in looks.items():
+        if int(look["colours"]) < LOOK_COLOURS_MIN or float(look["most"]) > LOOK_MOST_MAX:
+            problems.append(f"{name}: (nearly) empty, {look['colours']} colours, one on {look['most']} %")
+        if look["eyes"] == "2" and float(look["differ"]) < LOOK_DIFFER_MIN:
+            problems.append(f"{name}: both eyes see the same")
+    problems += [f"covered: {what}" for what in COVERED_LINE.findall(output)]
+    if "[Play] free: " not in output:
+        problems.append("no '[Play] free' line: no message and no prompt was looked at")
+    return problems
+
+
 def check_eyes(output: str, folder: Path) -> list[str]:
     """What is wrong with the pictures of a mock headset that draws both eyes in one pass."""
     eyes = list(EYES_LINE.finditer(output))
@@ -721,7 +747,7 @@ def check_playthrough(
             if size != play_shot_size(name, headset):
                 problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
         if headset:
-            problems += check_cost(output)
+            problems += check_cost(output) + check_looks(output)
     return problems
 
 
