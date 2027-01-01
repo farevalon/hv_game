@@ -104,6 +104,45 @@ namespace HvGame.UnityXr.Tests
             Assert.That((Mine.BoxEdges.EdgeM, Mine.BoxEdges.MostDeg, Mine.BoxEdges.ThinnestM), Is.EqualTo((World.BoxEdges.EdgeM, World.BoxEdges.MostDeg, World.BoxEdges.ThinnestM)));
         }
 
+        [Test]
+        public void TheFlamesAroundTheBodyStandAlike()
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                Twin.Same(Mine.BurnLook.AroundTheEyes(i, 12), Run.BurnLook.AroundTheEyes(i, 12), $"flame {i}");
+            }
+        }
+
+        /// <summary>The kiosk's diagram with the headset's large letters, and with the desktop's, in every state that a trace reaches.</summary>
+        [Test]
+        public void TheDiagramIsDrawnAlike()
+        {
+            static double Width(string text, double size, bool bold) => text.Length * size * (bold ? 0.56 : 0.5);
+            var (pool, seen) = (RepoData.Pool, new HashSet<string>());
+            foreach (var name in Trace.Names())
+            {
+                var side = new Side(Trace.Load(name), pool);
+                foreach (JObject op in Trace.Load(name).Ops)
+                {
+                    side.Replay.Run(op);
+                    var model = Scada.Model(side.Game);
+                    if (!seen.Add(Three.ScadaDrawing.KeyOf(model, true)))
+                    {
+                        continue;
+                    }
+                    foreach (var least in new[] { 0.0, HvGame.Xr.XrBoards.ScadaText })
+                    {
+                        foreach (var bright in new[] { true, false })
+                        {
+                            Twin.Same(Mine.ScadaDrawing.Of(model, 1041, 700, bright, Width, false, least), Three.ScadaDrawing.Of(model, 1041, 700, bright, Width, false, least), $"{name}, letters of {least}");
+                        }
+                    }
+                }
+            }
+            Assert.That(seen, Has.Count.GreaterThan(50));
+            Assert.That(Mine.ScadaDrawing.LargeShare, Is.EqualTo(Three.ScadaDrawing.LargeShare));
+        }
+
         /// <summary>One game with its rules' events and its panels' flow.</summary>
         private sealed class Side
         {

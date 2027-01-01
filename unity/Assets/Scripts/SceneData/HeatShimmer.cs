@@ -26,7 +26,7 @@ namespace HvGame.SceneData
         /// <summary>The bubbles rise by this many turns of their pattern a second.</summary>
         public const double RiseA = 0.11, RiseB = 0.17;
 
-        /// <summary>True if the air shimmers for this player; <paramref name="fine"/>: the graphics quality has it, <paramref name="reduced"/>: "Reduce flashing".</summary>
+        /// <summary>True if the air shimmers for this player; <paramref name="fine"/>: the graphics quality has it, and it is no headset (version 3: never there), <paramref name="reduced"/>: "Reduce flashing".</summary>
         public static bool On(Atmosphere air, bool fine, bool reduced) => air.Shimmer > 0 && fine && !reduced;
 
         /// <summary>Inside the fence only the ground sways, up to this height, metres: live parts, signs and equipment low down stand still.</summary>
