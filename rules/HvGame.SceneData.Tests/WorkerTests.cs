@@ -169,6 +169,20 @@ namespace HvGame.SceneData.Tests
             }
         }
 
+        /// <summary>The headset's sleeve (T-551) also ends closed behind the wrist of a hand that is bent for its tool, which version 3 does not have.</summary>
+        [TestCase("co2_extinguisher")]
+        [TestCase("hv_detector")]
+        [TestCase("voltage_pen")]
+        [TestCase("thermal_camera")]
+        public void TheShortSleeveFitsABentWrist(string tool)
+        {
+            var hold = new WorkerHold(Ours(Glb.Pose("Idle", 0)), true, HandTools.ViewGrip(tool)!);
+            var sleeve = hold.ShortSleeve(hold.ViewArm(OurBody, Glb.ToModel, Ours(Glb.Bones), j => j)[0]);
+            float Behind(Vector3 p) => Vector3.Dot(p - hold.ViewWrist, hold.ViewBack);
+            Assert.That(sleeve.Points.Max(Behind), Is.EqualTo(WorkerHold.SleeveM).Within(1e-4));
+            Assert.That(WorkerHold.OpenEdges(sleeve.Points, sleeve.Index).SelectMany(l => l).Max(i => Behind(sleeve.Points[i])), Is.LessThan(0.03), "open only under the cuff");
+        }
+
         /// <summary>
         /// The first-person hand holds the tool: around the handle's axis there is hand on every side, with no wide gap, and no finger goes through
         /// the handle. Those of version 3's one hand for every tool do, so this is not compared with it.
