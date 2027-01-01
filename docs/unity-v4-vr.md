@@ -1,0 +1,127 @@
+# Version 4.1 (Unity): the VR app for Meta Quest 3 - plan
+
+**State (2027-01-01): a plan. Nothing of it is built yet, and nothing has run on a headset.**
+
+Version 4.1.0 is the Unity game as an app for the Meta Quest 3. The model is Godot's app ([version 3.1](godot-v3-vr.md)): same controls, boards, texts, values and names, and the rules for
+[VR only](desktop-guidelines.md). Godot's app itself has not been tried on a headset yet. What that try finds must be easy to take over, so a value is changed in one place and a test compares both apps.
+The desktop game 4.0.1 stays as it is.
+
+## Packages
+
+| Package | Version | For what | Licence |
+|---|---|---|---|
+| `com.unity.xr.openxr` | 1.19.1, the one [released for 6000.7][p-openxr] | OpenXR on the headset. **Meta Quest Support**, the Touch controllers' profiles and foveation are inside it | [Unity Companion License][l-openxr] for the source, Unity Package Distribution License for the rest. Inside: Khronos' OpenXR loader (Apache-2.0) |
+| `com.unity.xr.management` | 4.6.1, the newest stable one in Unity's registry | starts OpenXR with the app | Unity Companion License |
+| `com.unity.xr.core-utils`, `com.unity.xr.legacyinputhelpers` | what the two above ask for | come with them, not used by us | Unity Companion License |
+| `com.unity.xr.mock-hmd` | 1.5.0-exp.3, **experimental** | only for the pictures on GitHub, never in the app | Unity Companion License |
+
+Versions and licences were read in the packages themselves on 2027-01-01. Each gets its row in `THIRD_PARTY_NOTICES.md` in the first step, as does the OpenXR loader.
+
+**Not needed:** Meta's own SDK, `com.unity.xr.meta-openxr` (it brings AR Foundation, for mixed reality), the XR Interaction Toolkit (the pure parts of Godot's app replace it) and the Asset Store. The OpenXR package also contains code of
+Oculus' old mobile SDK under Oculus' licence; its notice says it applies to the old feature *Oculus Quest Support*. That one stays off, we use *Meta Quest Support*.
+
+### The desktop and browser builds do not get them
+
+`unity/Packages/manifest.json` is one file for all builds. So the packages come in **only in the checkout of the Quest jobs** on GitHub, as for Godot: `scripts/unity_quest.py prepare` adds them, the project settings and the URP assets for
+the headset. The committed manifest, its lock file, `ProjectSettings/` and the quality levels stay as they are, and a test compares the manifest with the one of tag `v4.0.1`.
+
+- **The rig compiles without the packages.** It reads head, hands and buttons through the Input System, whose XR controls are addressed by name (`<XRController>{RightHand}/...`), and through `UnityEngine.XR`, a part of the engine that the manifest already has.
+  So the edit-mode tests of `unity.yml` test it in the normal project.
+- **Editor code that needs the packages** (switching on OpenXR, the Quest's feature, foveation) is an assembly of its own, `Assets/Editor/Quest/`, which compiles only if the OpenXR package is there (`defineConstraints`).
+- The new C# files do end up in the desktop game's assembly, unused. The alternative, packages for everybody, would save the `prepare` step, but would have to be proven harmless in three other builds each time.
+
+## The build on GitHub
+
+`unity-quest.yml`: by hand, on `main`, and on pull requests that change the VR part, the build or the packages. Not on every change of the game, because an Android build is the longest of all.
+
+| Point | Plan | Known or open |
+|---|---|---|
+| Image | `unityci/editor:ubuntu-6000.7.1f1-android-4.0.0` with game-ci, pinned as in the other workflows | exists, 8.9 GB packed (WebGL 7.9 GB). Disk space: the same clean-up as `unity.yml`, more if it is not enough; **open** |
+| Licence | the three Unity secrets, as in the other workflows; no builds from forks | known |
+| Settings | IL2CPP, ARM64 only, Vulkan only, one picture for both eyes (multiview), linear colours | Unity and Meta recommend Vulkan |
+| Android | at least API 32, target API 34 | [Meta's table][manifest] of today; the image must have that SDK: **open** |
+| Name | package `hvgame.safetytrainer.vr.unity`, so that it can sit next to Godot's app on one headset | proposal |
+| Key | Unity's debug key, which it makes new in each job: no secret. A new build is installed after removing the old one, as with Godot's | known from Godot's app |
+| Time | WebGL, also IL2CPP, takes 6 to 8 minutes with a warm cache. Expected for Android: 10 to 20 minutes, without a cache 30 to 60 | **estimate** |
+
+`scripts/unity_quest.py check-apk` fails the job unless the package has only arm64 libraries, among them the OpenXR loader and Unity's OpenXR part; the pool and `scene.json` equal to this checkout's; a manifest with our package name, the
+OpenXR start category and **only the Quest 3** as device; no permission that we did not ask for (internet is taken out); no mock headset; a valid signature; and at most 250 MB, as Godot's.
+Unity writes the Quest 3 as `eureka`, [Meta's page][manifest] calls it `quest3`. The check wants what Unity writes until a headset or Meta says otherwise.
+
+## Pictures without a headset
+
+Godot's app runs on real OpenXR under Linux, with Monado. **Unity's cannot:** the OpenXR package has no library for Linux, neither for the game nor for the Editor. It has one for Windows, but Monado is for Linux. Meta has a simulator of its own (XR Simulator); whether its licence
+allows our jobs on GitHub was not looked into, and the plan does not count on it.
+So three things replace it. Each shows another part:
+
+| | What it is | What it proves | What it does not |
+|---|---|---|---|
+| **1. Stand-in headset** | our own: the real rig, but head and hands come from a list of poses and the buttons from the script, as in Godot's tests. Two cameras, 64 mm apart, draw a picture for each eye | **every station** from the approach and with each tool in the hand, all boards, all weathers; reach, teleport, turning; that boards do not cover each other; draw calls and triangles | OpenXR, and drawing both eyes at once |
+| **2. Mock HMD** | Unity's package for an app that believes in a headset | both eyes in one pass: **our 13 own shaders** must do that (they have the macros for it, never tried). One wrong one shows nothing in the right eye | the Quest's chip and Vulkan's multiview |
+| **3. OpenXR's mock runtime** | a part of the OpenXR package, for tests | that OpenXR starts with our settings, that the names of buttons and poses fit, going away and coming back | pictures |
+
+**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. A Windows player is built from the prepared checkout for it. Whether 2 and 3 run there is **open**, and step 3 begins with that.
+If one does not, 1 still gives the pictures of every station, and the plan says what stays unproven. 1 also works without the packages, so it runs in the Linux player too, for quick tests without pictures, and with software Vulkan if that turns out to be easier.
+
+The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, of one colour or the same for both eyes, a target is out of reach, or a board covers the message or the target.
+
+**Only a headset shows** speed, comfort, sharpness, vibration, how the controllers lie in the hand, the Quest's own system (boundary, going away), foveation, and that the app starts at all.
+
+## The picture in the headset
+
+Godot's values: 72 pictures a second, up to 2016 x 2112 pixels for each eye, 4 samples at edges, medium quality with the sun's shadows drawn once, *Reduce flashing* on, no shimmering air.
+
+**The colours need care.** The desktop game sends the finished picture through a curve (`SceneCurve`), and a second pass over the picture is expensive on the Quest and costs foveation. Unity's answer is
+[on-tile post-processing][ontile]: the curve is applied inside the chip before the picture leaves it. Its source for 6000.7 takes our kind of curve (`ColorLookup`) and 4 samples. Whether it stays on the chip with our picture format
+shows on the headset only; the colours themselves are compared with the desktop's pictures. If it fails, the curve goes into the surfaces' shaders, which is more work.
+
+**Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
+them for every view. The desktop game has never been counted, so the first numbers may be higher. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+
+## What the desktop and the headset share
+
+Everything except the rig: rules, scene, stations, effects, sounds, the worker, `UiFlow` and all panels. Today 29 files name `FirstPersonPlayer` or `PlayerView` directly. `GameRunner` and what belongs to the desktop runs get an
+interface instead, as Godot's `IPlayerRig`:
+
+| `IPlayerRig` | In the desktop game | In the headset |
+|---|---|---|
+| `FeetX`, `FeetZ`, `Yaw`, `Elevation`, `Bumped`, `Active`, `InputEnabled` | `FirstPersonPlayer` | the feet under the head; `Active` = the headset is worn |
+| `Eye` (the camera), `Teleport`, `Climb`, `Obstacles` | the same | moves the room, behind a short dark moment |
+| `Worker`, `Fall` | `PlayerView`, `WorkerView` | no body, only hands with sleeves and the tool; the fall is Godot's (`XrComfort`) |
+| `Aimed`, `AimedHit`, `AimedScreen` | the camera's ray | the right hand's ray, same order of targets |
+| `SprayFrom`, `Looks` | nozzle and camera of the worker | the tool in the hand |
+
+`DesktopRig` wraps today's classes without changing them, so nothing moves for the desktop, and its tests, its play-throughs and its pictures say so. Version 2's browser part keeps its own way.
+
+- **Pure parts** (T-551): Godot's `src/Xr/Models` become `Assets/Scripts/Xr/Models`, without engine types, in the pool's axes, compared with Godot's by `dotnet test rules`.
+- **The rig** (T-550): `Assets/Scripts/Xr`, the only place with engine types. It turns the axes once, with `SceneAxes`.
+- **The boards** (T-552): the one UI, drawn into a picture that hangs in the room. Unity can do this with a setting of the panel (`targetTexture`), and the SCADA screen and our picture jobs already use it. The hand's ray becomes the pointer.
+
+## Steps
+
+Each step is one commit or more on `feature/unity-vr`, and each ends with something one can look at. Sizes: S = small, M = medium, L = large.
+
+| Step | Task | What | Size | Done when |
+|---|---|---|---|---|
+| 1 | T-550 | `unity_quest.py prepare` and `check-apk`, the Editor part, `unity-quest.yml` | L | a checked APK of the game as it is, without a rig: shows disk space, time and licence early |
+| 2 | T-550 | `IPlayerRig`, `DesktopRig` | M | all tests and play-throughs of the desktop game as before |
+| 3 | T-550 | the stand-in headset, its job, first pictures; a try of Mock HMD and OpenXR's mock runtime | M | two different eyes of the start; all own shaders in both, or a list of what cannot be proven |
+| 4 | T-550, T-551 | the rig: head, hands, controllers; walk, snap turn, teleport, aim, climb | L | a whole run played by the stand-in, by the hands alone |
+| 5 | T-552 | boards at the hands and in the room, pointer, messages, start, questions, summary, SCADA, controller names | L | every dialog opened, read and closed by the controllers; letters about one degree |
+| 6 | T-553 | comfort, accidents, tools, sleeves, vibration, sounds at the head, heat picture, weather | L | the rules of the guidelines, each with a test |
+| 7 | T-553 | quality levels, on-tile curve, foveation, draw calls | M | at most 400 draw calls from every approach and on a grid |
+| 8 | T-553 | pictures of every station looked at, install guide, zip for the tester | S | the package can be handed over |
+
+Step 1 comes first because most of what can stop the whole plan is in it. Steps 2 and 3 can run side by side with it while GitHub builds.
+
+## Risks
+
+- **On-tile curve, foveation, 72 pictures a second:** only the headset shows them. Until then everything heavy has a switch that the settings can turn off.
+- **Mock HMD is experimental** and may not fit 6000.7 or the software Direct3D. Nothing else depends on it.
+- **Godot's first try finds something big** (scale, comfort, controls). The pure parts make values cheap to change; a new way of moving would cost steps 4 and 5.
+- **Unity version:** the package is the one Unity names for our Editor. No newer Editor during 4.1.
+
+[p-openxr]: https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-xr-openxr
+[l-openxr]: https://docs.unity3d.com/Packages/com.unity.xr.openxr@1.19/license/LICENSE.html
+[manifest]: https://developers.meta.com/horizon/resources/publish-mobile-manifest/
+[ontile]: https://docs.unity.com/en-us/engine/6000.7/manual/post-processing-and-full-screen-effects/urp/on-tile-post-processing
