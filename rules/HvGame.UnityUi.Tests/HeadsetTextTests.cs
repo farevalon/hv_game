@@ -72,5 +72,31 @@ namespace HvGame.UnityUi.Tests
             }
             Assert.That(here, Is.GreaterThanOrEqualTo(3));
         }
+
+        private static string Styles => File.ReadAllText(Path.Combine(RepoData.Root, "unity/Assets/UI/Desktop/Desktop.uss"));
+
+        /// <summary>About one degree or more on every board, from where it is read.</summary>
+        [Test]
+        public void TheSmallestLettersAreAboutADegreeHigh()
+        {
+            var sizes = Regex.Matches(Styles, @"font-size:\s*([\d.]+)px").Select(m => double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+            Assert.That(sizes, Has.Count.GreaterThan(4));
+            foreach (var (name, plan) in new[] { ("dialog", XrBoards.Dialog), ("hand", XrBoards.Hand), ("view", XrBoards.View), ("finder", XrBoards.Finder) })
+            {
+                Assert.That(plan.Degrees(sizes.Min()), Is.GreaterThan(0.95), name);
+            }
+            Assert.That(XrBoards.Dialog.Degrees(XrBoards.ScadaText), Is.GreaterThan(1));
+        }
+
+        /// <summary>T-545: the scroll bar stands beside the text at all times, so it changes no line break.</summary>
+        [Test]
+        public void TheScrollBarHasItsOwnRoom()
+        {
+            double Px(string selector, string property) =>
+                double.Parse(Regex.Match(Styles, Regex.Escape(selector) + @" \{[^}]*?(?<![-\w])" + property + @": (\d+)px").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.That(Px(".dt-board .dt-dialog-scroll .unity-scroll-view__content-viewport", "margin-right"),
+                Is.GreaterThan(Px(".dt-board .dt-dialog-scroll .unity-scroller--vertical", "width")));
+            Assert.That(Regex.Match(Styles, @"\.dt-board \.dt-dialog-scroll \.unity-scroller--vertical \{[^}]*\}").Value, Does.Contain("position: absolute"));
+        }
     }
 }
