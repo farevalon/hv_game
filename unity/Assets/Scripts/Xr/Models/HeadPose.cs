@@ -8,7 +8,7 @@ namespace HvGame.Game
     /// Where the origin of the play space stands so that the tracked head and the rules' feet agree (T-304). The rules
     /// get the head's x/z as the feet; its height never reaches them (the raised hand is their own fixed value), so
     /// seated and standing players are judged the same. Yaw as everywhere: the node's <c>rotation.y</c>, forward =
-    /// (−sin, −cos). Pure.
+    /// (−sin, −cos). Pure. Version 3's class of the same name (T-551): change both.
     /// </summary>
     public static class HeadPose
     {

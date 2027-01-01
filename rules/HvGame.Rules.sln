@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.UnityUi", "HvGame.Un
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.UnityUi.Tests", "HvGame.UnityUi.Tests\HvGame.UnityUi.Tests.csproj", "{21FE9C6F-DCB1-45AC-92BC-0767E3C667C6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HvGame.UnityXr.Tests", "HvGame.UnityXr.Tests\HvGame.UnityXr.Tests.csproj", "{F77736A6-DCB4-4D56-9313-F8E4C732DB76}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -97,6 +99,18 @@ Global
 		{21FE9C6F-DCB1-45AC-92BC-0767E3C667C6}.Release|x64.Build.0 = Release|Any CPU
 		{21FE9C6F-DCB1-45AC-92BC-0767E3C667C6}.Release|x86.ActiveCfg = Release|Any CPU
 		{21FE9C6F-DCB1-45AC-92BC-0767E3C667C6}.Release|x86.Build.0 = Release|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Debug|x64.Build.0 = Debug|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Debug|x86.Build.0 = Debug|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Release|x64.ActiveCfg = Release|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Release|x64.Build.0 = Release|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Release|x86.ActiveCfg = Release|Any CPU
+		{F77736A6-DCB4-4D56-9313-F8E4C732DB76}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

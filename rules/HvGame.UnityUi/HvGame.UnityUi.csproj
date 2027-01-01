@@ -28,6 +28,15 @@
     <Compile Include="../../unity/Assets/Scripts/Player/ThirdPersonCamera.cs" LinkBase="Player" />
     <Compile Include="../../unity/Assets/Scripts/Player/HeldMove.cs" LinkBase="Player" />
     <Compile Include="../../unity/Assets/Scripts/Player/PlayerMotion.cs" LinkBase="Player" />
+    <!-- The pure half of the headset (T-551) and what it needs of the run and the aim. HvGame.UnityXr.Tests compares it with version 3's. -->
+    <Compile Include="../../unity/Assets/Scripts/Xr/Models/**/*.cs" LinkBase="Xr" />
+    <Compile Include="../../unity/Assets/Scripts/Run/ElectrocutionLook.cs" LinkBase="Run" />
+    <Compile Include="../../unity/Assets/Scripts/Run/BurnLook.cs" LinkBase="Run" />
+    <Compile Include="../../unity/Assets/Scripts/Run/FallPlan.cs" LinkBase="Run" />
+    <Compile Include="../../unity/Assets/Scripts/Player/FootprintMover.cs" LinkBase="Player" />
+    <Compile Include="../../unity/Assets/Scripts/Player/PushOut.cs" LinkBase="Player" />
+    <Compile Include="../../unity/Assets/Scripts/Interaction/Aiming.cs" LinkBase="Interaction" />
+    <Compile Include="../../unity/Assets/Scripts/Site/SiteDimensions.cs" LinkBase="Site" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HvGame.UnityUi.Tests" />
