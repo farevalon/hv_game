@@ -57,10 +57,10 @@ So three things replace it. Each shows another part:
 | | What it is | What it proves | What it does not |
 |---|---|---|---|
 | **1. Stand-in headset** | our own: the real rig, but a script moves head, hands and buttons (`--headset` with `--playthrough=`, which plays a whole run to its report). Each picture is drawn for both eyes, 64 mm apart, and once more for the middle of the view, as sharp as in the headset | **every station** with the hand at its target, the boards and dialogs of a run; reach, aim, walking; that boards do not cover each other; draw calls and triangles | OpenXR, and drawing both eyes at once |
-| **2. Mock HMD** | Unity's package for an app that believes in a headset | both eyes in one pass: **our 13 own shaders** must do that (they have the macros for it, never tried). One wrong one shows nothing in the right eye | the Quest's chip and Vulkan's multiview |
+| **2. Mock HMD** | Unity's package for an app that believes in a headset | both eyes in one pass: **our own shaders** must do that. One wrong one shows nothing in the right eye | the Quest's chip and Vulkan's multiview |
 | **3. OpenXR's mock runtime** | a part of the OpenXR package, for tests | that OpenXR starts with our settings, that the names of buttons and poses fit, going away and coming back | pictures |
 
-**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. For the stand-in the normal Windows game is enough: `unity-desktop.yml` plays four runs with it, which together show all 12 cases and the 4 emergencies. For 2 `unity-mock-hmd.yml` builds a player from a checkout prepared with `--mock`. **Mock HMD runs there** (first try, 2027-01-01): it draws both eyes in one pass (`SinglePassInstanced`), but on the processor a frame takes so long that a whole run does not fit into 25 minutes; so the world is drawn only for the pictures. Whether 3 runs there is **open**.
+**Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. For the stand-in the normal Windows game is enough: `unity-desktop.yml` plays four runs with it, which together show all 12 cases and the 4 emergencies. For 2 `unity-mock-hmd.yml` builds a player from a checkout prepared with `--mock`. **Mock HMD runs there** (2027-01-01) and draws both eyes in one pass (`SinglePassInstanced`). In 50 pictures in snow, ash and a thunderstorm each part of one eye had its twin in the other: sky, falling snow and ash, both films, plants, puddles, volcano and eruption, signs, hands, tools and boards. **Not seen in such a picture yet:** a lightning in the clouds and the darkening of the view (`XrShade`). On the processor a frame takes very long, so the world is drawn only for the pictures. Whether 3 runs there is **open**.
 If it does not, 1 still gives the pictures of every station, and the plan says what stays unproven. 1 also works without the packages, so it runs in the Linux player too, for quick tests without pictures, and with software Vulkan if that turns out to be easier.
 
 The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, of one colour or the same for both eyes, a target is out of reach, or a board covers the message or the target.
@@ -118,7 +118,7 @@ Step 1 comes first because most of what can stop the whole plan is in it. Steps 
 ## Risks
 
 - **On-tile curve, foveation, 72 pictures a second:** only the headset shows them. Until then everything heavy has a switch that the settings can turn off.
-- **Mock HMD is experimental** and may not fit 6000.7 or the software Direct3D. Nothing else depends on it.
+- **Mock HMD is experimental** and draws for Direct3D, not for the Quest's Vulkan (multiview). That both eyes are complete there does not prove it here, but the shaders use the same macros for both.
 - **Godot's first try finds something big** (scale, comfort, controls). The pure parts make values cheap to change; a new way of moving would cost steps 4 and 5.
 - **Unity version:** the package is the one Unity names for our Editor. No newer Editor during 4.1.
 
