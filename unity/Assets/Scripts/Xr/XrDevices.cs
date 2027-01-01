@@ -207,6 +207,9 @@ namespace HvGame.Game
         /// <summary>The sticks and buttons.</summary>
         public XrInput Input { get; set; }
 
+        /// <summary>How far before the eyes the hands are, metres.</summary>
+        public float ReachM { get; set; } = 0.35f;
+
         /// <summary>The player sets a new middle of the room.</summary>
         public bool Recentred { get; set; }
 
@@ -233,7 +236,7 @@ namespace HvGame.Game
         }
 
         /// <summary>
-        /// Both hands as a person holds them: 0.3 m below and 0.35 m before the eyes; the right one points at <paramref name="at"/>, the left one at
+        /// Both hands as a person holds them: 0.3 m below and <see cref="ReachM"/> before the eyes; the right one points at <paramref name="at"/>, the left one at
         /// <paramref name="leftAt"/>, both in the play space, or both straight ahead.
         /// </summary>
         public void Hold(Vector3? at = null, Vector3? leftAt = null)
@@ -243,7 +246,7 @@ namespace HvGame.Game
             var right = Vector3.Cross(Vector3.up, ahead);
             (Pose, Pose) Hand(float side, Vector3? to)
             {
-                var place = head.position + ahead * 0.35f + right * side + Vector3.down * 0.3f;
+                var place = head.position + ahead * ReachM + right * side + Vector3.down * 0.3f;
                 var turn = Quaternion.LookRotation(to is { } goal ? goal - place : ahead);
                 // The fist is turned up from the way it points, as OpenXR has the two poses of a Touch controller.
                 return (new Pose(place, turn * Quaternion.Euler(-60, 0, 0)), new Pose(place, turn));

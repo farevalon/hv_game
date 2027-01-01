@@ -126,7 +126,7 @@ namespace HvGame.Game
                 Recentre();
             }
             var head = _room.Head.transform.localPosition;
-            if (_track.Jumped(head.x, -head.z, Time.unscaledDeltaTime) || _moved)
+            if (_track.Jumped(head.x, -head.z, Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime) || _moved)
             {
                 PutOrigin(); // the feet stay where they are
             }

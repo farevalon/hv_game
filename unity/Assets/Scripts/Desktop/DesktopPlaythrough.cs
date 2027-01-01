@@ -23,7 +23,7 @@ namespace HvGame.Game
     /// same run. It is silent, never takes the pointer and stores no setting.
     /// </summary>
     [DefaultExecutionOrder(-200)] // before the game's own scripts: they see in this frame what the bot has done
-    public sealed class DesktopPlaythrough : MonoBehaviour
+    public sealed partial class DesktopPlaythrough : MonoBehaviour
     {
         /// <summary>The console line of a run played through.</summary>
         public const string PassedLine = "[Play] passed";
@@ -42,6 +42,7 @@ namespace HvGame.Game
         private string _folder = "";
         private TaskCompletionSource<bool> _frame = new TaskCompletionSource<bool>();
         private bool _done;
+        private Driver? _driver;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Create()
@@ -68,7 +69,8 @@ namespace HvGame.Game
 
         private async Task Run()
         {
-            var driver = new Driver(this);
+            var driver = HeadsetRun.Devices is { } headset ? new HeadsetDriver(this, headset) : new Driver(this);
+            _driver = driver;
             try
             {
                 Debug.Log(CameraPicture.CanDraw ? $"[Play] pictures: {_folder}" : "[Play] no pictures (no graphics card)");
@@ -95,10 +97,12 @@ namespace HvGame.Game
 
         private void Update()
         {
-            if (Time.realtimeSinceStartup > LimitSeconds)
+            var limit = HeadsetRun.Devices != null ? HeadsetLimitSeconds : LimitSeconds;
+            if (Time.realtimeSinceStartup > limit)
             {
-                Finish($"no report within {LimitSeconds:0} s");
+                Finish($"no report within {limit:0} s");
             }
+            _driver?.Tick();
             var frame = _frame;
             _frame = new TaskCompletionSource<bool>();
             frame.SetResult(true); // goes on with the bot, here and now
@@ -123,7 +127,7 @@ namespace HvGame.Game
         }
 
         /// <summary>The bot's hands and eyes in the running player.</summary>
-        private sealed class Driver : IPlayDriver
+        private class Driver : IPlayDriver
         {
             private readonly DesktopPlaythrough _owner;
             private readonly Keyboard _keyboard = InputSystem.AddDevice<Keyboard>("Playthrough keyboard");
@@ -161,17 +165,24 @@ namespace HvGame.Game
 
             public ViewMode View => Runner.View!.View;
 
-            public double? Stride => Runner.Worker != null ? Runner.Worker.Stride : null;
+            public virtual bool InHeadset => false;
+
+            /// <summary>Called at the start of every frame, before the bot goes on.</summary>
+            public virtual void Tick()
+            {
+            }
+
+            public virtual double? Stride => Runner.Worker != null ? Runner.Worker.Stride : null;
 
             public double FrameSeconds => 1 / FramesPerSecond;
 
-            private static GameRunner Runner => GameRunner.Current != null ? GameRunner.Current : throw new PlaythroughFailed("the run is not there");
+            protected static GameRunner Runner => GameRunner.Current != null ? GameRunner.Current : throw new PlaythroughFailed("the run is not there");
 
-            private static FirstPersonPlayer Player => Runner.Player != null ? Runner.Player : throw new PlaythroughFailed("the run has no player");
+            protected static FirstPersonPlayer Player => Runner.Player != null ? Runner.Player : throw new PlaythroughFailed("the run has no player");
 
-            private static DesktopUi? Ui => GameRunner.Current != null ? GameRunner.Current.Panels.Panels.OfType<DesktopUi>().FirstOrDefault() : null;
+            protected static DesktopUi? Ui => GameRunner.Current != null ? GameRunner.Current.Panels.Panels.OfType<DesktopUi>().FirstOrDefault() : null;
 
-            private static AimPanel Crosshair => Runner.Panels.Panels.OfType<AimPanel>().First();
+            protected static AimPanel Crosshair => Runner.Panels.Panels.OfType<AimPanel>().First();
 
             public bool IsFree(double x, double z) => Player.Mover!.IsFree(x, z);
 
@@ -184,7 +195,7 @@ namespace HvGame.Game
                 Player.Teleport((float)x, (float)z, Player.Yaw, Player.Pitch);
             }
 
-            public void Look(double yaw, double pitch)
+            public virtual void Look(double yaw, double pitch)
             {
                 var player = Player;
                 if (!player.InputEnabled)
@@ -205,7 +216,7 @@ namespace HvGame.Game
                 }
             }
 
-            public async Task Press(PlayKey key)
+            public virtual async Task Press(PlayKey key)
             {
                 Hold(key, true);
                 await Frames(2);
@@ -213,7 +224,7 @@ namespace HvGame.Game
                 await Frames(3);
             }
 
-            public void Hold(PlayKey key, bool down)
+            public virtual void Hold(PlayKey key, bool down)
             {
                 var name = KeyOf(key);
                 if (down)
@@ -257,15 +268,19 @@ namespace HvGame.Game
                     scroll.ScrollTo(target); // as a player with the wheel
                     await Frames(3);
                 }
-                var before = State();
+                await ClickOn(target);
+            }
+
+            /// <summary>Clicks <paramref name="target"/>, and presses it directly if that changes nothing.</summary>
+            protected async Task ClickOn(Button target)
+            {
+                var (before, name) = (State(), target.name);
                 var all = target.panel.visualTree.worldBound;
                 var at = target.worldBound.center;
-                var screen = new Vector2(at.x / all.width * Screen.width, (1 - at.y / all.height) * Screen.height);
                 var laidOut = all.width >= 1 && all.height >= 1; // without a graphics card the panels have no size
-                foreach (var down in laidOut ? new[] { false, true, false } : Array.Empty<bool>())
+                if (laidOut)
                 {
-                    InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen }.WithButton(MouseButton.Left, down));
-                    await Frames(2);
+                    await Point(at, all);
                 }
                 await Frames(3);
                 if (State() != before)
@@ -282,6 +297,17 @@ namespace HvGame.Game
                     target.SendEvent(press);
                 }
                 await Frames(5);
+            }
+
+            /// <summary>A click of the pointer at <paramref name="at"/> of the panels, which are as large as <paramref name="all"/>.</summary>
+            protected virtual async Task Point(Vector2 at, Rect all)
+            {
+                var screen = new Vector2(at.x / all.width * Screen.width, (1 - at.y / all.height) * Screen.height);
+                foreach (var down in new[] { false, true, false })
+                {
+                    InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen }.WithButton(MouseButton.Left, down));
+                    await Frames(2);
+                }
             }
 
             // What a click changes.
@@ -302,14 +328,11 @@ namespace HvGame.Game
 
             public Task<bool> AimAtScreen() => LookAtOne(m => m.What.Kind == AimKind.Screen, () => Crosshair.Aimed?.Kind == AimKind.Screen);
 
-            private async Task<bool> LookAtOne(Func<AimMarker, bool> of, Func<bool> found)
+            /// <summary>Turns to one of the bodies that <paramref name="of"/> accepts until <paramref name="found"/>.</summary>
+            protected virtual async Task<bool> LookAtOne(Func<AimMarker, bool> of, Func<bool> found)
             {
-                foreach (var body in FindObjectsByType<AimMarker>().Where(of).Select(m => m.GetComponent<Collider>()).ToList())
+                foreach (var body in Bodies(of))
                 {
-                    if (body == null || !body.enabled)
-                    {
-                        continue;
-                    }
                     var way = body.bounds.center - Player.Eye.transform.position;
                     var (x, z) = Player.Axes.Ground(way.x, way.z);
                     Look(PlayerMotion.YawTowards(x, z), Mathf.Atan2(-way.y, new Vector2(way.x, way.z).magnitude));
@@ -322,7 +345,11 @@ namespace HvGame.Game
                 return false;
             }
 
-            public async Task Shot(string name)
+            /// <summary>What can be aimed at, of the kind that <paramref name="of"/> accepts.</summary>
+            protected static List<Collider> Bodies(Func<AimMarker, bool> of) =>
+                FindObjectsByType<AimMarker>().Where(of).Select(m => m.GetComponent<Collider>()).Where(c => c != null && c.enabled).ToList();
+
+            public virtual async Task Shot(string name)
             {
                 if (!CameraPicture.CanDraw)
                 {

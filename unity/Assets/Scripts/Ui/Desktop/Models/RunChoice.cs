@@ -54,7 +54,7 @@ namespace HvGame.Game
 
         /// <summary>The game's options for a player, and those of the scripts, each written <c>--name</c> or <c>--name=value</c> (T-509).</summary>
         public static readonly IReadOnlyList<string> Options = new[] { "seed", "release", "weather", "order", "mood", "quality" },
-            ScriptOptions = new[] { "smoke", "shots", "pool-views", "playthrough", "benchmark", "off", "view", "from" };
+            ScriptOptions = new[] { "smoke", "shots", "pool-views", "playthrough", "headset", "benchmark", "off", "view", "from" };
 
         private static readonly string[] Others = { "--burst-", "--library-path" }; // of Unity's compiler, and of the Linux loader that can start a program
 

@@ -50,6 +50,8 @@ namespace HvGame.UnityUi.Tests
             /// <summary>Looks at the run at each picture.</summary>
             public Action<string, UiFlow>? Seen { get; init; }
 
+            public bool InHeadset => false;
+
             /// <summary>The aim ray meets nothing.</summary>
             public bool Blind { get; init; }
 

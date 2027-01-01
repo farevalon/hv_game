@@ -52,11 +52,24 @@ namespace HvGame.Game
         public static string? Save(RenderTexture target, string file)
         {
             var picture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            Copy(target, picture, 0);
+            return Save(picture, file);
+        }
+
+        /// <summary>Copies <paramref name="target"/> into <paramref name="picture"/>, <paramref name="x"/> pixels from its left edge.</summary>
+        public static void Copy(RenderTexture target, Texture2D picture, int x)
+        {
             var before = RenderTexture.active;
+            RenderTexture.active = target;
+            picture.ReadPixels(new Rect(0, 0, target.width, target.height), x, 0);
+            RenderTexture.active = before;
+        }
+
+        /// <summary>Saves and destroys <paramref name="picture"/>; returns null, or what went wrong.</summary>
+        public static string? Save(Texture2D picture, string file)
+        {
             try
             {
-                RenderTexture.active = target;
-                picture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
                 File.WriteAllBytes(file, picture.EncodeToPNG());
                 return null;
@@ -67,7 +80,6 @@ namespace HvGame.Game
             }
             finally
             {
-                RenderTexture.active = before;
                 UnityEngine.Object.Destroy(picture);
             }
         }

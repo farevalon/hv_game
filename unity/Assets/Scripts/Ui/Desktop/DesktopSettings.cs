@@ -50,7 +50,7 @@ namespace HvGame.Game
         public static ISettingsStore Store => _store ??= Headset.Is ? Comfort : ScriptedRun.Store(Args, new PlayerPrefsStore());
 
         /// <summary>The settings of a headset with the comfort of turning (<see cref="XrSettings"/>): there they are also <see cref="Store"/>.</summary>
-        public static XrSettings Comfort => _comfort ??= new XrSettings(new PlayerPrefsStore(XrSettings.Keys));
+        public static XrSettings Comfort => _comfort ??= new XrSettings(ScriptedRun.Store(Args, new PlayerPrefsStore(XrSettings.Keys)));
 
         private static XrSettings? _comfort;
 

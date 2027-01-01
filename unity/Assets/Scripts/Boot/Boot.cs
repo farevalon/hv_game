@@ -202,7 +202,7 @@ namespace HvGame.Game
             {
                 return Application.absoluteURL ?? "";
             }
-            return Headset.Is ? "?release=" : CommandLineQuery(Environment.GetCommandLineArgs()); // the headset draws from all cases, as version 3's
+            return Headset.Is && !DesktopApp.IsDesktop ? "?release=" : CommandLineQuery(Environment.GetCommandLineArgs()); // the headset draws from all cases, as version 3's
         }
 
         /// <summary>
