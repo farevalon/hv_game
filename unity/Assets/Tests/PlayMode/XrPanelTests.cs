@@ -22,8 +22,9 @@ namespace HvGame.Tests
     {
         private const float SmallestUnits = 14; // about one degree on every board (XrBoards)
 
-        // What only a desktop has. A letter alone may be a button of the controllers.
-        private static readonly Regex Desktop = new Regex(@"\b(?:Esc|F11|Shift|[Mm]ouse|[Ww]heel|[Cc]lick\w*|[Kk]eyboard|full screen|top right|1-[49])\b");
+        // What only a desktop has: its words, and its keys as a cap, in brackets, before a colon or after "press". The controllers have A, B, X and Y.
+        private static readonly Regex Desktop = new Regex(@"\b(?:Esc|F11|Shift|[Mm]ouse|[Ww]heel|[Cc]lick\w*|[Kk]eyboard|full screen|top right|1-[49])\b"
+            + @"|^[CEIMQTV]$|\([CEIMQTV]\)|(?<!\w)[CEIMQTV]:|\b[Pp]ress [CEIMQTV]\b|\b[CEIMQTV] or [A-Z]\b");
 
         private StandIn _devices;
         private XrRig _rig;
@@ -132,13 +133,21 @@ namespace HvGame.Tests
 
         private static List<TextElement> TextsOf(VisualElement root) => root.Query<TextElement>().ToList().Where(t => !string.IsNullOrEmpty(t.text) && Seen(t)).ToList();
 
+        private static void NoKeys(VisualElement root, string where)
+        {
+            foreach (var text in TextsOf(root))
+            {
+                Assert.IsFalse(Desktop.IsMatch(text.text), $"{where}: \"{text.text}\" speaks of a desktop");
+            }
+        }
+
         private static void Readable(VisualElement root, string where, float least = SmallestUnits)
         {
             var texts = TextsOf(root);
             Assert.Greater(texts.Count, 2, where);
+            NoKeys(root, where);
             foreach (var text in texts)
             {
-                Assert.IsFalse(Desktop.IsMatch(text.text), $"{where}: \"{text.text}\" speaks of a desktop");
                 Assert.GreaterOrEqual(text.resolvedStyle.fontSize, least - 0.01f, $"{where}: \"{text.text}\"");
             }
         }
@@ -152,6 +161,7 @@ namespace HvGame.Tests
             Assert.AreEqual(dialog != Dialog.None, screen.Dialogs.Visible);
             if (dialog == Dialog.None)
             {
+                NoKeys(_ui.Root, "in play");
                 return;
             }
             Assert.IsFalse(screen.View.Visible, "no message in front of a dialog");
@@ -239,9 +249,16 @@ namespace HvGame.Tests
 
             while (!game.Finished)
             {
-                CompleteUntil(game, () => game.Paused);
+                for (var i = 0; i < 60 && !game.Paused; i++) // step by step: the boards name what to press for each of them
+                {
+                    game.CompleteStep();
+                    yield return Frames(2);
+                    NoKeys(_ui.Root, $"{game.Kase?.Id} step {game.StepIndex}");
+                }
                 yield return Until(() => flow.Dialog == Dialog.Summary, "the summary", 5);
                 flow.ContinueSummary();
+                yield return Frames(2);
+                NoKeys(_ui.Root, $"{game.Kase?.Id}");
             }
             yield return Until(() => flow.Dialog == Dialog.Report, "the report", 10);
             yield return Frames(3);
@@ -271,6 +288,21 @@ namespace HvGame.Tests
             yield return Choose("pause-resume");
             IsOpen(Dialog.None);
         }
+
+        [TestCase("I or Esc to close")]
+        [TestCase("Close (I)")]
+        [TestCase("Q: next")]
+        [TestCase("IN HAND 1 · Q: next tool")]
+        [TestCase("E")]
+        [TestCase("press E or C")]
+        [TestCase("HAND EMPTY (1-9 / wheel / Q)")]
+        public void TheTestKnowsTheKeysOfADesktop(string text) => Assert.IsTrue(Desktop.IsMatch(text));
+
+        [TestCase("Close (X)")]
+        [TestCase("A: next")]
+        [TestCase("Task: 24 kV, L1")]
+        [TestCase("X or B to close")]
+        public void TheTestLeavesTheControllersButtons(string text) => Assert.IsFalse(Desktop.IsMatch(text));
 
         [UnityTest]
         public IEnumerator TheSeedIsTypedWithTheHand()
