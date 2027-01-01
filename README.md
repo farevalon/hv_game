@@ -41,6 +41,21 @@ costs points, and entering a live working zone electrocutes you (lightning arc, 
 > Training aid only. It uses simplified, conservative values and does not replace site rules, the standards
 > (EN 50110-1, DGUV V3, EN 61936-1) or instruction by a qualified person.
 
+## Downloads
+
+| Engine | Desktop | VR: Meta Quest 3 |
+|---|---|---|
+| **Godot** | [Version 3.3.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v3.3.1/HV-Safety-Trainer-3.3.1-Godot-Windows.zip) (92 MB).<br>Needs a PC with 64-bit Windows | [Test build 4](https://github.com/farevalon/hv_game/raw/main/builds/v3.1.0-test4/HV-Safety-Trainer-VR-Quest3-test4.zip) (53 MB).<br>Never tried on a real headset yet. Needs a Meta Quest 3, a USB-C cable and a computer to install it |
+| **Unity** | [Version 4.0.1 for Windows](https://github.com/farevalon/hv_game/raw/main/builds/v4.0.1/HV-Safety-Trainer-4.0.1-Unity-Windows.zip) (48 MB).<br>Needs a PC with 64-bit Windows | planned |
+| **Unreal** | Version 5.0.0 for Linux: private, no download | planned |
+
+The links work without a GitHub account. Unzip the whole file (right-click, *Extract All*), then double-click **Play HV Safety Trainer**. Nothing is installed, and the game sends nothing. The VR zip is different: open **1 READ FIRST** in it before anything else.
+The programs are not signed: if Windows shows "Windows protected your PC" and the file came from a link in this table, click **More info**, then **Run anyway**.
+
+**Godot 3.3.0 and older can freeze** on the way to a station, most often in extreme heat. Please use 3.3.1. Machines at GitHub have played 3.3.1 and 4.0.1 on Windows to the report; no person has tried them there yet.
+
+Linux builds, keys and known limits: [user guide](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-desktop). In the browser nothing has to be downloaded: see **Play** above.
+
 ## For non-developers (short version)
 
 1. Open the **Play** link above in Chrome, Edge or Firefox on a computer. Nothing needs installing.
@@ -84,7 +99,7 @@ answer), **I** inventory, **1–9**, the wheel or **Q** choose the tool in hand,
 person (third by default), **M** sound, **Esc** pause. See [Version 2 (Unity slice)](https://farevalon.github.io/hv_game/user-guide/#version-2-unity-slice)
 in the user guide.
 
-**Version 3.3.0 (Godot desktop: weather with its sounds, an active thunderstorm, a volcano, snow on the equipment, the worker's mood, free choice of the station and the heat picture).** On Windows, clone the repository and double-click `builds/v3.3.0/Play HV Safety Trainer v3.cmd`. A desktop program for Windows and Linux with all 12 cases and four
+**Version 3.3.1 (Godot desktop: weather with its sounds, an active thunderstorm, a volcano, snow on the equipment, the worker's mood, free choice of the station and the heat picture).** Windows: see [Downloads](#downloads). A desktop program for Windows and Linux with all 12 cases and four
 emergencies; five stations and one emergency are drawn per run, by default from the six cases of release v2.0. For Linux, sign in to GitHub and
 open the newest green run of the
 [Godot workflow on `main`](https://github.com/farevalon/hv_game/actions/workflows/godot.yml?query=branch%3Amain).
@@ -92,9 +107,9 @@ Download the artifact **godot-windows** or **godot-linux** (kept 30 days), unzip
 Ubuntu 22.04 or newer after `chmod +x`, `HvGame.x86_64`. Steps, controls and what is still missing:
 [Version 3 (Godot, desktop)](https://farevalon.github.io/hv_game/user-guide/#version-3-godot-desktop).
 
-**Version 4.0.0 (Unity desktop: the same game as 3.3.0, made with Unity).**
+**Version 4.0.1 (Unity desktop: the same game as 3.3.1, made with Unity).**
 
-- **Windows:** clone the repository and double-click `builds/v4.0.0/Play HV Safety Trainer v4.cmd`.
+- **Windows:** see [Downloads](#downloads).
 - **Linux** (Ubuntu 22.04 or newer): sign in to GitHub, open the newest green run of the [Unity desktop workflow on `main`](https://github.com/farevalon/hv_game/actions/workflows/unity-desktop.yml?query=branch%3Amain) (files are kept 7 days), download **unity-linux**, unzip it, unpack `hv-safety-trainer-linux.tar.gz` with `tar -xzf` and start `hv-safety-trainer/HvSafetyTrainer.x86_64`.
 
 More: [Version 4 (Unity, desktop)](https://farevalon.github.io/hv_game/user-guide/#version-4-unity-desktop).

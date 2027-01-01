@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows, test build 4 for the Quest 3 (T-547) ([#122](https://github.com/farevalon/hv_game/pull/122))
+
+- Both corrected desktop games are finished and frozen. Each is **one zip file**, downloaded with one click and without a GitHub account: a table in the README and on the page
+  [Versions](https://farevalon.github.io/hv_game/versions/#downloads) shows engine, version, platform, size and what one needs.
+- Godot 3.3.0 and older can freeze on the way to a station: please use 3.3.1.
+- The app for the Meta Quest 3 is there as **test build 4**, one zip file with instructions for Windows and a check sheet. It has never been tried on a real headset yet. Test build 1 is out of date and can freeze: please do not use it any more.
+- A test checks that every link in the table is a file in the repository, that its size is right and that the zip files are complete.
+
+**Claude Code usage:** not measured separately; part of the work on 2026-12-31. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Godot VR: play the Quest view on a Linux PC, without a headset (T-540) ([#121](https://github.com/farevalon/hv_game/pull/121))
 
 - The headset's view can now be played in a window. The mouse looks and points, the keys walk and press the controllers' buttons; most keys are those of the desktop game. A narrow window beside the picture lists them.
@@ -67,7 +77,7 @@ For the project:
 - No painted mouth on the back of the neck any more, on the worker and on the casualty (T-480).
 - The lines of the task panel stay where they are when you reach a station. A line that gets longer, as after an unsuitable item, moves them once and not back. The pictures of the needed items now stand above the words "Needs: ..." (T-518). The panel above the hand in the VR app does the same.
 - The smoke over the kiosk's panel is soft, not dark squares (T-528).
-- The frozen builds up to 3.3.0 keep these faults, the freeze too; a build of 3.3.1 comes with its release.
+- The frozen builds up to 3.3.0 keep these faults, the freeze too; 3.3.1 is [a download of its own](https://farevalon.github.io/hv_game/versions/#downloads).
 
 **Claude Code usage:** not measured separately. **App LLM usage:** none (the game makes no LLM calls).
 

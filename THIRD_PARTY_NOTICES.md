@@ -46,16 +46,16 @@ Python packages for the tools and the version 1.1 server are fetched from PyPI (
 
 | Part | Where | Terms |
 |---|---|---|
-| Unity Runtime 6000.7.1f1, © Unity Technologies | `builds/v2.0.0/game` (WebGL), `builds/v4.0.0/game` (Windows) and the desktop players of version 4 (CI artifacts), which also hold the Mono runtime that Unity ships | [Unity Editor Software Terms](https://unity.com/legal/editor-terms-of-service/software), section 2.2: may be distributed only as part of a project. The Editor may not be redistributed. The licences of the third-party code inside the runtime: **not verified** |
-| Godot 4.8, © Godot Engine contributors, Juan Linietsky, Ariel Manzur | version 3 (CI artifacts) | [MIT](https://github.com/godotengine/godot/blob/master/LICENSE.txt); parts of others: Godot's [COPYRIGHT.txt](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt) |
+| Unity Runtime 6000.7.1f1, © Unity Technologies | `builds/v2.0.0/game` (WebGL), `builds/v4.0.0/game` and the zip in `builds/v4.0.1` (Windows) and the desktop players of version 4 (CI artifacts), which also hold the Mono runtime that Unity ships | [Unity Editor Software Terms](https://unity.com/legal/editor-terms-of-service/software), section 2.2: may be distributed only as part of a project. The Editor may not be redistributed. The licences of the third-party code inside the runtime: **not verified** |
+| Godot 4.8, © Godot Engine contributors, Juan Linietsky, Ariel Manzur | version 3 (`builds/v3.*` and CI artifacts) | [MIT](https://github.com/godotengine/godot/blob/master/LICENSE.txt); parts of others: Godot's [COPYRIGHT.txt](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt) |
 | .NET runtime, © .NET Foundation and contributors | version 3 | [MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) |
-| [Godot OpenXR vendors plugin](https://github.com/GodotVR/godot_openxr_vendors), © Godot XR contributors | version 3.1 (VR app, CI artifacts and `builds/v3.1.0-test1/`) | [MIT](https://github.com/GodotVR/godot_openxr_vendors/blob/master/LICENSE) |
+| [Godot OpenXR vendors plugin](https://github.com/GodotVR/godot_openxr_vendors), © Godot XR contributors | version 3.1 (VR app, CI artifacts, `builds/v3.1.0-test1/` and `builds/v3.1.0-test4/`) | [MIT](https://github.com/GodotVR/godot_openxr_vendors/blob/master/LICENSE) |
 | [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK), © The Khronos Group Inc. | version 3.1 (VR app) | [Apache-2.0](https://github.com/KhronosGroup/OpenXR-SDK/blob/main/LICENSE) |
 
 The versions made with Unity: *HV Safety Trainer was made with Unity®. Unity is a trademark or registered trademark of Unity Technologies.
 Copyright © 2005-2026 Unity Technologies. All rights reserved.*
 
-The frozen builds carry the licence texts in their folder `licences`. For Unity, section 2.2 of its terms wants recipients bound by terms that protect Unity as its
+The frozen builds carry the licence texts in their folder `licences` (3.3.1 and 4.0.1: inside the zip file). For Unity, section 2.2 of its terms wants recipients bound by terms that protect Unity as its
 own do: `builds/v4.0.0/licences/README.txt` states them. Nobody with legal training has checked whether that is enough.
 
 ## Letters

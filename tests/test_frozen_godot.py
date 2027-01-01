@@ -1,4 +1,6 @@
-"""The frozen Windows builds of version 3 are complete and can be stored on GitHub."""
+"""The frozen Windows builds of version 3 that are folders are complete and can be stored on GitHub.
+
+The later ones are zip files: tests/test_downloads.py."""
 
 from pathlib import Path
 
