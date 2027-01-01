@@ -43,7 +43,8 @@ def test_the_editor_part_needs_the_package():
     assert asmdef["defineConstraints"] == ["HVGAME_OPENXR"]
     (define,) = asmdef["versionDefines"]
     assert (define["name"], define["expression"]) == ("com.unity.xr.openxr", quest.PACKAGES["com.unity.xr.openxr"])
-    others = [f for f in (UNITY / "Assets").rglob("*.cs") if EDITOR not in f.parents]
+    only_there = (EDITOR, EDITOR.parent / "Mock")  # each needs its package, and compiles only with it
+    others = [f for f in (UNITY / "Assets").rglob("*.cs") if not set(only_there) & set(f.parents)]
     assert not [f.name for f in others if re.search(r"^using .*XR\.(OpenXR|Management)", f.read_text("utf-8"), re.M)]
 
 
@@ -79,10 +80,23 @@ def test_prepare_writes_both_files(tmp_path):
     assert "Android: 2" in (tmp_path / "ProjectSettings/QualitySettings.asset").read_text(encoding="utf-8")
 
 
+def test_the_mock_headset_is_only_for_pictures(tmp_path):
+    (tmp_path / "Packages").mkdir()
+    (tmp_path / "Packages/manifest.json").write_text(MANIFEST, encoding="utf-8")
+    assert quest.prepare(tmp_path, mock=True) == quest.OK
+    after = json.loads((tmp_path / "Packages/manifest.json").read_text(encoding="utf-8"))["dependencies"]
+    assert after == json.loads(MANIFEST)["dependencies"] | quest.MOCK_PACKAGES
+    assert not any("mock" in name for name in quest.PACKAGES)
+    asmdef = json.loads((EDITOR.parent / "Mock" / "HvGame.Mock.Editor.asmdef").read_text(encoding="utf-8"))
+    assert asmdef["defineConstraints"] == ["HVGAME_MOCK_HMD"] and asmdef["includePlatforms"] == ["Editor"]
+    (define,) = asmdef["versionDefines"]
+    assert (define["name"], define["expression"]) == ("com.unity.xr.mock-hmd", quest.MOCK_PACKAGES[define["name"]])
+
+
 def test_the_packages_are_named_in_the_notices():
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     brought = ("com.unity.xr.core-utils", "com.unity.xr.legacyinputhelpers")
-    for package in (*quest.PACKAGES, *brought):
+    for package in (*quest.PACKAGES, *quest.MOCK_PACKAGES, *brought):
         assert f"`{package}`" in notices, package
 
 

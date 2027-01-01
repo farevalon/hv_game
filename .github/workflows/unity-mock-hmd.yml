@@ -1,0 +1,142 @@
+name: Unity Mock HMD
+
+# Pictures of the headset's version 4.1 with both eyes drawn in one pass, as the Quest 3 does it (T-550, docs/unity-v4-vr.md). Every shader of ours must take part in
+# that, and one that forgets it leaves the right eye without something. Unity's experimental package Mock HMD pretends to be the headset; it comes in
+# here only (scripts/unity_quest.py prepare --mock), and nobody is given this player. Its own workflow, as it needs one more build.
+
+on:
+  push:
+    branches: [feature/unity-vr] # until this file is on main: only then can it be started by hand
+    paths:
+      - "unity/Assets/Shaders/**"
+      - "unity/Assets/Editor/Mock/**"
+      - ".github/workflows/unity-mock-hmd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-mock-hmd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.7.1f1-windows-mono-4.0.0
+
+jobs:
+  unity-mock-build:
+    name: unity-mock-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space (the editor image is about 6 GB packed)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: LFS object list
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore the LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Fetch LFS objects
+        run: git lfs pull
+
+      - name: Check the Unity secrets are set (never prints them)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Unity secrets not set:$missing (see docs/unity-ci.md)"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Export the pool to StreamingAssets/cases.json
+        run: uv run hv-game export --unity
+
+      - name: The mock headset's package, in this checkout only
+        run: uv run python scripts/unity_quest.py prepare --mock
+
+      - name: Restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-mock-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'unity/ProjectSettings/**', 'rules/HvGame.Rules/**') }}
+          restore-keys: |
+            library-mock-
+            library-desktop-
+
+      - name: Windows build with the mock headset (HvGame.Editor.Mock.MockBuild.Windows)
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.85 # pinned game-ci/cli release, so runs are reproducible
+          targetPlatform: StandaloneWindows64
+          projectPath: unity
+          customImage: ${{ env.UNITY_IMAGE }}
+          buildMethod: HvGame.Editor.Mock.MockBuild.Windows # writes unity/Builds/Mock, exits 1 on a failed build
+          versioning: None # no git-derived version: the semantic default refuses the CI checkout as 'dirty'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unity-mock-player # for the next job only
+          path: unity/Builds/Mock
+          retention-days: 1
+          if-no-files-found: error
+
+  both-eyes:
+    name: both-eyes (${{ matrix.weather }})
+    needs: unity-mock-build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # the shaders of the ground, the snow, the ash, the storm and the sky
+          - { weather: thunderstorm, seed: 6 }
+          - { weather: snow, seed: 7 }
+          - { weather: volcanic_ash, seed: 3 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-mock-player
+          path: unity-mock
+      - name: Play-through with both eyes in one pass
+        run: uv run python scripts/unity.py playthrough unity-mock/HvSafetyTrainer.exe --both-eyes --shots both-eyes --seed ${{ matrix.seed }} --release= --weather ${{ matrix.weather }} --order guided
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-both-eyes-${{ matrix.weather }}
+          path: both-eyes
+          retention-days: 7
+          if-no-files-found: warn

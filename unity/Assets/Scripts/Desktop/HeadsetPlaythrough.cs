@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.XR;
 
 namespace HvGame.Game
 {
@@ -74,6 +75,9 @@ namespace HvGame.Game
 
             private static XrScreen? Boards => Rig is { } rig ? rig.Screen : FindAnyObjectByType<XrLobby>() is { } lobby ? lobby.Screen : null;
 
+            // The player of unity-mock-hmd.yml: a device draws both eyes in one pass, as the headset's app does.
+            private static bool Device => XRSettings.isDeviceActive;
+
             /// <summary>The head and the hands for this frame. The room may have turned or moved since the last one; what is looked at has not.</summary>
             public override void Tick()
             {
@@ -81,8 +85,11 @@ namespace HvGame.Game
                 {
                     return;
                 }
-                _mask ??= room.Head.cullingMask;
-                room.Head.cullingMask = 0; // the window is not looked at: only the pictures are drawn
+                if (!Device) // the window is not looked at: only the pictures are drawn
+                {
+                    _mask ??= room.Head.cullingMask;
+                    room.Head.cullingMask = 0;
+                }
                 var space = Quaternion.Inverse(room.transform.rotation);
                 var look = _turned ? space * Quaternion.Euler(_pitch, _yaw, 0) : Quaternion.identity; // on the start screen: straight ahead
                 if (_walks)
@@ -219,6 +226,11 @@ namespace HvGame.Game
                     Debug.Log($"[Play] picture {name}.png: nobody is there");
                     return;
                 }
+                if (Device)
+                {
+                    await BothEyes(name);
+                    return;
+                }
                 var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
                 var problem = heat != null && !heat.DrawPanelNow() ? "the renderer cannot draw the thermographic camera's picture" : null;
                 await Frames(1); // the panels' picture with it
@@ -230,6 +242,36 @@ namespace HvGame.Game
                 {
                     Debug.Log($"[Play] picture {name}.png: {problem}");
                 }
+            }
+
+            // What the device drew, side by side in the window. A shader that forgets the second eye leaves its half of the picture without something.
+            private async Task BothEyes(string name)
+            {
+                var displays = new List<XRDisplaySubsystem>();
+                SubsystemManager.GetSubsystems(displays);
+                foreach (var display in displays)
+                {
+                    display.SetPreferredMirrorBlitMode(XRMirrorViewBlitMode.SideBySide);
+                }
+                await Frames(3);
+                var drawn = new TaskCompletionSource<Texture2D>();
+                _play.StartCoroutine(AtTheEnd(drawn));
+                while (!drawn.Task.IsCompleted)
+                {
+                    await Frames(1);
+                }
+                var picture = drawn.Task.Result;
+                var (pixels, width, height) = (picture.GetPixels32(), picture.width, picture.height);
+                var apart = EyesApart.Most(width, height, (x, y) => pixels[y * width + x].g / 255.0);
+                var problem = CameraPicture.Save(picture, Path.Combine(_play._folder, $"{name}.png"));
+                Debug.Log(problem ?? FormattableString.Invariant(
+                    $"[Play] eyes {name}.png {width}x{height} {XRSettings.stereoRenderingMode}: {apart.Difference:0.000} apart at ({apart.X}, {apart.Y}), mean {apart.Mean:0.000}"));
+            }
+
+            private static System.Collections.IEnumerator AtTheEnd(TaskCompletionSource<Texture2D> drawn)
+            {
+                yield return new WaitForEndOfFrame();
+                drawn.SetResult(ScreenCapture.CaptureScreenshotAsTexture());
             }
 
             private string? Save(Camera head, IReadOnlyList<float> eyes, int size, float fov, string name)

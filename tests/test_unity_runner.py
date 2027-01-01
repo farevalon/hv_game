@@ -458,6 +458,22 @@ def test_playthrough_in_the_headset(bot, tmp_path, capsys):
     assert 'Option = "--headset"' in node
 
 
+def test_the_pictures_for_both_eyes(tmp_path):
+    line = "[Play] eyes {} 1600x800 {}: {} apart at (3, 2), mean {}\n"
+    header = struct.pack(">I4sII", 13, b"IHDR", 1600, 800)
+    for name in unity.PLAY_SHOTS:
+        (tmp_path / name).write_bytes(b"\x89PNG\r\n\x1a\n" + header)
+    good = "".join(line.format(name, "SinglePassInstanced", "0.031", "0.412") for name in unity.PLAY_SHOTS)
+    assert unity.check_eyes(good, tmp_path) == []
+    assert "no headset" in unity.check_eyes("", tmp_path)[0]
+    assert unity.check_eyes(good.replace("SinglePassInstanced", "MultiPass", 1), tmp_path) != []
+    assert unity.check_eyes(good.replace("0.031", "0.300", 1), tmp_path) != []
+    assert unity.check_eyes(good.replace("0.412", "0.001", 1), tmp_path) != []
+    assert unity.check_eyes(good.split("\n", 1)[1], tmp_path) == [f"{unity.PLAY_SHOTS[0]}: no picture"]
+    command = unity.playthrough_command(["game"], tmp_path / "log", tmp_path, 1, "", headset=True, both_eyes=True)
+    assert "-batchmode" not in command and "--headset" in command
+
+
 @pytest.mark.parametrize("passed", ["[Smoke] passed", "[Shots] passed", "[Play] passed"])
 def test_an_error_the_game_logs_fails_every_scripted_run(tmp_path, passed):
     # Unity writes the text of Debug.LogError as it is; ScriptedErrors.cs repeats it with the prefix.
@@ -535,9 +551,9 @@ def test_main_playthrough(monkeypatch, tmp_path):
     assert unity.main(["playthrough", "p", "--headset"], {}) == unity.OK
     player = [str(Path("p").resolve())]
     assert calls == [
-        (player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S, False),
-        (player, None, 42, "v2.0", 5, False),
-        (player, None, 42, "v2.0", unity.DEFAULT_HEADSET_TIMEOUT_S, True),
+        (player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S, False, False),
+        (player, None, 42, "v2.0", 5, False, False),
+        (player, None, 42, "v2.0", unity.DEFAULT_HEADSET_TIMEOUT_S, True, False),
     ]
 
 
