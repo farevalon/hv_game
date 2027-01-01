@@ -71,7 +71,8 @@ namespace HvGame.Editor
             return BuildPlayer("WebGL", BuildTarget.WebGL, BuildTargetGroup.WebGL, OutputPath, OutputPath);
         }
 
-        private static BuildReport BuildDesktop(string name, BuildTarget target, string player)
+        /// <summary>Builds a desktop player with the settings of version 4 into <paramref name="player"/>'s folder. Also for the pictures with a mock headset (Editor/Mock).</summary>
+        public static BuildReport BuildDesktop(string name, BuildTarget target, string player)
         {
             ApplyDesktopSettings();
             var folder = Path.GetDirectoryName(player);

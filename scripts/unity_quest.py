@@ -38,6 +38,12 @@ PACKAGES = {
 }
 """What the headset's app needs (docs/unity-v4-vr.md, Packages); both bring further ones of Unity's."""
 
+MOCK_PACKAGES = {
+    "com.unity.xr.management": "4.6.1",
+    "com.unity.xr.mock-hmd": "1.5.0-exp.3",
+}
+"""What a Windows player needs to believe in a headset: only for pictures on GitHub, never in the app."""
+
 PACKAGE = "hvgame.safetytrainer.vr.unity"
 LABEL = "HV Safety Trainer VR (Unity)"
 DEVICES = "quest3"
@@ -50,9 +56,9 @@ LIBRARIES = ("libunity.so", "libil2cpp.so", "libopenxr_loader.so", "libUnityOpen
 DATA = ("cases.json", "scene.json")
 """StreamingAssets, in the package's folder ``assets/``."""
 OWN_PERMISSION = f"{PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-# Khronos' OpenXR loader brings them: without them the app may not ask the headset for its runtime. Nobody is asked.
-LOADER_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
 """Android's own library adds this one, which the app gives to itself; the player is never asked."""
+LOADER_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
+"""Khronos' OpenXR loader brings these: the app may ask the headset for its runtime; the player is never asked."""
 MAX_MB = 250.0
 """Budget of the package, in MB of 1,000,000 bytes, as Godot's."""
 
@@ -87,8 +93,14 @@ def levels_for_android(quality: str) -> str:
     return re.sub(r"(?m)^    Android: 0$", f"    Android: {medium}", head + "".join(levels))
 
 
-def prepare(unity: Path = UNITY) -> int:
-    """Make the project in ``unity`` the Quest one."""
+def prepare(unity: Path = UNITY, mock: bool = False) -> int:
+    """Make the project in ``unity`` the Quest one, or with ``mock`` the one for pictures with a mock headset."""
+    if mock:
+        manifest = unity / "Packages" / "manifest.json"
+        packages = add_packages(manifest.read_text(encoding="utf-8"), MOCK_PACKAGES)
+        manifest.write_text(packages, encoding="utf-8", newline="\n")
+        print(f"unity quest: {', '.join(f'{name} {version}' for name, version in MOCK_PACKAGES.items())}; for pictures")
+        return OK
     manifest, quality = unity / "Packages" / "manifest.json", unity / "ProjectSettings" / "QualitySettings.asset"
     packages = add_packages(manifest.read_text(encoding="utf-8"), PACKAGES)
     levels = levels_for_android(quality.read_text(encoding="utf-8"))
@@ -186,13 +198,14 @@ def main(argv: list[str] | None = None) -> int:
     """Run a command; returns the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("prepare", help="make this checkout the Quest project")
+    make = commands.add_parser("prepare", help="make this checkout the Quest project")
+    make.add_argument("--mock", action="store_true", help="instead the one for pictures with a mock headset")
     check = commands.add_parser("check-apk", help="check a built package")
     check.add_argument("apk", type=Path)
     check.add_argument("--aapt2", required=True, help="aapt2 of the Android SDK")
     args = parser.parse_args(argv)
     try:
-        return prepare() if args.command == "prepare" else check_apk(args.apk, args.aapt2)
+        return prepare(mock=args.mock) if args.command == "prepare" else check_apk(args.apk, args.aapt2)
     except QuestError as error:
         print(f"unity quest: FAILED: {error}", file=sys.stderr)
         return FAILED

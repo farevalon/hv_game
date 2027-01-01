@@ -443,6 +443,37 @@ def test_playthrough_checks_the_pictures(bot, tmp_path, capsys):
     assert "07-task-panel.png: missing" in capsys.readouterr().err
 
 
+def test_playthrough_in_the_headset(bot, tmp_path, capsys):
+    """T-550: the same checks for the run that ``--headset`` plays, with the pictures of both eyes and of the middle."""
+    command = unity.playthrough_command(["game"], tmp_path / "log", None, 7, "", headset=True)
+    assert command[-1] == "--headset" and "--headset" not in unity.playthrough_command(["game"], tmp_path, None, 7, "")
+    problem = "no '[Play] in the headset' line: the game at a screen was played"
+    assert unity.check_playthrough(CLICKED, None, 42, "v2.0", headset=True) == [problem]
+    assert unity.check_playthrough(CLICKED + "[Play] in the headset\n", None, 42, "v2.0", headset=True) == []
+    assert unity.play_shot_size("01-start.png", headset=False) == unity.PLAY_SHOT_SIZE
+    node = (SCRIPTS.parent / "unity/Assets/Scripts/Desktop/HeadsetPlaythrough.cs").read_text(encoding="utf-8")
+    both, near = unity.play_shot_size("at-C01.png", headset=True), unity.play_shot_size("at-C01-near.png", headset=True)
+    assert both[0] == 2 * both[1] and f"EyePixels = {both[1]}," in node
+    assert near[0] == near[1] and f"NearPixels = {near[0]}," in node
+    assert 'Option = "--headset"' in node
+
+
+def test_the_pictures_for_both_eyes(tmp_path):
+    line = "[Play] eyes {} 1600x800 {}: {} apart at (3, 2), mean {}\n"
+    header = struct.pack(">I4sII", 13, b"IHDR", 1600, 800)
+    for name in unity.PLAY_SHOTS:
+        (tmp_path / name).write_bytes(b"\x89PNG\r\n\x1a\n" + header)
+    good = "".join(line.format(name, "SinglePassInstanced", "0.031", "0.412") for name in unity.PLAY_SHOTS)
+    assert unity.check_eyes(good, tmp_path) == []
+    assert "no headset" in unity.check_eyes("", tmp_path)[0]
+    assert unity.check_eyes(good.replace("SinglePassInstanced", "MultiPass", 1), tmp_path) != []
+    assert unity.check_eyes(good.replace("0.031", "0.300", 1), tmp_path) != []
+    assert unity.check_eyes(good.replace("0.412", "0.001", 1), tmp_path) != []
+    assert unity.check_eyes(good.split("\n", 1)[1], tmp_path) == [f"{unity.PLAY_SHOTS[0]}: no picture"]
+    command = unity.playthrough_command(["game"], tmp_path / "log", tmp_path, 1, "", headset=True, both_eyes=True)
+    assert "-batchmode" not in command and "--headset" in command
+
+
 @pytest.mark.parametrize("passed", ["[Smoke] passed", "[Shots] passed", "[Play] passed"])
 def test_an_error_the_game_logs_fails_every_scripted_run(tmp_path, passed):
     # Unity writes the text of Debug.LogError as it is; ScriptedErrors.cs repeats it with the prefix.
@@ -517,8 +548,13 @@ def test_main_playthrough(monkeypatch, tmp_path):
     monkeypatch.setattr(unity, "command_playthrough", lambda *args: calls.append(args) or unity.OK)
     assert unity.main(["playthrough", "p", "--seed", "7", "--release=", "--shots", str(tmp_path)], {}) == unity.OK
     assert unity.main(["playthrough", "p"], {"HVGAME_UNITY_PLAY_S": "5"}) == unity.OK
+    assert unity.main(["playthrough", "p", "--headset"], {}) == unity.OK
     player = [str(Path("p").resolve())]
-    assert calls == [(player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S), (player, None, 42, "v2.0", 5)]
+    assert calls == [
+        (player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S, False, False),
+        (player, None, 42, "v2.0", 5, False, False),
+        (player, None, 42, "v2.0", unity.DEFAULT_HEADSET_TIMEOUT_S, True, False),
+    ]
 
 
 def test_weather_and_order_reach_the_player(monkeypatch, tmp_path):

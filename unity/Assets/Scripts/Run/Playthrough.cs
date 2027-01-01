@@ -65,6 +65,9 @@ namespace HvGame.Game
         /// <summary>First or third person.</summary>
         ViewMode View { get; }
 
+        /// <summary>The player stands in a headset (T-550; not in version 3): always first person, and no worker walks beside the camera.</summary>
+        bool InHeadset { get; }
+
         /// <summary>How far the drawn left foot is ahead of the right one, metres, or null while the worker is not drawn walking.</summary>
         double? Stride { get; }
 
@@ -184,9 +187,16 @@ namespace HvGame.Game
             _d.Log("[Play] started");
             _d.Log($"[Play] conditions: {(_game.Weather != null ? $"weather {_game.Weather.Id}" : "no weather")}, {(_game.FreeOrder ? "free choice" : "guided route")}");
 
-            await _d.Press(PlayKey.View);
-            Require(_d.View == ViewMode.First, "V did not switch to first person");
-            _d.Log("[Play] first person (V)");
+            if (_d.InHeadset)
+            {
+                _d.Log("[Play] in the headset, without one");
+            }
+            else
+            {
+                await _d.Press(PlayKey.View);
+                Require(_d.View == ViewMode.First, "V did not switch to first person");
+                _d.Log("[Play] first person (V)");
+            }
 
             var first = _game.Stations[0].Approach;
             var from = _d.Feet;
@@ -196,17 +206,10 @@ namespace HvGame.Game
             _d.Log(Inv($"[Play] walked {Walked:0.00} m in {WalkSeconds:0.0} s with W held, from ({from.X:0.00}, {from.Z:0.00}) to ({to.X:0.00}, {to.Z:0.00})"));
             await _d.Shot("02-walk");
 
-            // T-483: back in third person he walks and does not glide.
-            await _d.Press(PlayKey.View);
-            Require(_d.View == ViewMode.Third, "V did not switch to third person");
-            var before = _d.Feet;
-            await Walk(from, StepsSeconds, stopAtStation: false); // back to where he came from: this way is free
-            var (gone, swing) = (Math.Sqrt(Math.Pow(_d.Feet.X - before.X, 2) + Math.Pow(_d.Feet.Z - before.Z, 2)), Math.Max(0, _ahead.Most - _ahead.Least));
-            Require(gone > LeastGoneM, Inv($"W walked only {gone:0.00} m in third person"));
-            Require(swing > WorkerBlend.LeastSwingM, Inv($"the worker glides: {gone:0.00} m without a step, his feet move {swing:0.00} m past each other"));
-            _d.Log(Inv($"[Play] steps: {gone:0.00} m in third person, the feet move {swing:0.00} m past each other"));
-            await _d.Press(PlayKey.View);
-            Require(_d.View == ViewMode.First, "V did not switch back to first person");
+            if (!_d.InHeadset)
+            {
+                await WalkInThirdPerson(from);
+            }
             await Walk(first, ReachSeconds, stopAtStation: true);
             if (AtStation())
             {
@@ -254,6 +257,21 @@ namespace HvGame.Game
                 $"{report.Completed} of {_game.Cases.Count} done, lives {report.Lives}/{report.MaxLives}, outages {report.Outages}, " +
                 $"game over {report.GameOver}, time up {report.TimeUp}");
             return report;
+        }
+
+        // T-483: back in third person he walks and does not glide.
+        private async Task WalkInThirdPerson(FloorPoint from)
+        {
+            await _d.Press(PlayKey.View);
+            Require(_d.View == ViewMode.Third, "V did not switch to third person");
+            var before = _d.Feet;
+            await Walk(from, StepsSeconds, stopAtStation: false); // back to where he came from: this way is free
+            var (gone, swing) = (Math.Sqrt(Math.Pow(_d.Feet.X - before.X, 2) + Math.Pow(_d.Feet.Z - before.Z, 2)), Math.Max(0, _ahead.Most - _ahead.Least));
+            Require(gone > LeastGoneM, Inv($"W walked only {gone:0.00} m in third person"));
+            Require(swing > WorkerBlend.LeastSwingM, Inv($"the worker glides: {gone:0.00} m without a step, his feet move {swing:0.00} m past each other"));
+            _d.Log(Inv($"[Play] steps: {gone:0.00} m in third person, the feet move {swing:0.00} m past each other"));
+            await _d.Press(PlayKey.View);
+            Require(_d.View == ViewMode.First, "V did not switch back to first person");
         }
 
         /// <summary>The report of a run that counts as played through: passed, every station done, nothing lost on the way.</summary>

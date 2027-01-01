@@ -176,6 +176,13 @@ jobs:
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 28 --release=
           uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --seed 2 --release=
 
+      # T-550: the same game as the headset's app, with a stand-in for the headset and its controllers (docs/unity-v4-vr.md).
+      - name: Play-through in the headset, without one
+        timeout-minutes: 12
+        env:
+          HVGAME_UNITY_PLAY_S: "600"
+        run: uv run python scripts/unity.py playthrough unity/Builds/Linux/HvSafetyTrainer.x86_64 --headset --seed 42 --release=
+
       # T-446: a wet day in free choice (seed 8 draws heavy rain, a question on the way), and snow on the guided route. T-450, T-457: the
       # active thunderstorm with its van in both orders, and the ash fall. Three at a time, each log in one piece; xargs fails if one of them does.
       - name: Play-through of the Linux game with a weather and free choice
@@ -230,5 +237,36 @@ jobs:
         with:
           name: unity-windows-pictures
           path: windows-pictures
+          retention-days: 7
+          if-no-files-found: warn
+
+  # Every station as it is in the headset (T-550): both eyes side by side and the middle of the view as sharp as there. Together the
+  # seeds show all 12 cases and 4 emergencies. The Windows game, as Direct3D draws on the processor there.
+  unity-headset-pictures:
+    name: unity-headset-pictures (seed ${{ matrix.seed }})
+    needs: unity-desktop
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 28, 42]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-windows
+          path: unity-windows
+      - name: Play-through in the headset with pictures
+        run: uv run python scripts/unity.py playthrough unity-windows/HvSafetyTrainer.exe --headset --shots headset-pictures --seed ${{ matrix.seed }} --release=
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-headset-pictures-${{ matrix.seed }}
+          path: headset-pictures
           retention-days: 7
           if-no-files-found: warn

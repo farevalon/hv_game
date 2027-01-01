@@ -27,7 +27,7 @@ def flow() -> dict:
 
 @pytest.fixture(scope="module")
 def steps(flow) -> list[dict]:
-    assert list(flow["jobs"]) == ["unity-desktop", "unity-smoke-windows"]
+    assert list(flow["jobs"]) == ["unity-desktop", "unity-smoke-windows", "unity-headset-pictures"]
     return flow["jobs"]["unity-desktop"]["steps"]
 
 
@@ -129,6 +129,18 @@ def test_the_linux_player_plays_every_case_to_its_report(steps):
     assert {emergency.id for _, emergency in drawn} == {emergency.id for emergency in pool.emergencies}
     limit = int(re.search(r"^DEFAULT_PLAY_TIMEOUT_S = (\d+)", (ROOT / "scripts/unity.py").read_text("utf-8"), re.M)[1])
     assert len(plays) * limit < steps[at]["timeout-minutes"] * 60 <= 25 * 60  # a run that hangs is named, not cut off
+
+
+def test_every_station_is_shown_as_in_the_headset(flow, steps):
+    # T-550: played by the stand-in for the headset, without pictures on Linux and with them on Windows.
+    assert "--headset --seed 42 --release=" in steps[index(steps, "in the headset")]["run"]
+    job = flow["jobs"]["unity-headset-pictures"]
+    assert job["runs-on"] == "windows-latest" and job["needs"] == "unity-desktop" and "secrets." not in str(job)
+    assert any("--headset --shots" in step.get("run", "") for step in job["steps"])
+    pool = load_pool(POOL_PATH)
+    drawn = [select_run(pool, seed, None) for seed in job["strategy"]["matrix"]["seed"]]
+    assert {case.id for cases, _ in drawn for case in cases} == {case.id for case in pool.cases}
+    assert {emergency.id for _, emergency in drawn} == {emergency.id for emergency in pool.emergencies}
 
 
 def test_the_linux_player_plays_a_wet_day_in_free_choice(steps):

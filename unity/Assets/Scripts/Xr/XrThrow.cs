@@ -25,6 +25,7 @@ namespace HvGame.Game
         private readonly List<(double X, double Y, double Z)> _path = new List<(double, double, double)>(TeleportArc.MaxPoints);
         private readonly Vector3[] _points = new Vector3[TeleportArc.MaxPoints * 6];
         private readonly Mesh _dots = new Mesh { name = "Teleport arc" };
+        private readonly Mesh _round = Ring();
         private readonly MeshRenderer _arc, _ring;
         private readonly Material? _can, _cannot;
 
@@ -42,7 +43,7 @@ namespace HvGame.Game
             }
             _dots.triangles = triangles;
             _dots.bounds = new Bounds(Vector3.zero, Vector3.one * 200);
-            (_arc, _ring) = (XrRoom.Part("Teleport arc", null, _dots, _can), XrRoom.Part("Teleport ring", null, Ring(), _can));
+            (_arc, _ring) = (XrRoom.Part("Teleport arc", null, _dots, _can), XrRoom.Part("Teleport ring", null, _round, _can));
             Hide();
         }
 
@@ -91,13 +92,15 @@ namespace HvGame.Game
         public void Free()
         {
             SiteBuilder.DestroyNow(_dots);
+            SiteBuilder.DestroyNow(_round);
             SiteBuilder.DestroyNow(_can);
             SiteBuilder.DestroyNow(_cannot);
-            if (_ring != null)
+            foreach (var part in new[] { _arc, _ring })
             {
-                SiteBuilder.DestroyNow(_ring.GetComponent<MeshFilter>().sharedMesh);
-                SiteBuilder.DestroyNow(_ring.gameObject);
-                SiteBuilder.DestroyNow(_arc.gameObject);
+                if (part != null) // when a scene goes, each may have gone before the rig, in any order
+                {
+                    SiteBuilder.DestroyNow(part.gameObject);
+                }
             }
         }
 
