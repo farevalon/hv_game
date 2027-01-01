@@ -187,6 +187,7 @@ namespace HvGame.Game
     internal sealed class KeyLine : VisualElement
     {
         private readonly VisualElement _caps = Dt.Box("dt-row dt-fixed");
+        private readonly VisualElement _words;
         private readonly string _size;
         private string _keys = "";
 
@@ -198,10 +199,20 @@ namespace HvGame.Game
             AddToClassList("dt-row");
             AddToClassList("dt-row--top");
             Add(_caps);
-            var words = Dt.Box().In(this);
-            words.style.flexShrink = 1;
-            Head = Dt.Text("", size, bold: bold).In(words);
-            Detail = Dt.Text("", Dt.Read).In(words);
+            _words = Dt.Box().In(this);
+            _words.style.flexShrink = 1;
+            Head = Dt.Text("", size, bold: bold).In(_words);
+            Detail = Dt.Text("", Dt.Read).In(_words);
+        }
+
+        /// <summary>
+        /// The caps and the words together are at most so wide, panel units. Needed in a box that is only as wide as its text: its most alone gives words that fit
+        /// in it without the caps, but not beside them, two lines and the height of one (T-552).
+        /// </summary>
+        public void Within(float units)
+        {
+            _words.style.maxWidth = units;
+            _caps.RegisterCallback<GeometryChangedEvent>(e => _words.style.maxWidth = units - e.newRect.width); // in the same picture (T-518)
         }
 
         /// <summary>What to do.</summary>

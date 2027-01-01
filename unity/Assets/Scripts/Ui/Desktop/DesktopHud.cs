@@ -153,6 +153,8 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class PromptBox : VisualElement
     {
+        private const float HeadsetLine = 390; // so that it has room between the boards at the hands
+
         private readonly KeyLine _line = new KeyLine(Dt.Body, true);
         private string _text = "";
 
@@ -164,6 +166,10 @@ namespace HvGame.Game
             AddToClassList("dt-panel");
             AddToClassList("dt-prompt");
             _line.In(this);
+            if (Headset.Is)
+            {
+                _line.Within(HeadsetLine);
+            }
             Dt.Show(this, false);
         }
 

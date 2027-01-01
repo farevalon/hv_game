@@ -93,7 +93,7 @@ namespace HvGame.Tests
             _devices.Input = input;
             yield return Frames(3);
             _devices.Input = default;
-            yield return Frames(3);
+            yield return Frames(6); // a click comes at the end of a frame, and the frame after it still counts as open, so that it never acts in the world
         }
 
         // Points the right hand at the middle of an element on the dialogs' board.
@@ -314,6 +314,31 @@ namespace HvGame.Tests
             }
             Assert.AreEqual(widths[0], widths[1], 0.1f);
             Assert.AreEqual(widths[0], widths[2], 0.1f);
+        }
+
+        /// <summary>A prompt that is one line without its cap and two beside it.</summary>
+        [UnityTest]
+        public IEnumerator TheBoxOfThePromptHoldsAllItsLines()
+        {
+            yield return Play();
+            var box = new PromptBox();
+            XrPicture.HostOf(_ui.Root, XrPart.View).Add(box);
+            box.style.alignSelf = Align.Center;
+            foreach (var prompt in new[] { "E: Scan the panel through the IR window", "E: Sign in at the access board of the bay", "X: use", "Go closer to the marked part of the station and aim at it" })
+            {
+                box.Show(prompt, true);
+                yield return Frames(3);
+                var words = box.Query<Label>().ToList().Where(l => l.text.Length > 0 && Seen(l)).ToList();
+                Assert.Greater(words.Count, 0);
+                foreach (var label in words)
+                {
+                    var needs = label.MeasureTextSize(label.text, label.contentRect.width, VisualElement.MeasureMode.Exactly, 0, VisualElement.MeasureMode.Undefined).y;
+                    Assert.GreaterOrEqual(label.contentRect.height, needs - 1, $"\"{label.text}\" is cut");
+                    Assert.LessOrEqual(label.worldBound.yMax, box.worldBound.yMax + 0.5f, $"\"{label.text}\" runs out of its box");
+                }
+                Assert.LessOrEqual(box.worldBound.width, 430.5f);
+            }
+            box.RemoveFromHierarchy();
         }
 
         [UnityTest]

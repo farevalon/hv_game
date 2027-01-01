@@ -217,7 +217,7 @@
 /* The headset's boards (T-550): each part of the panels has its own, so that it takes all of its room. */
 .dt-board .dt-message-area { left: 0; right: 0; top: 0; }
 .dt-board .dt-prompt-row { left: 0; right: 0; bottom: 120px; align-items: center; }
-.dt-board .dt-prompt { max-width: 430px; }
+.dt-board .dt-prompt { max-width: none; } /* PromptBox gives its line the room */
 .dt-board .dt-backdrop { opacity: 0; }
 /* The scroll bar lies over a margin of the scrolling part that is always free: whether it shows changes the width of no text, so it can never go on and off
    without end, as Godot's once did (T-545). Wider than at a screen: it is aimed at from 1.5 m. */
