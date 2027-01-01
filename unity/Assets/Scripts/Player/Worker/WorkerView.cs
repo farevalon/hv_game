@@ -344,7 +344,8 @@ namespace HvGame.Game
                     Tool.transform.localScale = Vector3.one * (float)WorkerPose.ToolSize(_swap.Low) / Tool.transform.parent.lossyScale.x;
                 }
             }
-            Hand.Show(_view.View == ViewMode.First && !_view.Hidden && !_game.Dying, _speed, moveDt, _swap.Low, _view.Player.Eye!.fieldOfView);
+            // In a headset the hands are where the player has them (XrGlove).
+            Hand.Show(!Headset.Is && _view.View == ViewMode.First && !_view.Hidden && !_game.Dying, _speed, moveDt, _swap.Low, _view.Player.Eye!.fieldOfView);
         }
 
         // The bottle in the closed hand while he drinks. Broken off, it is gone before the arm is down.

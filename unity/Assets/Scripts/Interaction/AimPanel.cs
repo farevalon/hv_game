@@ -206,6 +206,10 @@ namespace HvGame.Game
         /// </summary>
         private (AimCandidate?, GameObject?) Pick(RulesGame game, FirstPersonPlayer player)
         {
+            if (RayOverride == null && _runner?.Rig is { InHeadset: true } rig)
+            {
+                return rig.Pointer is { } hand ? PickAlong(game, player, hand, 0f) : (null, null);
+            }
             var eye = player.Eye.transform;
             var view = _runner?.View;
             if (RayOverride != null || view == null || view.View == ViewMode.First)

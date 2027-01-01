@@ -45,7 +45,8 @@ namespace HvGame.Editor
         public static void Linux() =>
             Run("Linux", () => BuildDesktop("Linux", BuildTarget.StandaloneLinux64, LinuxPlayer));
 
-        private static void Run(string name, Func<BuildReport> build)
+        /// <summary>Runs <paramref name="build"/>; in batchmode the Editor exits with 0, or 1 if it failed. Also for the Quest's build (Editor/Quest).</summary>
+        public static void Run(string name, Func<BuildReport> build)
         {
             BuildReport report = null;
             try
@@ -87,7 +88,8 @@ namespace HvGame.Editor
             return report;
         }
 
-        private static BuildReport BuildPlayer(string name, BuildTarget target, BuildTargetGroup group, string location,
+        /// <summary>Builds the scenes of the Build Settings into <paramref name="folder"/>, which is emptied first, and logs the result.</summary>
+        public static BuildReport BuildPlayer(string name, BuildTarget target, BuildTargetGroup group, string location,
             string folder)
         {
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();

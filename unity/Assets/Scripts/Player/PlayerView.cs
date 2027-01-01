@@ -106,6 +106,9 @@ namespace HvGame.Game
         /// <summary>False forces first person and V cannot switch back (VR, controls.js <c>allowThirdPerson</c>).</summary>
         public bool AllowThirdPerson { get; set; } = true;
 
+        /// <summary>False in a headset: only the player moves the view there, also in a fall.</summary>
+        public bool MovesEye { get; set; } = true;
+
         /// <summary>The worker model (the glb's instance, or the primitive stand-in).</summary>
         public GameObject? Model { get; private set; }
 
@@ -319,6 +322,11 @@ namespace HvGame.Game
                 PlaceFallen(eye, Fall, elapsed);
                 return;
             }
+            if (!MovesEye)
+            {
+                CameraDistance = 0f;
+                return;
+            }
             var pitch = Player.Pitch;
             float? hit = null;
             if (View == ViewMode.Third)
@@ -459,8 +467,11 @@ namespace HvGame.Game
                 CameraDistance = ThirdPersonCamera.Distance(pitch, hit, pivot.y, pullOut);
                 at += direction * CameraDistance;
             }
-            eye.transform.localPosition = at;
-            eye.transform.localRotation = view * Quaternion.AngleAxis((float)move.Roll * Mathf.Rad2Deg, Vector3.forward);
+            if (MovesEye)
+            {
+                eye.transform.localPosition = at;
+                eye.transform.localRotation = view * Quaternion.AngleAxis((float)move.Roll * Mathf.Rad2Deg, Vector3.forward);
+            }
 
             var body = Burning ? BurnLook.Body(elapsed, plan) : ElectrocutionLook.Body(elapsed, plan, reduced);
             if (Model != null)
@@ -541,7 +552,7 @@ namespace HvGame.Game
                     Model.transform.localPosition = Stand;
                     Model.transform.localRotation = Quaternion.identity;
                 }
-                if (Player.Eye != null)
+                if (Player.Eye != null && MovesEye)
                 {
                     Player.Eye.transform.localRotation = Quaternion.Euler(Player.Pitch * Mathf.Rad2Deg, 0f, 0f);
                 }

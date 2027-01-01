@@ -95,7 +95,7 @@ namespace HvGame.Game
             {
                 before.style.display = DisplayStyle.None;
             }
-            return new DesktopStart(screen.PressStart).In(root);
+            return new DesktopStart(screen.PressStart).In(Headset.Is ? XrPicture.HostOf(root, XrPart.Dialog) : root);
         }
 
         /// <summary>Shows Boot's <paramref name="result"/>; <paramref name="canStart"/> is false once Start was pressed.</summary>
