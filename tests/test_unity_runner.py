@@ -458,6 +458,15 @@ def test_playthrough_in_the_headset(bot, tmp_path, capsys):
     assert 'Option = "--headset"' in node
 
 
+def test_the_cost_of_a_picture_in_the_headset():
+    line = "[Play] cost {}: {} draw calls, {} triangles; counted {} and {}; panels {} and 9000; the worst of 16 views\n"
+    good = line.format("C01", 150, 90000, 160, 80000, 60) + line.format("grid-end", 300, 1, 290, 900000, 99)
+    assert unity.check_cost(good) == []
+    assert unity.check_cost("") != []
+    assert "C01: 401 draw calls" in unity.check_cost(line.format("C01", 150, 1, 341, 1, 60))[0]
+    assert unity.check_cost(line.format("C01", 1, 1_295_000, 1, 1, 1)) != []
+
+
 def test_the_pictures_for_both_eyes(tmp_path):
     line = "[Play] eyes {} 1600x800 {}: {} apart at (3, 2), mean {}\n"
     header = struct.pack(">I4sII", 13, b"IHDR", 1600, 800)

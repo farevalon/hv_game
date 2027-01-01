@@ -199,6 +199,7 @@ namespace HvGame.Game
                 if (Flow?.Game.Kase?.Id is { } id && _seen.Add(id))
                 {
                     await Shot("at-" + id);
+                    await Cost(id, new[] { Room!.Head.transform.position });
                 }
             }
 
@@ -223,6 +224,50 @@ namespace HvGame.Game
                 await Draw(name);
                 (_yaw, _pitch, _turned) = looked;
                 _devices.LeftM = 0.2f;
+                if (name == "02-walk" && !Device)
+                {
+                    Sleeves("sleeves-work.png", new WorkerLook(WorkerSuit.Work, false, false, WorkerGloves.Bare, false, null),
+                        new WorkerLook(WorkerSuit.Work, false, false, WorkerGloves.Insulating, false, null));
+                    Sleeves("sleeves-suit.png", new WorkerLook(WorkerSuit.Arc, false, false, WorkerGloves.Insulating, false, null),
+                        new WorkerLook(WorkerSuit.Fleece, false, false, WorkerGloves.Leather, false, null));
+                }
+                if (name.Contains("report") || name.Contains("emergency")) // most signs, covers and earth leads are there; or the emergency's effects
+                {
+                    await Cost(name.Contains("report") ? "grid-end" : "grid-emergency", Grid());
+                }
+            }
+
+            // Both hands from above, where one sees into an open cuff: two ways to be dressed side by side.
+            private void Sleeves(string name, params WorkerLook[] looks)
+            {
+                if (Rig is not { Screen: { } screen } rig)
+                {
+                    return;
+                }
+                var (left, right, _) = rig.Hands;
+                var head = rig.Room.Head;
+                var (place, turn, board) = (head.transform.position, head.transform.rotation, screen.Hand.Visible);
+                var between = (rig.Room.Left.Grip.position + rig.Room.Right.Grip.position) / 2;
+                var ahead = Vector3.ProjectOnPlane(turn * Vector3.forward, Vector3.up).normalized;
+                head.transform.position = between + Vector3.up * 0.3f - ahead * 0.28f;
+                head.transform.LookAt(between - ahead * 0.06f);
+                screen.Hand.Show(false); // it would cover the left hand
+                var all = new Texture2D(EyePixels * looks.Length, EyePixels, TextureFormat.RGB24, false);
+                var one = CameraPicture.New(EyePixels, EyePixels);
+                for (var i = 0; i < looks.Length; i++)
+                {
+                    left.Dress(looks[i]);
+                    right.Dress(looks[i]);
+                    Sized(head, () => CameraPicture.Draw(head, one));
+                    CameraPicture.Copy(one, all, i * EyePixels);
+                }
+                CameraPicture.Free(one);
+                var worn = WorkerLook.Of(GameRunner.Current.Game!.Equipped.Contains, null, false);
+                left.Dress(worn);
+                right.Dress(worn);
+                screen.Hand.Show(board);
+                head.transform.SetPositionAndRotation(place, turn);
+                Debug.Log(CameraPicture.Save(all, Path.Combine(_play._folder, name)) ?? $"[Play] picture {name}");
             }
 
             // The head turns to a place in the scene.
@@ -300,18 +345,98 @@ namespace HvGame.Game
             private async Task Count(Camera head, string name)
             {
                 using var count = new DrawCount();
-                await Frames(3);
-                var (otherDraws, otherTriangles) = count.Last; // the panels
+                var panels = await Panels(count);
+                var seen = Sized(head, () => HeadsetCost.Seen(head));
+                var drawn = await Drawn(count, head, head.transform.position, head.transform.rotation);
+                Debug.Log($"[Play] drawn {name}: {drawn.Draws} draw calls, {drawn.Triangles} triangles; counted {seen.Draws} and {seen.Triangles}; panels {panels.Draws} and {panels.Triangles}");
+            }
+
+            // The panels' picture and what else belongs to no eye: the most of some frames, as it is not drawn in each.
+            private async Task<(long Draws, long Triangles)> Panels(DrawCount count)
+            {
+                await Frames(2);
+                var most = (Draws: 0L, Triangles: 0L);
+                for (var i = 0; i < 5; i++)
+                {
+                    await Frames(1);
+                    most = (Math.Max(most.Draws, count.Last.Draws), Math.Max(most.Triangles, count.Last.Triangles));
+                }
+                return most;
+            }
+
+            private static T Sized<T>(Camera head, Func<T> with)
+            {
                 var angle = head.fieldOfView;
-                var one = CameraPicture.New(EyePixels, EyePixels);
                 (head.fieldOfView, head.aspect) = (EyeFov, 1);
-                CameraPicture.Draw(head, one);
-                head.fieldOfView = angle;
-                head.ResetAspect();
+                try
+                {
+                    return with();
+                }
+                finally
+                {
+                    head.fieldOfView = angle;
+                    head.ResetAspect();
+                }
+            }
+
+            // All directions at this place, or at a grid of places inside the fence: the worst of each, counted and drawn.
+            private async Task Cost(string name, IReadOnlyList<Vector3> places)
+            {
+                if (!CameraPicture.CanDraw || Device || Room is not { } room)
+                {
+                    return;
+                }
+                using var count = new DrawCount();
+                var panels = await Panels(count);
+                var head = room.Head;
+                var (place, turn) = (head.transform.position, head.transform.rotation);
+                var (most, seen) = ((Draws: 0, Triangles: 0L), (At: place, Turn: turn));
+                var triangles = 0L;
+                foreach (var at in places)
+                {
+                    for (var i = 0; i < HeadsetCost.Directions; i++)
+                    {
+                        var way = Quaternion.Euler(0, 360f * i / HeadsetCost.Directions, 0);
+                        head.transform.SetPositionAndRotation(at, way);
+                        var one = Sized(head, () => HeadsetCost.Seen(head));
+                        triangles = Math.Max(triangles, one.Triangles);
+                        if (one.Draws > most.Draws)
+                        {
+                            (most, seen) = (one, (at, way));
+                        }
+                    }
+                }
+                var drawn = await Drawn(count, head, seen.At, seen.Turn);
+                head.transform.SetPositionAndRotation(place, turn);
+                Debug.Log(FormattableString.Invariant(
+                    $"[Play] cost {name}: {drawn.Draws} draw calls, {drawn.Triangles} triangles; counted {most.Draws} and {triangles}; panels {panels.Draws} and {panels.Triangles}; the worst of {places.Count * HeadsetCost.Directions} views, at ({seen.At.x:0.0}, {seen.At.z:0.0}) turned {seen.Turn.eulerAngles.y:0}, {SceneQuality.Current.Name}"));
+            }
+
+            // The renderer's number for one eye's picture: the frame with it less the next one without it.
+            private async Task<(long Draws, long Triangles)> Drawn(DrawCount count, Camera head, Vector3 at, Quaternion turn)
+            {
+                var one = CameraPicture.New(EyePixels, EyePixels);
+                head.transform.SetPositionAndRotation(at, turn);
+                Sized(head, () => CameraPicture.Draw(head, one));
                 CameraPicture.Free(one);
                 await Frames(1);
-                var (draws, triangles) = count.Last;
-                Debug.Log($"[Play] drawn {name}: {draws - otherDraws} draw calls, {triangles - otherTriangles} triangles, panels {otherDraws} and {otherTriangles}");
+                var with = count.Last;
+                await Frames(1);
+                return (with.Draws - count.Last.Draws, with.Triangles - count.Last.Triangles);
+            }
+
+            // Every 4 m inside the fence, at the height of the eyes.
+            private static List<Vector3> Grid()
+            {
+                var places = new List<Vector3>();
+                for (var x = -8; x <= 8; x += 4)
+                {
+                    for (var z = -8; z <= 8; z += 4)
+                    {
+                        places.Add(new Vector3(x, EyeHeightM, z));
+                    }
+                }
+                return places;
             }
 
             private string? Save(Camera head, IReadOnlyList<float> eyes, int size, float fov, string name)

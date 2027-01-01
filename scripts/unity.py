@@ -612,6 +612,27 @@ EYES_APART_MAX, EYES_MEAN_MIN = 0.12, 0.02
 """``--both-eyes``: how much brighter than its twin a block of one eye may be (0 to 1), and the darkest picture."""
 
 
+COST_LINE = re.compile(
+    r"^\[Play\] cost (?P<name>\S+): (?P<draws>\d+) draw calls, (?P<triangles>\d+) triangles; "
+    r"counted (?P<counted>\d+) and (?P<counted_triangles>\d+); panels (?P<panels>\d+) and (?P<panel_triangles>\d+);",
+    re.M,
+)
+DRAWS_MAX, TRIANGLES_MAX = 400, 1_300_000
+"""The budget of a picture in the headset, as Godot's app has it (docs/unity-v4-vr.md)."""
+
+
+def check_cost(output: str) -> list[str]:
+    """Views that need more than the headset's budget: the larger of both counts, and the panels' picture with it."""
+    views = list(COST_LINE.finditer(output))
+    problems = [] if views else ["no '[Play] cost' line: nothing was counted"]
+    for view in views:
+        draws = max(int(view["draws"]), int(view["counted"])) + int(view["panels"])
+        triangles = max(int(view["triangles"]), int(view["counted_triangles"])) + int(view["panel_triangles"])
+        if draws > DRAWS_MAX or triangles > TRIANGLES_MAX:
+            problems.append(f"{view['name']}: {draws} draw calls and {triangles} triangles in one picture")
+    return problems
+
+
 def check_eyes(output: str, folder: Path) -> list[str]:
     """What is wrong with the pictures of a mock headset that draws both eyes in one pass."""
     eyes = list(EYES_LINE.finditer(output))
@@ -690,6 +711,8 @@ def check_playthrough(
             size = png_size(file) if file.is_file() else None
             if size != play_shot_size(name, headset):
                 problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
+        if headset:
+            problems += check_cost(output)
     return problems
 
 
