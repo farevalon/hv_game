@@ -282,13 +282,13 @@ namespace HvGame.Tests
             foreach (var digit in new[] { "digit-7", "digit-1" })
             {
                 var key = start.Q<Button>(digit);
-                start.Query<ScrollView>().First().ScrollTo(key);
+                start.Q<ScrollView>().ScrollTo(key);
                 yield return Frames(2);
                 PointAt(lobby.Screen.Dialogs, key, lobby.Room.transform);
                 yield return Quiet();
                 yield return Push(new XrInput { Trigger = 1 });
             }
-            Assert.AreEqual("71", start.Query<TextField>().First().value);
+            Assert.AreEqual("71", start.Seed.value);
         }
 
         /// <summary>T-545: the scroll bar has its room also while it is hidden, so it changes the width of no text and can never go on and off without end.</summary>
