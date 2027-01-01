@@ -138,9 +138,13 @@ def test_every_station_is_shown_as_in_the_headset(flow, steps):
     assert job["runs-on"] == "windows-latest" and job["needs"] == "unity-desktop" and "secrets." not in str(job)
     assert any("--headset --shots" in step.get("run", "") for step in job["steps"])
     pool = load_pool(POOL_PATH)
-    drawn = [select_run(pool, seed, None) for seed in job["strategy"]["matrix"]["seed"]]
+    drawn = [select_run(pool, seed, None) for seed in (run["seed"] for run in job["strategy"]["matrix"]["include"])]
     assert {case.id for cases, _ in drawn for case in cases} == {case.id for case in pool.cases}
     assert {emergency.id for _, emergency in drawn} == {emergency.id for emergency in pool.emergencies}
+    weather = {run["weather"] for run in job["strategy"]["matrix"]["include"]}
+    assert (
+        {"snow", "volcanic_ash"} <= weather <= {w.id for w in pool.weather}
+    )  # a film on the equipment: most draw calls
 
 
 def test_the_linux_player_plays_a_wet_day_in_free_choice(steps):

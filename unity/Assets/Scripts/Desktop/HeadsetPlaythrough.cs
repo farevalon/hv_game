@@ -316,11 +316,27 @@ namespace HvGame.Game
                 await Frames(1); // the panels' picture with it
                 await Count(room.Head, name);
                 problem ??= Save(room.Head, new[] { -HalfEyesM, HalfEyesM }, EyePixels, EyeFov, $"{name}.png");
-                problem ??= Save(room.Head, new[] { 0f }, NearPixels, NearFov, $"{name}-near.png");
+                problem ??= Save(room.Head, new[] { 0f }, NearPixels, Wide(room.Head.transform), $"{name}-near.png");
                 if (problem != null)
                 {
                     Debug.Log($"[Play] picture {name}.png: {problem}");
                 }
+            }
+
+            // The sharp picture's angle: wider for a dialog that would not fit into it.
+            private static float Wide(Transform head)
+            {
+                var half = NearFov / 2f;
+                if (Boards is { Dialogs: { Visible: true } board })
+                {
+                    var size = XrPicture.AreaOf(XrPart.Dialog).size;
+                    foreach (var corner in new[] { Vector2.zero, new Vector2(size.x, 0), new Vector2(0, size.y), size })
+                    {
+                        var at = head.InverseTransformPoint(board.At(corner));
+                        half = Mathf.Max(half, Mathf.Atan2(Mathf.Max(Mathf.Abs(at.x), Mathf.Abs(at.y)), at.z) * Mathf.Rad2Deg + 1);
+                    }
+                }
+                return Mathf.Min(2 * half, EyeFov);
             }
 
             // What the device drew for each eye, side by side. A shader that forgets the second eye leaves its half of the picture without something.

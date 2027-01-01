@@ -243,14 +243,18 @@ jobs:
   # Every station as it is in the headset (T-550): both eyes side by side and the middle of the view as sharp as there. Together the
   # seeds show all 12 cases and 4 emergencies. The Windows game, as Direct3D draws on the processor there.
   unity-headset-pictures:
-    name: unity-headset-pictures (seed ${{ matrix.seed }})
+    name: unity-headset-pictures (seed ${{ matrix.seed }}, ${{ matrix.weather }})
     needs: unity-desktop
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        seed: [1, 2, 28, 42]
+        include: # the film of ash or snow on the equipment costs most to draw
+          - { seed: 1, weather: normal }
+          - { seed: 2, weather: snow }
+          - { seed: 28, weather: normal }
+          - { seed: 42, weather: volcanic_ash }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -262,7 +266,7 @@ jobs:
           name: unity-windows
           path: unity-windows
       - name: Play-through in the headset with pictures
-        run: uv run python scripts/unity.py playthrough unity-windows/HvSafetyTrainer.exe --headset --shots headset-pictures --seed ${{ matrix.seed }} --release=
+        run: uv run python scripts/unity.py playthrough unity-windows/HvSafetyTrainer.exe --headset --shots headset-pictures --seed ${{ matrix.seed }} --release= --weather ${{ matrix.weather }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
