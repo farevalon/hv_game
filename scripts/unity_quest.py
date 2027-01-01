@@ -50,9 +50,9 @@ LIBRARIES = ("libunity.so", "libil2cpp.so", "libopenxr_loader.so", "libUnityOpen
 DATA = ("cases.json", "scene.json")
 """StreamingAssets, in the package's folder ``assets/``."""
 OWN_PERMISSION = f"{PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-# Khronos' OpenXR loader brings them: without them the app may not ask the headset for its runtime. Nobody is asked.
-LOADER_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
 """Android's own library adds this one, which the app gives to itself; the player is never asked."""
+LOADER_PERMISSIONS = ("org.khronos.openxr.permission.OPENXR", "org.khronos.openxr.permission.OPENXR_SYSTEM")
+"""Khronos' OpenXR loader brings these: the app may ask the headset for its runtime; the player is never asked."""
 MAX_MB = 250.0
 """Budget of the package, in MB of 1,000,000 bytes, as Godot's."""
 
