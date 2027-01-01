@@ -101,6 +101,9 @@ namespace HvGame.Game
         /// <summary>What it shows, or "".</summary>
         public string Text => _shown?.Text ?? "";
 
+        /// <summary>The box around the message.</summary>
+        public VisualElement Box => _box;
+
         /// <summary>Shows <paramref name="message"/>, or hides the line for null.</summary>
         public void Show(Message? message)
         {
@@ -116,8 +119,8 @@ namespace HvGame.Game
             }
             var (lead, rest) = message.Parts;
             Dt.Set(_kind, message.Heading, message.ClassName);
-            Dt.Set(_lead, lead);
-            Dt.Set(_rest, rest);
+            Dt.Set(_lead, Wording.Of(lead));
+            Dt.Set(_rest, Wording.Of(rest));
             Dt.Edge(_box, Palette.EdgeOf(Palette.StyleOf(message.ClassName)));
         }
     }

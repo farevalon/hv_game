@@ -80,19 +80,22 @@ namespace HvGame.Game
         private static Task<Dictionary<string, Rounded>>? _rounding;
         private static Mesh? _visor, _mask;
         private static Arms? _arms;
+        private static Task<(WorkerHold.ArmPart Hand, WorkerHold.ArmPart Cuff, WorkerHold.ArmPart Sleeve)>? _hand;
+        private static readonly Dictionary<bool, (Mesh Hand, Mesh Cuff, Mesh Sleeve)> Hands = new Dictionary<bool, (Mesh, Mesh, Mesh)>();
 
         // Domain reload is off: the meshes of an earlier play session are gone.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             Tools.Clear();
-            (_rounding, _arms, _visor, _mask) = (null, null, null, null);
+            (_rounding, _arms, _visor, _mask, _hand) = (null, null, null, null, null);
+            Hands.Clear();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void StartEarly()
         {
-            if (DesktopApp.IsDesktop)
+            if (Headset.WholeGame)
             {
                 Prepare();
             }
@@ -245,7 +248,7 @@ namespace HvGame.Game
         /// </summary>
         public static Arms? ArmsOf(Func<HandGrip?, WorkerHold> hold, System.Numerics.Matrix4x4 toModel, IReadOnlyList<RigBone> bind, Func<int, int> boneOf)
         {
-            if (_arms == null)
+            if (_arms == null || (Headset.Is && _hand == null))
             {
                 if (!Worker().TryGetValue("Worker_Body", out var body) || body.Parts.All(p => p.Name != WorkerHands.GloveMaterial))
                 {
@@ -258,8 +261,36 @@ namespace HvGame.Game
                     arm.Add(WorkerKit.Cuff(arm, held.ViewWrist, held.ViewBack));
                     return arm;
                 });
+                if (Headset.Is)
+                {
+                    _hand ??= Task.Run(() =>
+                    {
+                        var held = hold(null);
+                        var arm = held.ViewArm(body.Parts, toModel, bind, boneOf);
+                        return (arm.Single(p => p.Name == WorkerHands.GloveMaterial), WorkerKit.Cuff(arm, held.ViewWrist, held.ViewBack),
+                            held.ShortSleeve(arm.Single(p => p.Name == WorkerShape.Skin)));
+                    });
+                }
             }
             return _arms;
+        }
+
+        /// <summary>
+        /// A hand of its own for a headset, with the cuff of its glove and a short sleeve (<see cref="WorkerHold.HandOf"/>), or null without the rounded body.
+        /// </summary>
+        public static (Mesh Hand, Mesh Cuff, Mesh Sleeve)? Hand(bool left)
+        {
+            if (_hand == null)
+            {
+                return null;
+            }
+            if (!Hands.TryGetValue(left, out var made) || made.Hand == null)
+            {
+                var (hand, cuff, sleeve) = _hand.GetAwaiter().GetResult();
+                Mesh Made(string name, WorkerHold.ArmPart part) => Of(name, new[] { WorkerHold.HandOf(part, left) });
+                Hands[left] = made = (Made("Hand", hand), Made("Cuff", cuff), Made("Sleeve", sleeve));
+            }
+            return made;
         }
 
         private static Mesh Of(string name, IReadOnlyList<WorkerHold.ArmPart> parts) => Filled(name, parts.Select(p => (p.Index, p.Points.Length)), parts.SelectMany(p => p.Points),

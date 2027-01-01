@@ -80,6 +80,12 @@ namespace HvGame.Game
         /// <summary>The kiosk's screen and lamp.</summary>
         public KioskScreen? Kiosk => _kiosk;
 
+        /// <summary>The thermographic camera shows something.</summary>
+        public bool FinderShown => _viewfinder != null && _viewfinder.style.display != DisplayStyle.None;
+
+        /// <summary>What lies over the whole view now, each 0 to 1: the red of a violation, the glow of a fire at the edge, and the dark half hour in the van.</summary>
+        public (double Violation, double Glow, double Dark) Wash { get; private set; }
+
         /// <summary>The query of the run asked for with Restart or New route, once chosen.</summary>
         public string? ReloadQuery { get; private set; }
 
@@ -118,6 +124,10 @@ namespace HvGame.Game
             runner.Events.Emitted += OnEvent; // the hub also carries the sound's own message
             _audio = runner.GetComponent<AudioDirector>();
             _world = DesktopWorlds.Create(runner);
+            if (Headset.Is && container.parent?.Q(GamePanelSlots.Hud) is { } flat)
+            {
+                Dt.Show(flat, false); // crosshair, prompt and flash of a screen; they stay the sources of what XrRig shows
+            }
             Build(container, game, Flow);
             _aim = runner.Panels.Panels.OfType<AimPanel>().FirstOrDefault();
             if (_aim != null)
@@ -131,7 +141,7 @@ namespace HvGame.Game
                     _aim.PromptLabel.style.visibility = Visibility.Hidden; // PromptBox shows it, with the keys as caps
                 }
             }
-            _remote = RemoteMouseLook.AddTo(runner);
+            _remote = Headset.Is ? null : RemoteMouseLook.AddTo(runner);
             if (runner.View != null)
             {
                 runner.View.SetView(settings.View);
@@ -152,21 +162,27 @@ namespace HvGame.Game
         private void Build(VisualElement container, HvGame.Rules.Game game, UiFlow flow)
         {
             Root = Dt.Box("dt-layer", "desktop-ui").In(container);
-            _wash = new ViewWash().In(Root);
-            _signs = new WorldSigns(game, _world!, Root);
-            Tasks = new TaskSidebar().In(Root);
-            Hud = new DesktopHud().In(Root);
-            _viewfinder = new ViewfinderPanel().In(Root);
+            var flat = Dt.Box("dt-layer", "flat").In(Root); // what lies over the picture of a window; a headset has XrShade instead
+            Dt.Show(flat, !Headset.Is);
+            _wash = new ViewWash().In(flat);
+            _signs = new WorldSigns(game, _world!, flat);
+            Tasks = new TaskSidebar().In(On(XrPart.Hand));
+            Hud = new DesktopHud().In(On(XrPart.Hand));
+            _viewfinder = new ViewfinderPanel().In(On(XrPart.Finder));
             Prompt = new PromptBox();
-            Prompt.In(Dt.Box("dt-prompt-row").In(Root));
-            Message = new MessageLine().In(Root);
-            _inventory = new DesktopInventory(OnPicked, flow.ToggleInventory).In(Root);
-            _question = new DesktopQuestion(flow.AnswerQuestion, flow.ContinueQuestion).In(Root);
-            _scada = new DesktopScada(flow.ToggleScada).In(Root);
-            _summary = new DesktopSummary(flow.ContinueSummary).In(Root);
-            _report = new DesktopReport(flow.Restart, flow.NewRoute, flow.Quit).In(Root);
-            _pause = new DesktopPause(flow.Escape, flow.AskPause, flow.ConfirmPause, flow.CancelPause, OnOption).In(Root);
+            Prompt.In(Dt.Box("dt-prompt-row").In(On(XrPart.View)));
+            Message = new MessageLine().In(On(XrPart.View));
+            var dialogs = On(XrPart.Dialog);
+            _inventory = new DesktopInventory(OnPicked, flow.ToggleInventory).In(dialogs);
+            _question = new DesktopQuestion(flow.AnswerQuestion, flow.ContinueQuestion).In(dialogs);
+            _scada = new DesktopScada(flow.ToggleScada).In(dialogs);
+            _summary = new DesktopSummary(flow.ContinueSummary).In(dialogs);
+            _report = new DesktopReport(flow.Restart, flow.NewRoute, flow.Quit).In(dialogs);
+            _pause = new DesktopPause(flow.Escape, flow.AskPause, flow.ConfirmPause, flow.CancelPause, OnOption).In(dialogs);
         }
+
+        // On a screen all parts share the one window, in a headset each stands on its board.
+        private VisualElement On(XrPart part) => Headset.Is ? XrPicture.HostOf(Root!, part) : Root!;
 
         private void Bind(GameRunner runner)
         {
@@ -353,7 +369,8 @@ namespace HvGame.Game
                     _audio.Speak(mood.Voice);
                 }
             }
-            _wash!.Show(violation, glow, _world!.Storm?.Dark ?? 0);
+            Wash = (violation, glow, _world!.Storm?.Dark ?? 0);
+            _wash!.Show(Wash.Violation, Wash.Glow, Wash.Dark);
 
             Dt.Show(Hud!, flow.Dialog != Dialog.Report);
             Hud!.Show(HudModel.Of(game, runner.LastUpdate, flow.RunLabel, accidents: true));
@@ -368,10 +385,11 @@ namespace HvGame.Game
             Message!.Show(flow.MessageShown);
             ShowPrompt(dt);
             _signs!.Tick(game, guide, flow.StormMark, player.FeetX, player.FeetZ, camera, play, flow.Guide, _world!.Storm?.Dark ?? 0);
-            var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, camera) : null;
+            var looks = runner.Rig!.Looks;
+            var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, looks) : null;
             if (seen != null)
             {
-                _world!.Heat?.Look(camera.transform, camera.fieldOfView, camera.aspect, ViewfinderModel.OwnScale(seen));
+                _world!.Heat?.Look(looks.At, looks.FovDeg, looks.Aspect, ViewfinderModel.OwnScale(seen));
             }
             _viewfinder!.Show(seen, ViewfinderModel.OnlyDifferences(game), _world!.Heat);
 
@@ -432,12 +450,12 @@ namespace HvGame.Game
             hint.style.visibility = show ? Visibility.Visible : Visibility.Hidden;
         }
 
-        private ViewfinderView? ViewfinderNow(HvGame.Rules.Game game, Camera camera)
+        private ViewfinderView? ViewfinderNow(HvGame.Rules.Game game, (Transform At, float FovDeg, float Aspect) looks)
         {
             static (double, double, double) Triple(Vector3 v) => (v.x, v.y, v.z);
-            var eye = camera.transform;
+            var eye = looks.At;
             return ViewfinderModel.Of(game, _world!.Thermal, new ViewfinderCamera(Triple(eye.position), Triple(eye.right), Triple(eye.up),
-                Triple(eye.forward), camera.fieldOfView, camera.aspect));
+                Triple(eye.forward), looks.FovDeg, looks.Aspect));
         }
 
         /// <summary>M belongs to the sound; it is off where T is, while a question or the report has the keys.</summary>

@@ -152,7 +152,7 @@ namespace HvGame.Game
             var list = Box(name: "controls");
             Text("Controls", Body, "accent-held", bold: true).In(list, "dt-gap");
             var lines = Box("dt-flow").In(list);
-            foreach (var control in HowToPlay.DesktopControls)
+            foreach (var control in Wording.Controls)
             {
                 // Short ones two in a line: the zones below them show without scrolling at 1280 x 720.
                 var row = Box(control.Text.Length <= HalfLineChars ? "dt-row dt-control dt-control--half" : "dt-row dt-control dt-control--line").In(lines);

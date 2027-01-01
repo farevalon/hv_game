@@ -5,16 +5,21 @@ using UnityEngine;
 
 namespace HvGame.Game
 {
-    /// <summary>The settings in PlayerPrefs; only the keys of <see cref="UserSettings.Keys"/> are written.</summary>
+    /// <summary>The settings in PlayerPrefs; only the keys of <see cref="UserSettings.Keys"/>, or the ones given, are written.</summary>
     internal sealed class PlayerPrefsStore : ISettingsStore
     {
+        private readonly System.Collections.Generic.IReadOnlyList<string> _keys;
+
+        /// <summary>A store that writes only <paramref name="keys"/>.</summary>
+        public PlayerPrefsStore(System.Collections.Generic.IReadOnlyList<string>? keys = null) => _keys = keys ?? UserSettings.Keys;
+
         /// <inheritdoc/>
         public string? Get(string key) => PlayerPrefs.HasKey(key) ? PlayerPrefs.GetString(key) : null;
 
         /// <inheritdoc/>
         public void Set(string key, string value)
         {
-            if (UserSettings.Keys.Contains(key))
+            if (_keys.Contains(key))
             {
                 PlayerPrefs.SetString(key, value);
                 PlayerPrefs.Save();
@@ -35,14 +40,22 @@ namespace HvGame.Game
         public static UserSettings Current => _current ??= new UserSettings(Store)
         {
             MoodAsked = AskedMood(),
-            RemoteLikely = ScriptedRun.ValueOf(Args, ScriptedRun.PlaythroughOption) == null && IsRemote(), // a play-through asks nothing of this computer
+            RemoteLikely = !Headset.Is && ScriptedRun.ValueOf(Args, ScriptedRun.PlaythroughOption) == null && IsRemote(), // a play-through asks nothing of this computer
         };
 
         /// <summary>
         /// Where every setting of the game is kept, in the browser too: PlayerPrefs, but a scripted run stores nothing. Nothing else in the game
         /// reads or writes PlayerPrefs.
         /// </summary>
-        public static ISettingsStore Store => _store ??= ScriptedRun.Store(Args, new PlayerPrefsStore());
+        public static ISettingsStore Store => _store ??= Headset.Is ? Comfort : ScriptedRun.Store(Args, new PlayerPrefsStore());
+
+        /// <summary>The settings of a headset with the comfort of turning (<see cref="XrSettings"/>): there they are also <see cref="Store"/>.</summary>
+        public static XrSettings Comfort => _comfort ??= new XrSettings(new PlayerPrefsStore(XrSettings.Keys));
+
+        private static XrSettings? _comfort;
+
+        /// <summary>Tests that play as a headset: the settings are read again.</summary>
+        internal static void Forget() => ResetStatics();
 
         private static string[] Args => DesktopApp.IsDesktop ? System.Environment.GetCommandLineArgs() : System.Array.Empty<string>();
 
@@ -75,7 +88,7 @@ namespace HvGame.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            (_current, _store) = (null, null);
+            (_current, _store, _comfort) = (null, null, null);
             Moods.Forget();
         }
 
@@ -83,7 +96,7 @@ namespace HvGame.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ApplyGraphics()
         {
-            if (DesktopApp.IsDesktop)
+            if (Headset.WholeGame)
             {
                 GraphicsChoice.Apply(Current);
             }

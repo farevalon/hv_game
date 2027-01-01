@@ -175,8 +175,8 @@ namespace HvGame.Game
             _camera = camera;
             camera.clearFlags = Painted ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             camera.backgroundColor = RenderSettings.fogColor;
-            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
-            Shader.SetGlobalFloat(ToneMapped, 1);
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = Headset.ColourCurve;
+            Shader.SetGlobalFloat(ToneMapped, Headset.ColourCurve ? 1 : 0);
         }
 
         /// <summary>Waits for the pictures of the sky and shows them; the game waits in <see cref="Update"/>.</summary>
@@ -435,7 +435,7 @@ namespace HvGame.Game
         {
             if (_sun != null)
             {
-                _sun.shadows = SceneQuality.Current.Shadows && Air.Shadows ? LightShadows.Soft : LightShadows.None;
+                _sun.shadows = SceneQuality.Current.Shadows && Air.Shadows && (!Headset.Is || XrHeadset.LiveShadows(DesktopSettings.Current.Quality)) ? LightShadows.Soft : LightShadows.None;
                 foreach (var air in Awaited)
                 {
                     _ = For(air);

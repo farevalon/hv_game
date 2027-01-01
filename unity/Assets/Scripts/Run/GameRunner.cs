@@ -72,6 +72,9 @@ namespace HvGame.Game
         /// <summary>The player's camera mode and worker model (T-265; null before the run is built).</summary>
         public PlayerView? View { get; private set; }
 
+        /// <summary>How the player sees and points: at a screen or in a headset (null before the run is built).</summary>
+        public IPlayerRig? Rig { get; private set; }
+
         /// <summary>The dressed worker of the desktop version, or null.</summary>
         public WorkerView? Worker { get; private set; }
 
@@ -196,6 +199,11 @@ namespace HvGame.Game
             {
                 Player.Eye.fieldOfView = SceneFovDeg;
                 Worker = WorkerView.Attach(View, plan.Game, Events, () => Running, () => Mood); // clothes, equipment and tools (T-422)
+            }
+            Rig = Headset.Is && Scene != null ? XrRig.Attach(this) : (IPlayerRig)new DesktopRig(Player, () => Worker);
+            if (Scene != null)
+            {
+                Scene.Effects.SprayFrom = () => Rig.SprayFrom;
             }
             if (Scene != null)
             {

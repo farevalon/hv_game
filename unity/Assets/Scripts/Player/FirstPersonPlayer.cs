@@ -72,6 +72,14 @@ namespace HvGame.Game
         /// <summary>Drops a value set on <see cref="Active"/>: the cursor and gamepad state decide again.</summary>
         public void ClearActive() => _active = null;
 
+        /// <summary>
+        /// A headset's rig moves the feet and turns them (<see cref="XrRig"/>): this component then reads no device and leaves <see cref="Eye"/> alone.
+        /// </summary>
+        public bool Driven { get; set; }
+
+        /// <summary>The feet were put somewhere without walking there (ladder, respawn, teleport, out of an obstacle).</summary>
+        public event System.Action? Placed;
+
         /// <summary>True if an obstacle stopped the body in the last step (game.js contact rule input).</summary>
         public bool Bumped { get; private set; }
 
@@ -158,7 +166,9 @@ namespace HvGame.Game
         /// <summary>Puts the feet at (x, z), clamped to the limit, facing <paramref name="yaw"/> (respawn, start).</summary>
         public void Teleport(float x, float z, float yaw) => Teleport(x, z, yaw, 0f);
 
-        internal void Teleport(float x, float z, float yaw, float pitch)
+        internal void Teleport(float x, float z, float yaw, float pitch) => Put(x, z, yaw, pitch, 0f);
+
+        private void Put(float x, float z, float yaw, float pitch, float elevation)
         {
             x = PlayerMotion.Clamp(x, Limit);
             z = PlayerMotion.Clamp(z, Limit);
@@ -166,23 +176,27 @@ namespace HvGame.Game
             {
                 (Mover.X, Mover.Z) = (x, z);
             }
-            Elevation = 0f;
+            Elevation = elevation;
             PutFeet(x, z);
             _yaw = Axes.Heading(yaw);
             _pitch = pitch;
             ApplyRotation();
             Bumped = false;
+            Placed?.Invoke();
+        }
+
+        /// <summary>Turns the body to <paramref name="yaw"/> in the pool's axes: where the head in a headset looks.</summary>
+        public void Face(float yaw)
+        {
+            _yaw = Axes.Heading(yaw);
+            ApplyRotation();
         }
 
         /// <summary>
         /// The rules' event <c>climb</c>: the feet at the ladder's (x, z), <paramref name="elevation"/> metres up, or back on the
         /// ground with 0. The view stays.
         /// </summary>
-        public void Climb(float x, float z, float elevation)
-        {
-            Teleport(x, z, Yaw, _pitch);
-            Elevation = elevation;
-        }
+        public void Climb(float x, float z, float elevation) => Put(x, z, Yaw, _pitch, elevation);
 
         // The controller is off while the feet are put somewhere, else it would undo the move; with a Mover it stays off.
         private void PutFeet(double x, double z)
@@ -197,7 +211,10 @@ namespace HvGame.Game
         /// One movement step for a move input (x strafe, y forward): moves with collision and the limit and sets
         /// <see cref="Bumped"/>. Called every frame from the Move action; tests call it directly.
         /// </summary>
-        public void Step(Vector2 move, bool sprint, float dt)
+        public void Step(Vector2 move, bool sprint, float dt) => Step(move, sprint, dt, (0, 0));
+
+        /// <summary>The same with the way that the player's own steps took the head over the floor (a headset), metres in the pool's axes.</summary>
+        internal void Step(Vector2 move, bool sprint, float dt, (double X, double Z) body)
         {
             Bumped = false;
             if (!InputEnabled || Climbing)
@@ -208,7 +225,7 @@ namespace HvGame.Game
             if (Mover != null)
             {
                 var (px, pz) = Axes.Ground(dx, dz);
-                Mover.Move(px, pz);
+                Mover.Move(px + body.X, pz + body.Z);
                 Bumped = Mover.Bumped;
                 PutFeet(Mover.X, Mover.Z);
                 return;
@@ -271,7 +288,7 @@ namespace HvGame.Game
 
         private void Update()
         {
-            if (Actions == null)
+            if (Actions == null || Driven)
             {
                 return;
             }
@@ -354,7 +371,7 @@ namespace HvGame.Game
         private void ApplyRotation()
         {
             transform.rotation = Quaternion.Euler(0f, _yaw * Mathf.Rad2Deg, 0f);
-            if (Eye != null)
+            if (Eye != null && !Driven)
             {
                 Eye.transform.localRotation = Quaternion.Euler(_pitch * Mathf.Rad2Deg, 0f, 0f);
             }

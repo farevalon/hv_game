@@ -15,7 +15,7 @@ namespace HvGame.Game
     {
         /// <summary>The names of the changes.</summary>
         public const string View = "view", FullScreen = "full-screen", Graphics = "graphics", Sound = "sound", Guide = "guide",
-            ReduceFlash = "reduce-flash", RemoteMouse = "remote-mouse";
+            ReduceFlash = "reduce-flash", RemoteMouse = "remote-mouse", Turn = "turn", DarkEdges = "dark-edges", Vibration = "vibration";
 
         private readonly Option _sound, _fullScreen;
 
@@ -24,15 +24,16 @@ namespace HvGame.Game
         {
             name = "options";
             pickingMode = PickingMode.Ignore;
-            Dt.Text(StartModel.OptionsHeading, Dt.Body, "accent-held", bold: true).In(this, "dt-gap");
+            Dt.Text(Headset.Is ? HeadsetText.Options : StartModel.OptionsHeading, Dt.Body, "accent-held", bold: true).In(this, "dt-gap");
             var views = Dt.Box("dt-flow").In(this);
             Choice(views, View, new[] { StartModel.ThirdPersonLabel, StartModel.FirstPersonLabel }, settings.View == ViewMode.First ? 1 : 0,
                 i => settings.View = i == 1 ? ViewMode.First : ViewMode.Third, changed);
             _fullScreen = Check(views, FullScreen, StartModel.FullScreenLabel, settings.FullScreen, on => settings.FullScreen = on, changed);
+            Dt.Show(views, !Headset.Is);
             var qualities = Dt.Box("dt-flow", "quality").In(this);
             Choice(qualities, Graphics, StartModel.QualityLabels, (int)settings.Quality,
                 i => settings.Quality = (QualityLevel)i, changed);
-            new DropList("resolution", "", StartModel.ResolutionHint, StartModel.ResolutionLabels.Select((text, i) => ($"{i}", text)).ToList(), (int)settings.Resolution, i =>
+            var resolution = new DropList("resolution", "", StartModel.ResolutionHint, StartModel.ResolutionLabels.Select((text, i) => ($"{i}", text)).ToList(), (int)settings.Resolution, i =>
             {
                 settings.Resolution = (PictureResolution)i;
                 changed(Graphics);
@@ -40,7 +41,19 @@ namespace HvGame.Game
             _sound = Check(this, Sound, StartModel.SoundLabel, settings.Sound, on => settings.Sound = on, changed);
             Check(this, Guide, StartModel.GuideLabel, settings.Guide, on => settings.Guide = on, changed);
             Check(this, ReduceFlash, StartModel.ReduceFlashLabel, settings.ReduceFlash, on => settings.ReduceFlash = on, changed);
-            Check(this, RemoteMouse, StartModel.RemoteMouseLabel, settings.RemoteMouse, on => settings.RemoteMouse = on, changed);
+            var remote = Check(this, RemoteMouse, StartModel.RemoteMouseLabel, settings.RemoteMouse, on => settings.RemoteMouse = on, changed);
+            if (!Headset.Is)
+            {
+                return;
+            }
+            Dt.Show(resolution, false);
+            Dt.Show(remote, false);
+            var comfort = DesktopSettings.Comfort;
+            Choice(Dt.Box("dt-flow", "turning").In(this), Turn,
+                XrSettings.Angles.Select(a => string.Format(System.Globalization.CultureInfo.InvariantCulture, HeadsetText.Turn, a)).ToList(),
+                Math.Max(0, XrSettings.Angles.ToList().IndexOf(comfort.SnapDegrees)), i => comfort.SnapDegrees = XrSettings.Angles[i], changed);
+            Check(this, DarkEdges, HeadsetText.DarkEdges, comfort.Vignette, on => comfort.Vignette = on, changed);
+            Check(this, Vibration, HeadsetText.Vibration, comfort.Vibration, on => comfort.Vibration = on, changed);
         }
 
         /// <summary>Shows the sound's state after M.</summary>

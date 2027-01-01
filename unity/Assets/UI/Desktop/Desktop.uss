@@ -214,6 +214,16 @@
 /* The colours over the whole view: a violation, and the heat of a fire at the edge. */
 .dt-wash { opacity: 0; }
 
+/* The headset's boards (T-550): each part of the panels has its own, so that it takes all of its room. */
+.dt-board .dt-message-area { left: 0; right: 0; top: 0; }
+.dt-board .dt-prompt-row { left: 0; right: 0; bottom: 120px; align-items: center; }
+.dt-board .dt-prompt { max-width: 430px; }
+.dt-board .dt-backdrop { opacity: 0; }
+.dt-board .dt-viewfinder { right: 0; bottom: 0; scale: 1.4; transform-origin: right bottom; }
+.dt-belt { position: absolute; right: 12px; bottom: 12px; width: 368px; }
+.dt-belt-slot { width: 62px; height: 62px; margin: 2px; border-width: 1px; border-radius: 6px; align-items: center; justify-content: center; }
+.dt-belt-slot--marked { border-width: 3px; }
+
 /* The tokens, last: they win over the colours above. */
 .dt-ink-zone-safe { color: var(--zone-safe); }
 .dt-ink-zone-vicinity { color: var(--zone-vicinity); }

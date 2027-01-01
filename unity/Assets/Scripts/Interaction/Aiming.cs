@@ -273,7 +273,7 @@ namespace HvGame.Game
             return game.Pool.Voltages[voltage];
         }
 
-        private static string? StepTarget(Step? step) => step switch
+        internal static string? StepTarget(Step? step) => step switch
         {
             InteractStep i => i.Target,
             UseStep u => u.Target,

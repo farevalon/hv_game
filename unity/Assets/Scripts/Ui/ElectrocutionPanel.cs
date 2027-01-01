@@ -73,6 +73,9 @@ namespace HvGame.Game
         /// <summary>Current flash opacity, 0..1 (the schedule, before the colour's own alpha).</summary>
         public float FlashOpacity { get; private set; }
 
+        /// <summary>The flash's colour now, with its opacity.</summary>
+        public Color Flash { get; private set; }
+
         /// <summary>Current black overlay opacity, 0..1.</summary>
         public float FadeOpacity { get; private set; }
 
@@ -163,6 +166,7 @@ namespace HvGame.Game
             FlashOpacity = (float)FlashSchedule.Opacity(_desktop && game.Burning ? -1 : elapsed, reduced);
             var colour = reduced ? ReducedColour : StrobeColour;
             colour.a *= FlashOpacity;
+            Flash = colour;
             _flash.style.backgroundColor = colour;
             _flash.style.display = FlashOpacity > 0 ? DisplayStyle.Flex : DisplayStyle.None;
 
