@@ -97,6 +97,7 @@ Shader "HvGame/LandCover"
 
             half4 Fragment(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 normal = normalize(input.normalWS);
                 float3 at = float3(input.positionWS.xy, -input.positionWS.z); // in the pool's axes
                 float4 own = SAMPLE_TEXTURE2D(_Main, sampler_Main, input.uv);
