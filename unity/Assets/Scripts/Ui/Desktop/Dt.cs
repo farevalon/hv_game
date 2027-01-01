@@ -133,7 +133,7 @@ namespace HvGame.Game
             return button;
         }
 
-        /// <summary>A part with its heading, set apart by a bar in <paramref name="accent"/>.</summary>
+        /// <summary>A part with its heading, set apart by a bar in <paramref name="accent"/>; its <paramref name="lines"/> name the keys or buttons of the device in use.</summary>
         public static VisualElement Section(string heading, IEnumerable<string> lines, string accent = "accent-held")
         {
             var card = Box("dt-card");
@@ -141,7 +141,7 @@ namespace HvGame.Game
             Text(heading, Small, "accent-held", bold: true).In(card);
             foreach (var line in lines)
             {
-                Text(line).In(card);
+                Text(Wording.Of(line)).In(card);
             }
             return card;
         }
@@ -169,7 +169,7 @@ namespace HvGame.Game
         public static VisualElement ZoneLegend()
         {
             var legend = Box("dt-gap--m", "zone-legend");
-            Text(HowToPlay.ZonesHeading, Small).In(legend, "dt-gap");
+            Text(Wording.Of(HowToPlay.ZonesHeading), Small).In(legend, "dt-gap");
             foreach (var zone in HowToPlay.Zones)
             {
                 var row = Box("dt-row dt-row--top dt-control").In(legend);
@@ -187,6 +187,7 @@ namespace HvGame.Game
     internal sealed class KeyLine : VisualElement
     {
         private readonly VisualElement _caps = Dt.Box("dt-row dt-fixed");
+        private readonly VisualElement _words;
         private readonly string _size;
         private string _keys = "";
 
@@ -198,10 +199,28 @@ namespace HvGame.Game
             AddToClassList("dt-row");
             AddToClassList("dt-row--top");
             Add(_caps);
-            var words = Dt.Box().In(this);
-            words.style.flexShrink = 1;
-            Head = Dt.Text("", size, bold: bold).In(words);
-            Detail = Dt.Text("", Dt.Read).In(words);
+            _words = Dt.Box().In(this);
+            _words.style.flexShrink = 1;
+            Head = Dt.Text("", size, bold: bold).In(_words);
+            Detail = Dt.Text("", Dt.Read).In(_words);
+        }
+
+        /// <summary>
+        /// The caps and the words together are at most so wide, panel units. Needed in a box that is only as wide as its text: its most alone gives words that fit
+        /// in it without the caps, but not beside them, two lines and the height of one (T-552).
+        /// </summary>
+        public void Within(float units)
+        {
+            var caps = 0f;
+            _words.style.maxWidth = units;
+            _caps.RegisterCallback<GeometryChangedEvent>(e => // in the same picture (T-518)
+            {
+                if (Math.Abs(e.newRect.width - caps) >= TaskScroll.Still) // not for the rounding of its edges, which changes with the width of the box
+                {
+                    caps = e.newRect.width;
+                    _words.style.maxWidth = units - caps;
+                }
+            });
         }
 
         /// <summary>What to do.</summary>

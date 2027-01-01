@@ -217,8 +217,18 @@
 /* The headset's boards (T-550): each part of the panels has its own, so that it takes all of its room. */
 .dt-board .dt-message-area { left: 0; right: 0; top: 0; }
 .dt-board .dt-prompt-row { left: 0; right: 0; bottom: 120px; align-items: center; }
-.dt-board .dt-prompt { max-width: 430px; }
+.dt-board .dt-prompt { max-width: none; } /* PromptBox gives its line the room */
 .dt-board .dt-backdrop { opacity: 0; }
+.dt-board .dt-start { opacity: 0; } /* no rim around the start screen's card */
+/* The scroll bar lies over a margin of the scrolling part that is always free: whether it shows changes the width of no text, so it can never go on and off
+   without end, as Godot's once did (T-545). Wider than at a screen: it is aimed at from 1.5 m. */
+.dt-board .dt-dialog-scroll .unity-scroll-view__content-viewport { margin-right: 22px; }
+.dt-board .dt-dialog-scroll .unity-scroller--vertical { position: absolute; top: 0; right: 0; bottom: 0; width: 14px; margin-left: 0; }
+.dt-board .dt-dialog-scroll .unity-scroller__slider, .dt-board .dt-dialog-scroll .unity-base-slider__input { width: 14px; min-width: 14px; }
+.dt-board .dt-dialog-scroll .unity-base-slider__drag-container, .dt-board .dt-dialog-scroll .unity-base-slider__tracker { width: 14px; }
+.dt-board .dt-dialog-scroll .unity-base-slider__dragger { width: 14px; min-height: 44px; }
+/* The keys for the seed: wide enough for a ray from the hand, with a gap between them. */
+.dt-board .dt-digit { min-width: 46px; padding: 4px 8px; margin: 0 6px 6px 0; }
 .dt-board .dt-viewfinder { right: 0; bottom: 0; scale: 1.4; transform-origin: right bottom; }
 .dt-belt { position: absolute; right: 12px; bottom: 12px; width: 368px; }
 .dt-belt-slot { width: 62px; height: 62px; margin: 2px; border-width: 1px; border-radius: 6px; align-items: center; justify-content: center; }

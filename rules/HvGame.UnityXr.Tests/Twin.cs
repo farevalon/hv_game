@@ -16,6 +16,9 @@ namespace HvGame.UnityXr.Tests
     {
         private const BindingFlags Shown = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
+        // Only says whether to draw again: ours also counts the van's text, which changes with the title anyway.
+        private const string NotShown = "TaskPanelView.Key";
+
         private readonly object _ours, _theirs;
         private readonly string _name;
         private int _calls;
@@ -183,7 +186,7 @@ namespace HvGame.UnityXr.Tests
                     {
                         break;
                     }
-                    foreach (var property in theirs.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0))
+                    foreach (var property in theirs.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0 && $"{theirs.GetType().Name}.{p.Name}" != NotShown))
                     {
                         Same(Member(ours, property.Name), property.GetValue(theirs), $"{where}.{property.Name}");
                     }

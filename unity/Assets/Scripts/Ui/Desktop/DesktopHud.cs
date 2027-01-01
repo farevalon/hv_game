@@ -40,9 +40,20 @@ namespace HvGame.Game
         /// <summary>The Guide-me numbers while the task panel is hidden.</summary>
         public GuideStrip Guide { get; } = new GuideStrip();
 
+        /// <summary>
+        /// Counts the changes of what warns: the zone, the clock's colour, the lives, an emergency or a storm. In a headset the board is then drawn at once
+        /// (<see cref="XrPictureTurns"/>); distance, time and points wait for its turn.
+        /// </summary>
+        public int News { get; private set; }
+
+        private (string? Zone, string? Clock, string? Lives, bool Alarm) _warns;
+
         /// <summary>Shows <paramref name="m"/>.</summary>
         public void Show(HudModel m)
         {
+            var warns = (m.Zone.Text, m.Clock?.ClassName, m.LivesText, m.Emergency || m.Storm);
+            News += warns == _warns ? 0 : 1;
+            _warns = warns;
             Dt.Set(_header, m.Header);
             Dt.Style(_header, m.Emergency || m.Storm ? "now--emergency" : null);
             Dt.Set(_score, $"{m.Score}   {m.Hearts}");
@@ -55,7 +66,7 @@ namespace HvGame.Game
             Dt.Set(_distance, m.Distance.Length > 0 ? $"{m.Distance}  {m.PartLabel}" : "");
             Dt.Set(_clock, m.Clock?.Text ?? "", m.Clock?.ClassName);
             Dt.Set(_caption, m.Clock?.Caption ?? "");
-            Dt.Set(_hand, m.HandTop.Length > 0 ? $"{m.HandTop}\n{m.HandBottom}" : m.HandBottom);
+            Dt.Set(_hand, m.HandTop.Length > 0 ? $"{Wording.Of(m.HandTop)}\n{m.HandBottom}" : Wording.Of(m.HandBottom));
             if (m.HeldId != _held)
             {
                 _held = m.HeldId;
@@ -70,7 +81,7 @@ namespace HvGame.Game
             {
                 slots.Append(slot.Held ? $"[{slot.Number}] " : $"{slot.Number} ");
             }
-            Dt.Set(_tools, $"{slots}{m.Tools.OverflowText}  {m.Tools.Hint}");
+            Dt.Set(_tools, $"{slots}{m.Tools.OverflowText}  {Wording.Of(m.Tools.Hint)}");
             Dt.Set(_run, m.RunLabel);
         }
     }
@@ -84,6 +95,9 @@ namespace HvGame.Game
         private readonly VisualElement _box;
         private readonly Label _kind, _lead, _rest;
         private Message? _shown;
+
+        // In a headset a text is only so wide that it has room between the boards at the hands (T-530), but wider rather than longer than so many lines. Units.
+        private const double AloneText = 400, MostText = 620, AloneLines = 6, BoxSides = 34, LetterShare = 0.52;
 
         /// <summary>The hidden line.</summary>
         public MessageLine()
@@ -101,6 +115,9 @@ namespace HvGame.Game
         /// <summary>What it shows, or "".</summary>
         public string Text => _shown?.Text ?? "";
 
+        /// <summary>Counts the messages shown and hidden.</summary>
+        public int News { get; private set; }
+
         /// <summary>The box around the message.</summary>
         public VisualElement Box => _box;
 
@@ -112,6 +129,7 @@ namespace HvGame.Game
                 return;
             }
             _shown = message;
+            News++;
             Dt.Show(this, message != null);
             if (message == null)
             {
@@ -122,6 +140,10 @@ namespace HvGame.Game
             Dt.Set(_lead, Wording.Of(lead));
             Dt.Set(_rest, Wording.Of(rest));
             Dt.Edge(_box, Palette.EdgeOf(Palette.StyleOf(message.ClassName)));
+            if (Headset.Is)
+            {
+                _box.style.maxWidth = (float)(System.Math.Clamp(message.Text.Length * 18 * LetterShare / AloneLines, AloneText, MostText) + BoxSides);
+            }
         }
     }
 
@@ -131,6 +153,8 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class PromptBox : VisualElement
     {
+        private const float HeadsetLine = 390; // so that it has room between the boards at the hands
+
         private readonly KeyLine _line = new KeyLine(Dt.Body, true);
         private string _text = "";
 
@@ -142,12 +166,23 @@ namespace HvGame.Game
             AddToClassList("dt-panel");
             AddToClassList("dt-prompt");
             _line.In(this);
+            if (Headset.Is)
+            {
+                _line.Within(HeadsetLine);
+            }
             Dt.Show(this, false);
         }
+
+        /// <summary>Counts the other prompts.</summary>
+        public int News { get; private set; }
+
+        private bool _action;
 
         /// <summary>Shows <paramref name="prompt"/>; <paramref name="action"/>: something to do now, with a blue frame and bar as well as the fill.</summary>
         public void Show(string prompt, bool action)
         {
+            News += prompt == _text && action == _action ? 0 : 1;
+            _action = action;
             if (prompt != _text)
             {
                 _text = prompt;

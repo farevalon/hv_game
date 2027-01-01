@@ -33,6 +33,14 @@ namespace HvGame.Game
         /// <summary>The whole picture in the boards' units.</summary>
         public static readonly Vector2Int Units = new Vector2Int(1920, 1240);
 
+        /// <summary>The signs above the stations (<see cref="WorldSigns"/>) have the corner that no board needs: so many, each so wide and high, units.</summary>
+        public const int Signs = 18, SignUnits = 120;
+
+        private const int SignsPerRow = 6;
+
+        // No screen: while the picture is not drawn, the panel has no picture, and without one it would go to the display.
+        private const int NoDisplay = 7;
+
         private static readonly Dictionary<XrPart, (BoardPlan Plan, int X, int Y)> Parts = new Dictionary<XrPart, (BoardPlan, int, int)>
         {
             [XrPart.Dialog] = (XrBoards.Dialog, 0, 0),
@@ -47,7 +55,8 @@ namespace HvGame.Game
             public PanelSettings? Settings;
             public PanelScaleMode Mode;
             public float Scale;
-            public bool Clear;
+            public bool Clear, Draws;
+            public int Display;
             public int Users;
         }
 
@@ -60,6 +69,7 @@ namespace HvGame.Game
         {
             _use = use;
             use.Users++;
+            Wake(); // the user before may have let it rest
         }
 
         // Domain reload is off: a picture of an earlier play session is gone.
@@ -82,13 +92,13 @@ namespace HvGame.Game
             var settings = panel != null ? panel.panelSettings : null;
             if (settings != null)
             {
-                (_now.Settings, _now.Mode, _now.Scale, _now.Clear) = (settings, settings.scaleMode, settings.scale, settings.clearColor);
+                (_now.Settings, _now.Mode, _now.Scale, _now.Clear, _now.Display) = (settings, settings.scaleMode, settings.scale, settings.clearColor, settings.targetDisplay);
                 settings.scaleMode = PanelScaleMode.ConstantPixelSize;
                 settings.scale = (float)XrBoards.Sharpness;
                 settings.clearColor = true;
                 if (KioskScreen.Draws(SystemInfo.graphicsDeviceType))
                 {
-                    settings.targetTexture = picture;
+                    (settings.targetTexture, settings.targetDisplay, _now.Draws) = (picture, NoDisplay, true);
                 }
             }
             return new XrPicture(_now);
@@ -96,6 +106,31 @@ namespace HvGame.Game
 
         /// <summary>The picture.</summary>
         public RenderTexture Picture => _use.Picture;
+
+        /// <summary>The picture in use, or null outside a headset.</summary>
+        public static RenderTexture? Current => _now?.Picture;
+
+        /// <summary>The panels are drawn in this frame, or stay as they are in the picture. Called after everything that changes them; <see cref="Wake"/> ends the rest.</summary>
+        public void Draw(bool now)
+        {
+            if (_use.Draws && !now && _use.Settings is { } settings && settings != null)
+            {
+                settings.targetTexture = null; // UI Toolkit draws a panel with a picture in every frame, whether it changed or not
+            }
+        }
+
+        /// <summary>In every frame before the panels are laid out: they are as large as their picture, so they must have it then.</summary>
+        public static void Wake()
+        {
+            if (_now is { Draws: true, Settings: { } settings } && settings != null && settings.targetTexture != _now.Picture)
+            {
+                settings.targetTexture = _now.Picture;
+            }
+        }
+
+        /// <summary>The rectangle of sign <paramref name="i"/>, units from the upper left corner.</summary>
+        public static Rect SignArea(int i) =>
+            new Rect(XrBoards.View.UnitsX + XrBoards.Finder.UnitsX + i % SignsPerRow * SignUnits, XrBoards.Dialog.UnitsY + i / SignsPerRow * SignUnits, SignUnits, SignUnits);
 
         /// <summary>The layout of a board.</summary>
         public static BoardPlan PlanOf(XrPart part) => Parts[part].Plan;
@@ -136,6 +171,7 @@ namespace HvGame.Game
             _gone = true;
             if (--_use.Users > 0)
             {
+                Wake(); // nobody else would do it for a start screen that is there already
                 return;
             }
             if (_now == _use)
@@ -145,6 +181,7 @@ namespace HvGame.Game
             if (_use.Settings is { } settings && settings != null)
             {
                 settings.targetTexture = null;
+                settings.targetDisplay = _use.Display;
                 settings.scaleMode = _use.Mode;
                 settings.scale = _use.Scale;
                 settings.clearColor = _use.Clear;

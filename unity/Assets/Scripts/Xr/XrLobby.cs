@@ -18,6 +18,7 @@ namespace HvGame.Game
         private PanelRenderer? _panel;
         private XrPicture _picture = null!;
         private Transform _stage = null!;
+        private DesktopStart? _start;
         private bool _placed;
 
         /// <summary>The play space.</summary>
@@ -57,6 +58,7 @@ namespace HvGame.Game
         {
             Screen?.Dispose();
             Screen = new XrScreen(_panel, root, null, null);
+            _start = root.Q<DesktopStart>();
             _placed = false;
         }
 
@@ -73,7 +75,12 @@ namespace HvGame.Game
                 screen.Replace();
             }
             screen.Place(Time.deltaTime, Room, true);
-            _latch.Add(_controls.Read(Room.Devices.Read(), true, Time.deltaTime));
+            var commands = _controls.Read(Room.Devices.Read(), true, Time.deltaTime, _start?.Page ?? 0);
+            if (commands.Frame.Pause)
+            {
+                DropList.TakesEscape(); // B closes an open list; there is nothing else to go back to
+            }
+            _latch.Add(commands);
             var (press, scroll) = _latch.Take();
             Room.Laser(screen.Point(Room.Right.Tracked ? Room.Right.Ray : (Ray?)null, press, scroll) ?? 2, true);
         }

@@ -40,6 +40,9 @@ namespace HvGame.Game
         /// <summary>The marks drawn now.</summary>
         public IReadOnlyList<ScadaMark> Marks => _marks;
 
+        /// <summary>No letters are smaller, panel units (<see cref="XrBoards.ScadaText"/>); 0: as small as the picture asks.</summary>
+        public double LeastText { get; set; }
+
         /// <summary>How often it was drawn.</summary>
         public int Drawn { get; private set; }
 
@@ -78,7 +81,7 @@ namespace HvGame.Game
             {
                 return; // the first layout draws it
             }
-            _marks = ScadaDrawing.Of(_model, box.width, box.height, _bright, Measure, _choosing);
+            _marks = ScadaDrawing.Of(_model, box.width, box.height, _bright, Measure, _choosing, LeastText);
             var used = 0;
             foreach (var mark in _marks)
             {
