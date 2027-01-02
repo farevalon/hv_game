@@ -592,7 +592,9 @@ namespace HvGame.Tests
                 yield return Frames(HeadTrack.SettleFrames + 4);
                 Time.timeScale = 0; // the rain and the clouds stand still, so that only the lightning differs
                 yield return Frames(3);
+                CameraPicture.Free(See()); // in the Editor the first picture drawn of a scene may have a wrong light (T-571), and nothing was drawn until now
                 var (before, near) = (Light($"lightning-{strike}-before"), storm.Near);
+                Assert.AreEqual(0, Brighter(before, Light()).Whole, "the picture was not right yet");
                 Ui.ShowStorm("near", 0, true, s => s.Light > 0.98);
                 Assert.Greater(storm.Light, 0.98);
                 Assert.AreEqual(strike, storm.Strike);
@@ -652,13 +654,7 @@ namespace HvGame.Tests
         // The relative luminance (0 to 1) of every pixel of what one eye sees now, without the board of the messages.
         private float[] Light(string name = null)
         {
-            Rig.Screen.View.Show(false);
-            var (head, picture) = (Rig.Eye, CameraPicture.New(Size, Size));
-            var angle = head.fieldOfView;
-            (head.fieldOfView, head.aspect) = (90, 1);
-            Assert.IsTrue(CameraPicture.Draw(head, picture), "the renderer cannot draw into a picture");
-            head.fieldOfView = angle;
-            head.ResetAspect();
+            var picture = See();
             var copy = new Texture2D(Size, Size, TextureFormat.RGB24, false);
             CameraPicture.Copy(picture, copy, 0);
             CameraPicture.Free(picture);
@@ -670,6 +666,18 @@ namespace HvGame.Tests
             Assert.Less(unready, PictureLook.UnreadyMost, $"{name}: surfaces were not ready when the picture was drawn");
             Assert.Greater(light.Average(), 0.04f, $"{name}: the picture is nearly black"); // the storm's own are at 0.09
             return light;
+        }
+
+        private RenderTexture See()
+        {
+            Rig.Screen.View.Show(false);
+            var (head, picture) = (Rig.Eye, CameraPicture.New(Size, Size));
+            var angle = head.fieldOfView;
+            (head.fieldOfView, head.aspect) = (90, 1);
+            Assert.IsTrue(CameraPicture.Draw(head, picture), "the renderer cannot draw into a picture");
+            head.fieldOfView = angle;
+            head.ResetAspect();
+            return picture;
         }
 
         // In the Editor a shader that is not compiled yet is drawn in a plain colour, which would be measured instead of the scene (T-570). The built app has all its shaders.

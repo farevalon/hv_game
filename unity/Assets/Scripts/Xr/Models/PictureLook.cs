@@ -55,8 +55,8 @@ namespace HvGame.Game
 
         /// <summary>
         /// How many percent of a picture have a pure red, cyan or magenta (T-570), as the tone curve shows them: what a renderer draws while a shader or a texture is not ready.
-        /// Cyan is also found below a cover that is half dark. Nothing large in the game has one of them: faulty first pictures had 3.6 percent of red and 5.0 of cyan, and of
-        /// 395 good ones the worst had 0.8 (a red box).
+        /// Cyan is also found below a cover that is half dark. Nothing large in the game has one of them: faulty pictures had 3.6 and 4.1 percent of red,
+        /// 1.9 of magenta and 5.0 of cyan, and of 395 good ones the worst had 0.8 (a red box).
         /// </summary>
         public static double Unready(int width, int height, Func<int, int, (byte R, byte G, byte B)> colour)
         {
@@ -80,6 +80,6 @@ namespace HvGame.Game
         }
 
         /// <summary>More than this is a fault, percent.</summary>
-        public const double UnreadyMost = 2;
+        public const double UnreadyMost = 1.5;
     }
 }

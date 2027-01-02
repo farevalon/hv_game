@@ -652,7 +652,7 @@ LOOK_LINE = re.compile(
     re.M,
 )
 COVERED_LINE = re.compile(r"^\[Play\] covered: (.*?)\s*$", re.M)
-LOOK_COLOURS_MIN, LOOK_MOST_MAX, LOOK_DIFFER_MIN, LOOK_UNREADY_MAX = 500, 60.0, 1.0, 2.0
+LOOK_COLOURS_MIN, LOOK_MOST_MAX, LOOK_DIFFER_MIN, LOOK_UNREADY_MAX = 500, 60.0, 1.0, 1.5
 """Godot's limits (``godot_quest.py``). The worst of the first 68 pictures: 734 colours, 37 % (near: 47 %), 7.4 %."""
 
 

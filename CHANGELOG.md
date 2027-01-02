@@ -17,7 +17,7 @@ Still **never tried on a headset**.
 - **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump, so that there are never more than three flashes a second. The desktop game stays as it is.
 - After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there; so does the left hand's board when the arc ends (T-566).
 - Each scene begins in the dark in the headset and opens when it is finished, after 3 seconds at most (T-570).
-- Open: in the Editor's test the first picture of a thunderstorm has a wrong light; Unity's zip for the headset waits until the cause is found or the built game is shown to be free of it (T-571).
+- In the Editor's test the first picture of a thunderstorm had a wrong light. The built game had none in 12 starts with software renderers, and the test now measures only pictures that are right (T-571).
 - The pictures of each run also show the start board while the controllers sleep.
 - The tone curve inside the graphics chip waits for the first try on a headset (T-561): only there one sees whether it works.
 - In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.
