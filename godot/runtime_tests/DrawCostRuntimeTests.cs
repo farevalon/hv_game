@@ -649,12 +649,15 @@ namespace HvGame.RuntimeTests
                     await Next();
                 }
             }
-            for (var i = 0; i < 40; i++) // the board makes way for the teleport and comes back
+            var ways = 0;
+            for (var i = 0; i < 140; i++) // the board makes way for the teleport and comes back
             {
                 var (h, p) = await Next(throws: i < 20);
                 AssertThat(h && p).IsFalse();
-                AssertThat(screen.Settled || h || p).IsTrue(); // it fades: drawn in every frame but the picture's
+                AssertThat(h || !screen.Steady.Aside.Changed).IsTrue(); // drawn in the frame in which it changes
+                ways += screen.Steady.Aside.Changed ? 1 : 0;
             }
+            AssertThat(ways).IsEqual(2);
             Tell($"turns | the board made way and came back, after {clock.Elapsed.TotalSeconds:0} s");
             for (var wait = 0; wait < 4; wait++) // after a dialog the camera's board comes back with a new picture, never with the one from before
             {

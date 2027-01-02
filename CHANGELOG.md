@@ -25,7 +25,7 @@ Still **never tried on a headset**.
 - A list that just fits below its field can no longer change between below and above without end. This was found by calculation, not seen in the game.
 - GitHub now also plays two whole desktop games in a window of 1920 × 1080, opens the lists of the start and pause screens there, and fails if a panel finds no place to rest.
 
-#### Godot: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567)
+#### Godot: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567, T-572)
 
 In the VR app only; the desktop game is unchanged:
 
@@ -34,6 +34,7 @@ In the VR app only; the desktop game is unchanged:
 - While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
 - In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
 - After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head. The board at the left hand is back in its place at once after a teleport.
+- The boards at the hands, the message, the prompt and the outline no longer flicker with quick jumps or when the hand wanders over an edge: each comes and goes at most once in a second, and when one does, it counts as one of the three pulses. The left board now stays aside until no arc was thrown for 1.4 seconds (T-572).
 - Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
 
 #### All games: they say which version they are (T-549)
