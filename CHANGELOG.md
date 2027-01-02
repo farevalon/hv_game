@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569, T-570)
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569 to T-571) ([#124](https://github.com/farevalon/hv_game/pull/124))
 
 #### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566, T-570)
 
@@ -46,6 +46,8 @@ In the VR app only; the desktop game is unchanged:
 - The texts for the tester of Godot's app are in the repository now, as Unity's are: read first with the warning about flashing light, install from Windows, check sheet. They are for test build 5, ask which version the start board shows, and lie beside every package that GitHub builds.
 - The texts of both apps say that the two can be in the headset at the same time and how to tell them apart: by name, and by the version on the start board.
 - A script packs package, texts and licences into one zip file. It refuses a package of another app, version or commit, so that the sheet and the app always belong together.
+
+**Claude Code usage:** 1 session, 315,541,523 tokens (3,208 in / 1,347,772 out / 18,943,358 cache write / 295,247,185 cache read), API-equivalent cost $184.14 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2027-01-02, read at 14:30, subagents included, **with all other work on the project in that time, and with the hours before 07:35 that #123 counts too**; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 
