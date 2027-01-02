@@ -575,6 +575,7 @@ namespace HvGame.Tests
             {
                 Assert.Ignore("nothing is drawn without a graphics card");
             }
+            Compile(ahead: true);
             var storm = Runner.Scene.Storm.Show;
             yield return Until(() => Runner.Scene.Storm.Ready, "the skies of the storm are painted", 120); // before, it stays the far one's brighter sky
             DesktopSettings.Current.ReduceFlash = false; // with it there is one slow fade without lines; Reset gives it back
@@ -659,11 +660,27 @@ namespace HvGame.Tests
             var copy = new Texture2D(Size, Size, TextureFormat.RGB24, false);
             CameraPicture.Copy(picture, copy, 0);
             CameraPicture.Free(picture);
+            var colours = copy.GetPixels32();
+            var unready = PictureLook.Unready(Size, Size, (x, y) => (colours[y * Size + x].r, colours[y * Size + x].g, colours[y * Size + x].b));
             var linear = Enumerable.Range(0, 256).Select(v => Mathf.GammaToLinearSpace(v / 255f)).ToArray();
-            var light = Array.ConvertAll(copy.GetPixels32(), c => 0.2126f * linear[c.r] + 0.7152f * linear[c.g] + 0.0722f * linear[c.b]);
+            var light = Array.ConvertAll(colours, c => 0.2126f * linear[c.r] + 0.7152f * linear[c.g] + 0.0722f * linear[c.b]);
             Keep(copy, name);
+            Assert.Less(unready, PictureLook.UnreadyMost, $"{name}: surfaces were not ready when the picture was drawn");
+            Assert.Greater(light.Average(), 0.04f, $"{name}: the picture is nearly black"); // the storm's own are at 0.09
             return light;
         }
+
+        // In the Editor a shader that is not compiled yet is drawn in a plain colour, which would be measured instead of the scene (T-570). The built app has all its shaders.
+        private static void Compile(bool ahead)
+        {
+#if UNITY_EDITOR
+            UnityEditor.ShaderUtil.allowAsyncCompilation = !ahead;
+#endif
+        }
+
+        /// <summary>The other tests compile as before.</summary>
+        [TearDown]
+        public void CompileAsBefore() => Compile(ahead: false);
 
         // Beside the results of the test run on GitHub, to look at.
         private static void Keep(Texture2D picture, string name)

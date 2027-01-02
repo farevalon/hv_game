@@ -648,11 +648,11 @@ def check_cost(output: str) -> list[str]:
 
 LOOK_LINE = re.compile(
     r"^\[Play\] look (?P<name>\S+\.png): (?P<eyes>\d) eyes, (?P<colours>\d+) colours, most common (?P<most>[\d.]+) %, "
-    r"the eyes differ in (?P<differ>[\d.]+) %",
+    r"the eyes differ in (?P<differ>[\d.]+) %, (?P<unready>[\d.]+) % not ready",
     re.M,
 )
 COVERED_LINE = re.compile(r"^\[Play\] covered: (.*?)\s*$", re.M)
-LOOK_COLOURS_MIN, LOOK_MOST_MAX, LOOK_DIFFER_MIN = 500, 60.0, 1.0
+LOOK_COLOURS_MIN, LOOK_MOST_MAX, LOOK_DIFFER_MIN, LOOK_UNREADY_MAX = 500, 60.0, 1.0, 2.0
 """Godot's limits (``godot_quest.py``). The worst of the first 68 pictures: 734 colours, 37 % (near: 47 %), 7.4 %."""
 
 
@@ -666,6 +666,8 @@ def check_looks(output: str) -> list[str]:
             problems.append(f"{name}: (nearly) empty, {look['colours']} colours, one on {look['most']} %")
         if look["eyes"] == "2" and float(look["differ"]) < LOOK_DIFFER_MIN:
             problems.append(f"{name}: both eyes see the same")
+        if float(look["unready"]) > LOOK_UNREADY_MAX:  # PictureLook.Unready
+            problems.append(f"{name}: {look['unready']} % in the pure red, cyan or magenta of a surface that was not ready")
     problems += [f"covered: {what}" for what in COVERED_LINE.findall(output)]
     if "[Play] free: " not in output:
         problems.append("no '[Play] free' line: no message and no prompt was looked at")

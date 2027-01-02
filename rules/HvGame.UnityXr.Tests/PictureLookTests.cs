@@ -30,5 +30,19 @@ namespace HvGame.UnityXr.Tests
         {
             Assert.That(PictureLook.Of(512, 256, 2, (x, y) => Scene(x % 256, y)).Differ, Is.EqualTo(0));
         }
+
+        /// <summary>A surface whose shader or picture was not ready is pure red, cyan or magenta; a red glove or a hot place in the heat picture is not.</summary>
+        [TestCase(255, 52, 41, true)]
+        [TestCase(0, 255, 255, true)]
+        [TestCase(255, 0, 255, true)]
+        [TestCase(225, 0, 29, false)]
+        [TestCase(214, 48, 49, false)]
+        [TestCase(86, 180, 233, false)]
+        public void WhatWasNotReadyIsFound(int r, int g, int b, bool wrong)
+        {
+            var share = PictureLook.Unready(200, 100, (x, y) => x < 20 ? ((byte)r, (byte)g, (byte)b) : Scene(x, y));
+            Assert.That(share, wrong ? Is.EqualTo(10).Within(0.01) : Is.EqualTo(0));
+            Assert.That(share > PictureLook.UnreadyMost, Is.EqualTo(wrong));
+        }
     }
 }

@@ -472,7 +472,7 @@ def test_the_cost_of_a_picture_in_the_headset():
 
 
 def test_what_the_pictures_in_the_headset_show():
-    line = "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, the eyes differ in {4} %\n"
+    line = "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, the eyes differ in {4} %, 0.8 % not ready\n"
     free = "[Play] free: message and prompt in at-C01\n"
     both, near = (
         line.format("at-C01.png", 2, 5321, "12.3", "40.1"),
@@ -484,6 +484,7 @@ def test_what_the_pictures_in_the_headset_show():
     assert "empty" in unity.check_looks(line.format("a.png", 2, 1, "12.3", "40.1") + free)[0]
     assert "empty" in unity.check_looks(line.format("a-near.png", 1, 900, "98.0", "0.0") + free)[0]
     assert unity.check_looks(line.format("a.png", 2, 900, "9.0", "0.2") + free) == ["a.png: both eyes see the same"]
+    assert "not ready" in unity.check_looks(both.replace("0.8 %", "3.6 %") + free)[0]
     covered = "[Play] covered: target by the prompt in at-C02\n"
     assert unity.check_looks(both + free + covered) == ["covered: target by the prompt in at-C02"]
 

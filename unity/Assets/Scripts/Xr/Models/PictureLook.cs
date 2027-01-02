@@ -52,5 +52,30 @@ namespace HvGame.Game
             }
             return (fewest, most, 100.0 * differ / pixels);
         }
+
+        /// <summary>
+        /// How many percent of a picture have a pure red, cyan or magenta (T-570): what a renderer draws while a shader or a texture is not ready. Nothing large in the game has one of
+        /// them: the first picture of a scene once had 3.6 percent of red, and of 300 good ones the worst had 0.8.
+        /// </summary>
+        public static double Unready(int width, int height, Func<int, int, (byte R, byte G, byte B)> colour)
+        {
+            if (colour == null)
+            {
+                throw new ArgumentNullException(nameof(colour));
+            }
+            var (wrong, all) = (0, 0);
+            for (var y = 0; y < height; y += Step)
+            {
+                for (var x = 0; x < width; x += Step, all++)
+                {
+                    var (r, g, b) = colour(x, y);
+                    wrong += (r >= 250 && g < 80 && b < 70) || (r < 30 && g > 240 && b > 240) || (r > 240 && g < 30 && b > 240) ? 1 : 0;
+                }
+            }
+            return 100.0 * wrong / Math.Max(1, all);
+        }
+
+        /// <summary>More than this is a fault, percent.</summary>
+        public const double UnreadyMost = 2;
     }
 }

@@ -560,13 +560,18 @@ namespace HvGame.Game
                 head.ResetAspect();
                 CameraPicture.Free(one);
                 var pixels = all.GetPixels32();
-                var look = PictureLook.Of(all.width, all.height, eyes.Count, (x, y) => (pixels[y * size * eyes.Count + x].r, pixels[y * size * eyes.Count + x].g, pixels[y * size * eyes.Count + x].b));
+                (byte R, byte G, byte B) Colour(int x, int y)
+                {
+                    var c = pixels[y * size * eyes.Count + x];
+                    return (c.r, c.g, c.b);
+                }
+                var (look, unready) = (PictureLook.Of(all.width, all.height, eyes.Count, Colour), PictureLook.Unready(all.width, all.height, Colour));
                 var problem = CameraPicture.Save(all, Path.Combine(_play._folder, name));
                 problem = drawn ? problem : "the renderer cannot draw into a picture";
                 if (problem == null)
                 {
                     Debug.Log($"[Play] picture {name}");
-                    Debug.Log(FormattableString.Invariant($"[Play] look {name}: {eyes.Count} eyes, {look.Colours} colours, most common {look.Most:0.0} %, the eyes differ in {look.Differ:0.0} %"));
+                    Debug.Log(FormattableString.Invariant($"[Play] look {name}: {eyes.Count} eyes, {look.Colours} colours, most common {look.Most:0.0} %, the eyes differ in {look.Differ:0.0} %, {unready:0.0} % not ready"));
                 }
                 return problem;
             }
