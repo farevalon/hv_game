@@ -15,7 +15,8 @@ Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no
 - In the headset the sun's shadows are one picture on the ground, drawn once, and a glove without the suit shows the bare forearm.
 - GitHub plays four whole runs as in the headset, with pictures: all 12 cases and the 4 emergencies. They fail if a target is out of reach, a button does not work, or a view needs more than 400 draw calls or 1.3 million triangles.
 - A second job plays with Unity's mock headset and compares both eyes, in snow, ash and a thunderstorm.
-- Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list no longer moves to and fro without end at some sizes. The frozen 4.0.1 stays as it is.
+- Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list comes to rest at every window size (T-557). In 4.0.1 it can look for its place without end, seen at 1920 × 1080 in 2 of 5 games played by GitHub: the game goes on, but its log file grows with every picture. The frozen 4.0.1 stays as it is.
+- GitHub also plays two whole desktop games in a window of 1920 × 1080 and fails if a panel finds no place to rest (T-557).
 - The plan, and what is still open: [Version 4.1](https://farevalon.github.io/hv_game/unity-v4-vr/).
 
 **Claude Code usage:** not measured separately; part of the work on 2027-01-01. **App LLM usage:** none (the game makes no LLM calls).

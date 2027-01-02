@@ -37,6 +37,9 @@ namespace HvGame.Game
         /// <summary>The whole run at most, seconds of real time.</summary>
         public const float LimitSeconds = 240f;
 
+        /// <summary>The same with a window, which GitHub draws on the processor: 4 frames a second at 1920 x 1080 (T-557).</summary>
+        public const float WindowLimitSeconds = 900f;
+
         private const float FramesPerSecond = 60f;
 
         private string _folder = "";
@@ -97,7 +100,7 @@ namespace HvGame.Game
 
         private void Update()
         {
-            var limit = HeadsetRun.Devices != null ? HeadsetLimitSeconds : LimitSeconds;
+            var limit = HeadsetRun.Devices != null ? HeadsetLimitSeconds : Application.isBatchMode ? LimitSeconds : WindowLimitSeconds;
             if (Time.realtimeSinceStartup > limit)
             {
                 Finish($"no report within {limit:0} s");

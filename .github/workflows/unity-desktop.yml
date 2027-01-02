@@ -240,6 +240,36 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  # T-557: a whole run in a window of 1920 x 1080. There the panels' scale is 1.5, and the edges of texts fall between pixels; without a window the game has
+  # 752 x 480. In 4.0.1 the task panel found no place to rest at this size in both of these runs. Drawn on the processor, so the lowest quality.
+  unity-window-linux:
+    name: unity-window-linux (seed ${{ matrix.seed }}, ${{ matrix.weather }})
+    needs: unity-desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { seed: 42, weather: haze }
+          - { seed: 6, weather: volcanic_ash }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Software renderer and a virtual screen
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-linux
+      - run: tar -xzf hv-safety-trainer-linux.tar.gz
+      - name: Play-through in a window of 1920 x 1080
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" uv run python scripts/unity.py playthrough hv-safety-trainer/HvSafetyTrainer.x86_64 \
+            --window 1920x1080 --seed ${{ matrix.seed }} --weather ${{ matrix.weather }}
+
   # Every station as it is in the headset (T-550): both eyes side by side and the middle of the view as sharp as there. Together the
   # seeds show all 12 cases and 4 emergencies. The Windows game, as Direct3D draws on the processor there.
   unity-headset-pictures:
