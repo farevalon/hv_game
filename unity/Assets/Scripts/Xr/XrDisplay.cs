@@ -1,10 +1,12 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR;
 
 namespace HvGame.Game
 {
@@ -15,6 +17,30 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class XrDisplay : MonoBehaviour, IGraphicsTarget
     {
+        private readonly List<XRDisplaySubsystem> _displays = new List<XRDisplaySubsystem>();
+        private XRDisplaySubsystem? _display;
+
+        // The headset's display starts some frames after the program, and may come anew. Unity draws without foveation until it is told otherwise.
+        private void Update()
+        {
+            if (_display is { running: true })
+            {
+                return;
+            }
+            _display = null;
+            SubsystemManager.GetSubsystems(_displays);
+            foreach (var display in _displays)
+            {
+                if (display.running)
+                {
+                    _display = display;
+                    display.foveatedRenderingLevel = XrHeadset.Foveation;
+                    Debug.Log(FormattableString.Invariant($"[Display] foveation: {display.foveatedRenderingLevel:0.0} at most ({SystemInfo.foveatedRenderingCaps})"));
+                    return;
+                }
+            }
+        }
+
         // Before AfterSceneLoad, in which DesktopSettings hands over the stored choice.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void CreateInApp()

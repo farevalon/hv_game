@@ -99,7 +99,12 @@ namespace HvGame.Editor.Quest
             settings.depthSubmissionMode = OpenXRSettings.DepthSubmissionMode.None;
             TurnOn<OculusTouchControllerProfile>(settings);
             TurnOn<MetaQuestTouchPlusControllerProfile>(settings); // the Quest 3's own controllers
-            Set(TurnOn<FoveatedRenderingFeature>(settings), "useEyeTracking", false); // the Quest 3 has none, and it would ask for a permission
+            var foveation = TurnOn<FoveatedRenderingFeature>(settings); // XrDisplay sets how much: the package begins with none
+            Set(foveation, "useEyeTracking", false); // the Quest 3 has none, and it would ask for a permission
+            Set(foveation, "m_EnableDynamicFoveation", true); // only as much as the graphics chip needs
+            Set(foveation, "m_SkipFDMForFinalPassesSRP", true); // Unity's own choice for a Quest, which the plain Android target does not get
+            Set(foveation, "m_SkipFDMForFinalPassesSRPOverridden", true);
+            Need(settings.foveatedRenderingApi == OpenXRSettings.BackendFovationApi.SRPFoveation, "the foveation through the render pipeline");
             var quest = TurnOn<MetaQuestFeature>(settings);
             quest.ForceRemoveInternetPermission = true;
             quest.AddTargetDevice(Device, "Quest 3", true);

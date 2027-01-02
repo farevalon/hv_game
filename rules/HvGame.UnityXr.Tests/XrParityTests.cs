@@ -321,6 +321,18 @@ namespace HvGame.UnityXr.Tests
             }
         }
 
+        /// <summary>docs/desktop-guidelines.md, "Only in VR": who chose nothing gets the gentle way.</summary>
+        [Test]
+        public void AHeadsetBeginsGently()
+        {
+            var comfort = new Game.XrSettings(new Store());
+            var settings = new Game.UserSettings(comfort);
+            Assert.That((settings.ReduceFlash, comfort.Vignette, comfort.Vibration), Is.EqualTo((true, true, true)));
+            Assert.That(settings.Quality, Is.EqualTo(Game.QualityLevel.Medium));
+            Assert.That(Game.XrHeadset.GroundShadow(settings.Quality), Is.True, "the shadows are drawn once");
+            Assert.That(Game.XrHeadset.LiveShadows(settings.Quality), Is.False);
+        }
+
         [Test]
         public void TheToolsLieInTheHandAlike()
         {
