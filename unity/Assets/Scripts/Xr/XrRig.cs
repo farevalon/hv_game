@@ -77,6 +77,12 @@ namespace HvGame.Game
         /// <inheritdoc/>
         public Vector3? SprayFrom => HandTools.Nozzle(_held) != null ? _room.Right.Grip.position : (Vector3?)null;
 
+        /// <inheritdoc/>
+        public bool SkyWaits => _comfort.SkyWaits;
+
+        /// <summary>A lightning is one of the pulses that the view may have in a second.</summary>
+        internal bool SkyCounts => _comfort.SkyCounts;
+
         private static XrSettings Settings => DesktopSettings.Comfort;
 
         /// <summary>Puts the player of <paramref name="runner"/> into the headset.</summary>
@@ -372,7 +378,7 @@ namespace HvGame.Game
                 flash = PictogramView.InkOf(Palette.Token(ViolationFlash.Token), violation);
             }
             var black = Math.Max(_shock?.FadeOpacity ?? 0, dark);
-            var cover = _comfort.Tick(Time.deltaTime, walks ? Length(Away) : 0, Settings.Vignette, black, XrComfort.FlashShare * flash.a, glow, _game.Dying);
+            var cover = _comfort.Tick(Time.deltaTime, walks ? Length(Away) : 0, Settings.Vignette, black, XrComfort.FlashShare * flash.a, glow, _game.Dying, _runner.Scene?.Storm?.Show.Light ?? 0);
             _shade.Show(cover, flash);
             var elapsed = _game.Dying ? RulesGame.DeathSeconds - _game.DeathTime : -1;
             var full = ElectrocutionPanel.ReduceFlash ? ElectrocutionPanel.ReducedColour.a : ElectrocutionPanel.StrobeColour.a;
