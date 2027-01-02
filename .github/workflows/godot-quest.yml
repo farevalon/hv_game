@@ -140,9 +140,13 @@ jobs:
           tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
           uv run python scripts/godot_quest.py check-apk --aapt2 "$tools/aapt2" godot/build/quest/HvGameVR.apk
           "$tools/apksigner" verify --verbose godot/build/quest/HvGameVR.apk
+      - name: The texts for the tester, next to the APK
+        run: cp godot/quest/*.txt godot/build/quest/
       - uses: actions/upload-artifact@v4
         with:
           name: godot-quest-apk
-          path: godot/build/quest/HvGameVR.apk
+          path: |
+            godot/build/quest/HvGameVR.apk
+            godot/build/quest/*.txt
           retention-days: 7
           if-no-files-found: error

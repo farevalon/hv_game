@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567)
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569)
 
 #### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566)
 
@@ -38,6 +38,12 @@ In the VR app only; the desktop game is unchanged:
 - The start screen of both desktop games shows the version, small, beside the buttons: "Version 4.0.1". The log's first lines name it too. This comes with the next frozen versions; the frozen builds stay as they are.
 - The start boards of both headset apps also name the test build and its code: "Version 4.1.0, test build 1 (1a2b3c4)". So whoever tries an app can say which one it was. The check sheet of the Unity app asks for it.
 - The number stands in one place for each game, and GitHub's check of each app fails if the package has another one.
+
+#### One zip file for the person who tries a headset app (T-569)
+
+- The texts for the tester of Godot's app are in the repository now, as Unity's are: read first with the warning about flashing light, install from Windows, check sheet. They are for test build 5, ask which version the start board shows, and lie beside every package that GitHub builds.
+- The texts of both apps say that the two can be in the headset at the same time and how to tell them apart: by name, and by the version on the start board.
+- A script packs package, texts and licences into one zip file. It refuses a package of another app, version or commit, so that the sheet and the app always belong together.
 
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 

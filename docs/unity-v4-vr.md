@@ -15,7 +15,7 @@ The game shows flashing light: an electric arc after an accident, and lightning 
 - Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
 - Read [Meta's own warnings](https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/) for the headset.
 
-The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds, with the steps for installing and a check sheet, which also asks for a comparison with Godot's app. Their source is `unity/quest/`, and they go into the zip for the tester.
+The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds, with the steps for installing and a check sheet, which also asks for a comparison with Godot's app. Their source is `unity/quest/`, and [a script puts them into the zip for the tester](godot-v3-vr.md#the-zip-file-for-the-tester-t-569).
 
 ## Packages
 

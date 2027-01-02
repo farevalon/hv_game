@@ -320,4 +320,6 @@ def test_workflow_prepares_exports_checks_and_keeps_the_apk_a_week(flow):
             assert re.search(r"@v\d", step["uses"]), step["uses"]
     upload = steps[-1]["with"]
     assert (upload["name"], upload["retention-days"]) == ("godot-quest-apk", 7)
-    assert upload["path"].endswith(quest.sections(PRESET)["preset"][9].split('"')[1].rsplit("/", 1)[1])
+    apk, texts = upload["path"].split()
+    assert texts == "godot/build/quest/*.txt" and "cp godot/quest/*.txt godot/build/quest/" in runs
+    assert apk.endswith(quest.sections(PRESET)["preset"][9].split('"')[1].rsplit("/", 1)[1])

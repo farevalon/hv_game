@@ -24,10 +24,13 @@ def test_the_next_test_build_has_a_number_of_its_own(script):
     assert int(number) > max(made, default=0)
 
 
-def test_the_texts_beside_the_unity_app_name_its_number():
-    version, number = version_of("unity_quest").split("-test")
-    texts = [path.read_text(encoding="utf-8") for path in sorted((ROOT / "unity" / "quest").glob("*.txt"))]
-    assert [re.findall(r"TEST BUILD (\d+)", text) for text in texts] == [[number], [], [number]]
+@pytest.mark.parametrize("engine", ["unity", "godot"])
+def test_the_texts_beside_the_headset_app_name_its_number(engine):
+    version, number = version_of(f"{engine}_quest").split("-test")
+    texts = [path.read_text(encoding="utf-8") for path in sorted((ROOT / engine / "quest").glob("*.txt"))]
+    assert [re.findall(r"(?<!SINCE )TEST BUILD (\d+)", text) for text in texts] == [[number], [], [number]]
+    assert re.findall(r"SINCE TEST BUILD (\d+)", texts[0]) in ([], [str(int(number) - 1)])
+    assert f"(version {version}," in texts[0]
     assert f'"Version {version}, test build {number}"' in texts[2]
 
 
