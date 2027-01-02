@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using HvGame.Game;
@@ -97,6 +98,11 @@ namespace HvGame.Tests
             }
             else
             {
+                var (x, z) = (Player.FeetX, Player.FeetZ); // the run begins on the place to which the accident leads back
+                var aside = Enumerable.Range(0, 12).Select(i => (X: x + 1.5 * Math.Cos(i * Math.PI / 6), Z: z + 1.5 * Math.Sin(i * Math.PI / 6)))
+                    .First(at => Player.Mover.IsFree(at.X, at.Z) && !Lethal(at.X, at.Z));
+                Player.Teleport((float)aside.X, (float)aside.Z, Player.Yaw);
+                yield return Frames(3);
                 Strike();
             }
             yield return Until(() => TheRules.Dying, "no accident");
@@ -264,24 +270,34 @@ namespace HvGame.Tests
                 }
             }
             Assert.IsNotEmpty(spots, "the transformer can be approached");
-            var (sx, sz) = (spots.Average(s => s.X), spots.Average(s => s.Z));
+            var (sx, sz) = spots.OrderByDescending(s => spots.Count(o => Math.Abs(o.X - s.X) + Math.Abs(o.Z - s.Z) < 0.12)).First(); // the middle of the widest place
             var far = Math.Sqrt(sx * sx + sz * sz);
             Player.Teleport((float)(sx * (1 + 1.5 / far)), (float)(sz * (1 + 1.5 / far)), Player.Yaw); // from the middle of the site past the spot
             yield return Frames(3);
             Assert.IsFalse(Lethal(Player.FeetX, Player.FeetZ));
             Assert.IsFalse(TheRules.Dying);
             var lives = TheRules.Lives;
-            var from = Rig.Eye.transform.position;
             Devices.Input = new XrInput { LeftStick = (0, 1) };
-            var found = false;
-            for (var d = 0.1f; d < 1.6f && !found; d += 0.02f) // the arc lands behind where the hand points
+            // As a person does it: look where the ring is, and move the hand by what is missing. Pointing at the spot itself is
+            // not enough: the arc falls, so it lands 0.1 to 0.2 m short of it from here, and the zone is hardly deeper.
+            var to = Vector3.Lerp(new Vector3(Player.FeetX, 0, -Player.FeetZ), new Vector3((float)sx, 0, -(float)sz), 0.5f);
+            var (found, seen) = (false, new List<string>());
+            for (var i = 0; i < 40 && !found; i++)
             {
-                var to = Vector3.Lerp(new Vector3(from.x, 0, from.z), new Vector3((float)sx, 0, -(float)sz), d / 1.6f);
                 Devices.Hold(null, InSpace(to));
                 yield return Frames(2);
-                found = Rig.Spot is { } spot && Lethal(spot.X, spot.Z);
+                seen.Add(FormattableString.Invariant($"{to.x:0.00}/{-to.z:0.00} -> {(Rig.Spot is { } s ? $"{s.X:0.00}/{s.Z:0.00}" : "-")}"));
+                if (Rig.Spot is { } spot)
+                {
+                    found = Lethal(spot.X, spot.Z);
+                    to += 0.6f * new Vector3((float)(sx - spot.X), 0, -(float)(sz - spot.Z));
+                }
+                else
+                {
+                    to = Vector3.Lerp(to, new Vector3(Player.FeetX, 0, -Player.FeetZ), 0.1f);
+                }
             }
-            Assert.IsTrue(found, "the ring stands in the live working zone as on any other free ground");
+            Assert.IsTrue(found, FormattableString.Invariant($"the ring stands in the live working zone at {sx:0.00}/{sz:0.00} as on any other free ground; seen: {string.Join(", ", seen)}"));
             Devices.Input = default;
             yield return Until(() => TheRules.Dying, "no electrocution after the jump", 5);
             Assert.AreEqual(lives - 1, TheRules.Lives);
@@ -482,43 +498,84 @@ namespace HvGame.Tests
         }
 
         /// <summary>
-        /// The counter of the pulses does not know the lightning, because it is no flash in the sense of WCAG 2.3.1: on the clouds it stays below the tenth of full brightness from
-        /// which on a change counts (<c>StormShow.CloudLight</c> is 0.045 before the tone curve, at most about 0.086 on the screen), and its lines, which brighten by far more, are too
-        /// thin. Here the eye looks at a lightning with lines, and its brightest and its dark moment are compared in the finished picture: what brightens by a tenth or more must
-        /// stay below 0.006 steradian in any field of 10 degrees.
+        /// Every lightning counts as a full pulse of the view (T-565), however bright it is. Here the finished picture tells how bright: the eye looks at the first lightning, which
+        /// comes while the sky still darkens, and at the next, which has lines, just before, at the brightest moment and after. What brightens and darkens by a tenth or more is
+        /// written to the log; 0.006 steradian of it in a field of 10 degrees are a flash (WCAG 2.3.1), and then the lightning must be one of the pulses.
         /// </summary>
         [UnityTest]
-        public IEnumerator ALightningIsTooFaintOrTooThinToCountAsAFlash()
+        [Timeout(300000)] // the skies are painted first
+        public IEnumerator ALightningCountsAsAFlashAndThePictureTellsHowBrightItIs()
         {
             yield return Play("thunderstorm");
             if (!CameraPicture.CanDraw)
             {
                 Assert.Ignore("nothing is drawn without a graphics card");
             }
-            DesktopSettings.Current.ReduceFlash = false; // with it there is one slow fade without lines; Reset gives it back
-            Ui.ShowStorm("near", 60, true, s => s.Light > 0.99 && StormStrike.Of(s.Strike).Lines.Count > 0);
             var storm = Runner.Scene.Storm.Show;
-            Assert.Greater(storm.Light, 0.99);
-            var place = StormStrike.Of(storm.Strike);
-            var way = StormStrike.Towards(place.AzimuthDeg, place.UpDeg);
-            var look = Rig.Room.transform.InverseTransformDirection(new Vector3((float)way.X, (float)way.Y, -(float)way.Z));
-            Devices.Head = new Pose(Devices.Head.Value.position, Quaternion.LookRotation(look));
-            yield return Frames(HeadTrack.SettleFrames + 4);
-            Time.timeScale = 0; // the rain and the clouds stand still, so that only the lightning differs
+            yield return Until(() => Runner.Scene.Storm.Ready, "the skies of the storm are painted", 120); // before, it stays the far one's brighter sky
+            DesktopSettings.Current.ReduceFlash = false; // with it there is one slow fade without lines; Reset gives it back
+            foreach (var strike in new[] { 0, 1 })
+            {
+                Ui.ShowStorm("near", 0, true, s => s.Strike == strike && s.Light > 0);
+                Assert.AreEqual(strike, storm.Strike);
+                var place = StormStrike.Of(strike);
+                var way = StormStrike.Towards(place.AzimuthDeg, place.UpDeg);
+                var look = Rig.Room.transform.InverseTransformDirection(new Vector3((float)way.X, (float)way.Y, -(float)way.Z));
+                Devices.Head = new Pose(Devices.Head.Value.position, Quaternion.LookRotation(look));
+                yield return Frames(HeadTrack.SettleFrames + 4);
+                Time.timeScale = 0; // the rain and the clouds stand still, so that only the lightning differs
+                yield return Frames(3);
+                var (before, near) = (Light($"lightning-{strike}-before"), storm.Near);
+                Ui.ShowStorm("near", 0, true, s => s.Light > 0.98);
+                Assert.Greater(storm.Light, 0.98);
+                Assert.AreEqual(strike, storm.Strike);
+                yield return Frames(3);
+                var (bright, counts) = (Light($"lightning-{strike}"), Rig.SkyCounts);
+                Ui.ShowStorm("near", 0, true, s => s.Light <= 0);
+                Assert.AreEqual(0, storm.Light);
+                yield return Frames(3);
+                var after = Light();
+                yield return Frames(3);
+                var still = Brighter(after, Light()).Whole;
+                var (area, whole, most) = Brighter(before.Zip(after, (b, a) => Math.Max(b, a)).ToArray(), bright);
+                Debug.Log(FormattableString.Invariant(
+                    $"[Comfort] lightning {strike} on a sky {near:0.00} dark: {area:0.00000} sr of a field of 10 degrees brighten by a tenth or more (a flash from {Flash} on), {whole:0.00000} sr of the whole view; most {most:0.000}, the view is {before.Average():0.000}, {bright.Average():0.000}, {after.Average():0.000}"));
+                Assert.AreEqual(0, still, "something else changes the picture");
+                Assert.Greater(most, place.Lines.Count > 0 ? 0.1 : 0.01, "the lightning is in the picture");
+                Assert.IsTrue(counts || area < Flash, "as large as a flash and not counted");
+                Time.timeScale = 1;
+            }
+        }
+
+        /// <summary>Two jumps shortly before a lightning leave no room for it beside a third: it waits, and comes when the view has rested.</summary>
+        [UnityTest]
+        public IEnumerator ALightningWaitsUntilTheViewHasRested()
+        {
+            yield return Play("thunderstorm");
+            DesktopSettings.Current.ReduceFlash = false;
+            yield return Frames(2 * Rate);
+            var storm = Runner.Scene.Storm.Show;
+            var due = TheRules.Weather.Storm.Light.Near[0].FlashS;
+            Ui.ShowStorm("near", due - 0.4); // it goes on by itself
+            var (x, z) = (Player.FeetX, Player.FeetZ);
+            Player.Teleport(x, z - 0.3f, Player.Yaw);
+            yield return Frames(16);
+            Player.Teleport(x, z, Player.Yaw);
             yield return Frames(3);
-            var bright = Light();
-            Ui.ShowStorm("near", 0, true, s => s.Light <= 0);
             Assert.AreEqual(0, storm.Light);
-            yield return Frames(3);
-            var dark = Light();
-            yield return Frames(3);
-            var (still, _, _) = Brighter(dark, Light());
-            var (area, whole, most) = Brighter(dark, bright);
-            Debug.Log(FormattableString.Invariant(
-                $"[Comfort] a lightning: {area:0.00000} sr of a field of 10 degrees brighten by a tenth or more (a flash from {Flash} on), {whole:0.00000} sr of the whole view; most {most:0.000}; without it {still:0.00000} sr"));
-            Assert.AreEqual(0, still, "something else changes the picture");
-            Assert.Greater(most, 0.1, "the lines are in the picture");
-            Assert.Less(area, Flash, "as large as a flash");
+            Assert.IsTrue(Rig.SkyWaits);
+            var (waited, room) = (0, false);
+            while (storm.Light <= 0 && waited < 5 * Rate)
+            {
+                room = !Rig.SkyWaits;
+                yield return null;
+                waited++;
+            }
+            Assert.Greater(storm.Light, 0, "it comes");
+            Assert.IsTrue(room, "only when there is room");
+            Assert.Greater(waited, Rate / 2, "it was due long before");
+            yield return Frames(2);
+            Assert.IsTrue(Rig.SkyCounts);
         }
 
         // WCAG 2.3.1: a quarter of any field of 10 degrees, in steradians. The pictures of the lightning: pixels, half their view's tangent, and the side of a block of pixels.
@@ -526,7 +583,7 @@ namespace HvGame.Tests
         private const int Size = 1536, Block = 16;
 
         // The relative luminance (0 to 1) of every pixel of what one eye sees now, without the board of the messages.
-        private float[] Light()
+        private float[] Light(string name = null)
         {
             Rig.Screen.View.Show(false);
             var (head, picture) = (Rig.Eye, CameraPicture.New(Size, Size));
@@ -540,8 +597,20 @@ namespace HvGame.Tests
             CameraPicture.Free(picture);
             var linear = Enumerable.Range(0, 256).Select(v => Mathf.GammaToLinearSpace(v / 255f)).ToArray();
             var light = Array.ConvertAll(copy.GetPixels32(), c => 0.2126f * linear[c.r] + 0.7152f * linear[c.g] + 0.0722f * linear[c.b]);
-            Object.Destroy(copy);
+            Keep(copy, name);
             return light;
+        }
+
+        // Beside the results of the test run on GitHub, to look at.
+        private static void Keep(Texture2D picture, string name)
+        {
+            var folder = Path.Combine(Application.dataPath, "..", "..", "unity-test-results");
+            if (name != null && Directory.Exists(folder))
+            {
+                Assert.IsNull(CameraPicture.Save(picture, Path.Combine(folder, name + ".png")));
+                return; // it is destroyed there
+            }
+            Object.Destroy(picture);
         }
 
         // How much of the worst field of 10 degrees and of the whole view is brighter by a tenth or more, in steradians, and the most that a pixel brightens.
