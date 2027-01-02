@@ -6,6 +6,17 @@ Version 4.1.0 is the Unity game as an app for the Meta Quest 3. The model is God
 [VR only](desktop-guidelines.md). Godot's app itself has not been tried on a headset yet. What that try finds must be easy to take over, so a value is changed in one place and a test compares both apps.
 The desktop game 4.0.1 stays as it is.
 
+## Before anybody tries it: flashing light
+
+The game shows flashing light: an electric arc after an accident, and lightning in a thunderstorm. It is limited to three flashes a second, and *Reduce flashing* is on when the app is new.
+
+- **If you have ever had a seizure, or flashing light has ever made you unwell, do not try the app, not even with *Reduce flashing*.**
+- Leave *Reduce flashing* on.
+- Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
+- Read [Meta's own warnings](https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/) for the headset.
+
+The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds (source: `unity/quest/`), and they go into the zip for the tester.
+
 ## Packages
 
 | Package | Version | For what | Licence |
@@ -63,7 +74,9 @@ So three things replace it. Each shows another part:
 **Where:** on GitHub's Windows machine, where Direct3D already draws the desktop game's pictures on the processor in 6 to 7 minutes. For the stand-in the normal Windows game is enough: `unity-desktop.yml` plays four runs with it, which together show all 12 cases and the 4 emergencies. For 2 `unity-mock-hmd.yml` builds a player from a checkout prepared with `--mock`. **Mock HMD runs there** (2027-01-01) and draws both eyes in one pass (`SinglePassInstanced`). In 50 pictures in snow, ash and a thunderstorm each part of one eye had its twin in the other: sky, falling snow and ash, both films, plants, puddles, volcano and eruption, signs, hands, tools and boards. **Not seen in such a picture yet:** a lightning in the clouds and the darkening of the view (`XrShade`). On the processor a frame takes very long, so the world is drawn only for the pictures. Whether 3 runs there is **open**.
 If it does not, 1 still gives the pictures of every station, and the plan says what stays unproven. 1 also works without the packages, so it runs in the Linux player too, for quick tests without pictures, and with software Vulkan if that turns out to be easier.
 
-The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, of one colour or the same for both eyes, a target is out of reach, or a board covers the message or the target.
+The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, nearly of one colour or the same for both eyes, a target is out of reach, a board at a hand covers the message or the prompt, or one of these the target (`check_looks` in `scripts/unity.py`).
+
+The script's head, hands and buttons go through the Input System as devices of their own (`VirtualHeadset`), and the game reads them with the same `XrDevices` as in the headset. Two things go around it: the vibration, which only a test counts, and the Mock HMD's player, whose package brings a headset of its own.
 
 **Only a headset shows** speed, comfort, sharpness, vibration, how the controllers lie in the hand, the Quest's own system (boundary, going away), foveation, and that the app starts at all.
 

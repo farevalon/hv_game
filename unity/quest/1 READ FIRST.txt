@@ -1,0 +1,20 @@
+HV SAFETY TRAINER VR (UNITY) - TEST BUILD FOR THE META QUEST 3
+(version 4.1.0, in work)
+
+THIS APP HAS NEVER RUN ON A REAL HEADSET YET. It was only tried in a simulated one. If it does not start, that is a useful answer too.
+
+BEFORE ANYTHING ELSE: FLASHING LIGHT
+- The game shows flashing light: an electric arc after an accident, and lightning in a thunderstorm. It is limited to three flashes a second.
+- IF YOU HAVE EVER HAD A SEIZURE, OR FLASHING LIGHT HAS EVER MADE YOU UNWELL, DO NOT TRY THE APP, not even with "Reduce flashing".
+- Leave "Reduce flashing" on. It is on when the app is new.
+- Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
+- Meta's own warnings: https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/
+
+BEFORE YOU START
+- Clear a space of 2 m x 2 m: no table edges, lamps, pets or children. Set the headset's boundary around it.
+- No cable on the floor while you walk and turn.
+
+The app needs no internet and sends nothing. The computer is needed only to install it. It can sit next to the Godot version of the game.
+
+A training prototype: it does not replace qualified electrical safety training.
+Source, models, textures and sounds with their licences: https://github.com/farevalon/hv_game (docs/assets.md)

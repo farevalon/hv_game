@@ -471,6 +471,23 @@ def test_the_cost_of_a_picture_in_the_headset():
         assert unity.check_cost(good + shadows.format(share)) == [f"{share} % of the ground lies in shadow"]
 
 
+def test_what_the_pictures_in_the_headset_show():
+    line = "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, the eyes differ in {4} %\n"
+    free = "[Play] free: message and prompt in at-C01\n"
+    both, near = (
+        line.format("at-C01.png", 2, 5321, "12.3", "40.1"),
+        line.format("at-C01-near.png", 1, 1409, "47.0", "0.0"),
+    )
+    assert unity.check_looks(both + near + free + "[Play] picture sleeves-work.png\n") == []
+    assert unity.check_looks(both + near) != []
+    assert unity.check_looks("[Play] picture 02-walk.png\n" + free) == ["02-walk.png: nobody looked at it"]
+    assert "empty" in unity.check_looks(line.format("a.png", 2, 1, "12.3", "40.1") + free)[0]
+    assert "empty" in unity.check_looks(line.format("a-near.png", 1, 900, "98.0", "0.0") + free)[0]
+    assert unity.check_looks(line.format("a.png", 2, 900, "9.0", "0.2") + free) == ["a.png: both eyes see the same"]
+    covered = "[Play] covered: target by the prompt in at-C02\n"
+    assert unity.check_looks(both + free + covered) == ["covered: target by the prompt in at-C02"]
+
+
 def test_the_pictures_for_both_eyes(tmp_path):
     line = "[Play] eyes {} 1600x800 {}: {} apart at (3, 2), mean {}\n"
     header = struct.pack(">I4sII", 13, b"IHDR", 1600, 800)

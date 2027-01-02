@@ -337,6 +337,7 @@ namespace HvGame.Game
                 var heat = GameRunner.Current != null && GameRunner.Current.Scene != null ? GameRunner.Current.Scene.Heat : null;
                 var problem = heat != null && !heat.DrawPanelNow() ? "the renderer cannot draw the thermographic camera's picture" : null;
                 await Frames(1); // the panels' picture with it
+                Covered(name, room.Head.transform);
                 await Count(room.Head, name);
                 problem ??= Save(room.Head, new[] { -HalfEyesM, HalfEyesM }, EyePixels, EyeFov, $"{name}.png");
                 problem ??= Save(room.Head, new[] { 0f }, NearPixels, Wide(room.Head.transform), $"{name}-near.png");
@@ -534,13 +535,55 @@ namespace HvGame.Game
                 head.fieldOfView = angle;
                 head.ResetAspect();
                 CameraPicture.Free(one);
+                var pixels = all.GetPixels32();
+                var look = PictureLook.Of(all.width, all.height, eyes.Count, (x, y) => (pixels[y * size * eyes.Count + x].r, pixels[y * size * eyes.Count + x].g, pixels[y * size * eyes.Count + x].b));
                 var problem = CameraPicture.Save(all, Path.Combine(_play._folder, name));
                 problem = drawn ? problem : "the renderer cannot draw into a picture";
                 if (problem == null)
                 {
                     Debug.Log($"[Play] picture {name}");
+                    Debug.Log(FormattableString.Invariant($"[Play] look {name}: {eyes.Count} eyes, {look.Colours} colours, most common {look.Most:0.0} %, the eyes differ in {look.Differ:0.0} %"));
                 }
                 return problem;
+            }
+
+            // The boards at the hands must leave the message and the prompt free, and these the target: seen from both eyes.
+            private void Covered(string name, Transform head)
+            {
+                if (Boards is not { View: { Visible: true } view } boards || Ui is not { } ui)
+                {
+                    return;
+                }
+                static bool Shown(VisualElement? part) => part != null && part.style.display != DisplayStyle.None && part.resolvedStyle.opacity > 0.5f;
+                var texts = new (string, VisualElement?)[] { ("message", Shown(ui.Message) ? ui.Message!.Box : null), ("prompt", Shown(ui.Prompt) ? ui.Prompt : null) }.Where(t => t.Item2 != null).ToList();
+                var hand = new VisualElement?[] { ui.Hud, ui.Tasks, boards.Belt }.Where(Shown).ToList();
+                var covers = new List<string>();
+                foreach (var side in new[] { -HalfEyesM, HalfEyesM })
+                {
+                    var eye = head.position + head.right * side;
+                    foreach (var (what, part) in texts)
+                    {
+                        var (box, origin) = (part!.worldBound, XrPicture.AreaOf(XrPart.View).position);
+                        for (var i = 0; i < 9; i++)
+                        {
+                            var at = view.At(new Vector2(Mathf.Lerp(box.xMin, box.xMax, 0.05f + 0.45f * (i % 3)), Mathf.Lerp(box.yMin, box.yMax, 0.05f + 0.45f * (i / 3))) - origin);
+                            var (ray, far) = (new Ray(eye, at - eye), Vector3.Distance(at, eye));
+                            if (boards.Hand.On(ray) is { } hit && hit.Distance < far && hand.Any(h => h!.worldBound.Contains(hit.InPicture)))
+                            {
+                                covers.Add($"{what} by the left hand's board");
+                            }
+                            if (boards.Finder.On(ray) is { } finder && finder.Distance < far)
+                            {
+                                covers.Add($"{what} by the camera's picture");
+                            }
+                        }
+                    }
+                    if (_at is { } target && view.On(new Ray(eye, target - eye)) is { } before && before.Distance < Vector3.Distance(target, eye))
+                    {
+                        covers.AddRange(texts.Where(t => t.Item2!.worldBound.Contains(before.InPicture)).Select(t => $"target by the {t.Item1}"));
+                    }
+                }
+                Debug.Log(covers.Count > 0 ? $"[Play] covered: {string.Join(", ", covers.Distinct())} in {name}" : $"[Play] free: {string.Join(" and ", texts.Select(t => t.Item1))} in {name}");
             }
         }
     }
