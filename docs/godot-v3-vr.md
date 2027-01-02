@@ -285,7 +285,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 The number of the version and of the next test build stand once, as `VERSION` in `scripts/godot_quest.py`; `prepare` writes it
 with the commit into the job's checkout, and the start board, the log and the package take it from there: "Version 3.1.0, test
 build 5 (1a2b3c4)". Raise it when a test build is added to `builds/`; a test reminds of it (T-549).
-Hand out only packages from a push or a manual run on `main`: in the run of a pull request
+Hand out only packages from a push or a manual run, never from a pull request's run: there
 the commit shown is GitHub's temporary merge commit, which nobody finds later.
 
 ### The zip file for the tester (T-569)

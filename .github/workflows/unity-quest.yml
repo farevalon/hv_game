@@ -6,7 +6,7 @@ name: Unity Quest
 
 on:
   push:
-    branches: [main, feature/unity-vr-comfort] # the branch until this file is on main: only then can it be started by hand
+    branches: [main]
     paths:
       - "unity/**"
       - "rules/**"
