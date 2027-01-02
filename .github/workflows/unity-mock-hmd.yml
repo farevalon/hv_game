@@ -6,7 +6,7 @@ name: Unity Mock HMD
 
 on:
   push:
-    branches: [feature/unity-vr] # until this file is on main: only then can it be started by hand
+    branches: [main]
     paths:
       - "unity/Assets/Shaders/**"
       - "unity/Assets/Editor/Mock/**"
