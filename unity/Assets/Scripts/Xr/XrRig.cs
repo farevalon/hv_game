@@ -24,6 +24,7 @@ namespace HvGame.Game
 
         private readonly XrControls _controls = new XrControls();
         private readonly XrComfort _comfort = new XrComfort();
+        private readonly XrOpening _opening = new XrOpening();
         private readonly HeadTrack _track = new HeadTrack();
         private readonly XrHaptics _haptics = new XrHaptics();
         private readonly XrLatch _latch = new XrLatch();
@@ -80,10 +81,16 @@ namespace HvGame.Game
         /// <inheritdoc/>
         public bool SkyWaits => _comfort.SkyWaits;
 
+        /// <summary>The first pictures, which are black, are over.</summary>
+        internal bool Opened => _opening.Open;
+
         /// <summary>A lightning is one of the pulses that the view may have in a second.</summary>
         internal bool SkyCounts => _comfort.SkyCounts;
 
         private static XrSettings Settings => DesktopSettings.Comfort;
+
+        // Of this frame, also while the game's time stands still.
+        private static float Seconds => Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime;
 
         /// <summary>Puts the player of <paramref name="runner"/> into the headset.</summary>
         public static XrRig Attach(GameRunner runner)
@@ -95,6 +102,7 @@ namespace HvGame.Game
             (rig._runner, rig._game, rig._player) = (runner, runner.Game!, player);
             rig._room = XrRoom.Around(player.Eye);
             rig._shade = XrShade.On(player.Eye.transform);
+            rig._shade.Close(); // before the first picture
             rig._throw = new XrThrow();
             rig._picture = XrPicture.Of(runner.GetComponent<PanelRenderer>()); // before the panels are loaded: their first layout already has the boards' size
             rig._materials = new WorkerMaterials(WorkerMaterials.OfModel());
@@ -132,7 +140,7 @@ namespace HvGame.Game
                 Recentre();
             }
             var head = _room.Head.transform.localPosition;
-            if (_track.Jumped(head.x, -head.z, Time.captureDeltaTime > 0 ? Time.captureDeltaTime : Time.unscaledDeltaTime) || _moved)
+            if (_track.Jumped(head.x, -head.z, Seconds) || _moved)
             {
                 PutOrigin(); // the feet stay where they are
             }
@@ -380,6 +388,10 @@ namespace HvGame.Game
                 flash = PictogramView.InkOf(Palette.Token(ViolationFlash.Token), violation);
             }
             var black = Math.Max(_shock?.FadeOpacity ?? 0, dark);
+            if (_opening.Covers(Seconds, _placed, !MaterialWarmUp.Runs))
+            {
+                _comfort.Blink();
+            }
             var cover = _comfort.Tick(Time.deltaTime, walks ? Length(Away) : 0, Settings.Vignette, black, XrComfort.FlashShare * flash.a, glow, _game.Dying, _runner.Scene?.Storm?.Show.Light ?? 0);
             _shade.Show(cover, flash);
             var elapsed = _game.Dying ? RulesGame.DeathSeconds - _game.DeathTime : -1;

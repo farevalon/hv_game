@@ -6,9 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569)
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569, T-570)
 
-#### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566)
+#### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566, T-570)
 
 Still **never tried on a headset**.
 
@@ -16,6 +16,7 @@ Still **never tried on a headset**.
 - Every rule of comfort has a test that plays the app's own scene: nothing but the player moves the view, at most three pulses a second over the whole view, jumps happen in the dark, accidents are felt in both hands, the head's height never counts, and a jump into a live working zone is an electrocution.
 - **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump, so that there are never more than three flashes a second. The desktop game stays as it is.
 - After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there; so does the left hand's board when the arc ends (T-566).
+- Each scene begins in the dark in the headset and opens when it is finished, after 3 seconds at most (T-570).
 - The pictures of each run also show the start board while the controllers sleep.
 - The tone curve inside the graphics chip waits for the first try on a headset (T-561): only there one sees whether it works.
 - In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.

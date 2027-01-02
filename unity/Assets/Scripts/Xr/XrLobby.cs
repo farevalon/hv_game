@@ -15,6 +15,9 @@ namespace HvGame.Game
 
         private readonly XrControls _controls = new XrControls();
         private readonly XrLatch _latch = new XrLatch();
+        private readonly XrComfort _comfort = new XrComfort();
+        private readonly XrOpening _opening = new XrOpening();
+        private XrShade _shade = null!;
         private PanelRenderer? _panel;
         private XrPicture _picture = null!;
         private Transform _stage = null!;
@@ -23,6 +26,9 @@ namespace HvGame.Game
 
         /// <summary>The play space.</summary>
         public XrRoom Room { get; private set; } = null!;
+
+        /// <summary>The first pictures, which are black behind the board, are over.</summary>
+        internal bool Opened => _opening.Open;
 
         /// <summary>The board, once the panel is loaded.</summary>
         internal XrScreen? Screen { get; private set; }
@@ -36,6 +42,8 @@ namespace HvGame.Game
             var eye = Camera.main != null ? Camera.main : new GameObject("Eye", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
             (eye.clearFlags, eye.backgroundColor) = (CameraClearFlags.SolidColor, SceneLighting.Sky);
             lobby.Room = XrRoom.Around(eye);
+            lobby._shade = XrShade.On(eye.transform);
+            lobby._shade.Close(); // before the first picture; the board lies over it
             lobby._stage = new GameObject("Stage").transform;
             SceneLighting.Apply(lobby._stage);
             var ground = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -64,6 +72,11 @@ namespace HvGame.Game
 
         private void LateUpdate()
         {
+            if (_opening.Covers(Time.unscaledDeltaTime, Room.Tracked, !MaterialWarmUp.Runs))
+            {
+                _comfort.Blink();
+            }
+            _shade.Show(_comfort.Tick(Time.deltaTime, 0, false), Color.clear);
             if (Screen is not { } screen)
             {
                 return;

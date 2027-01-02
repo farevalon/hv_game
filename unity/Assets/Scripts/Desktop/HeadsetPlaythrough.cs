@@ -328,6 +328,10 @@ namespace HvGame.Game
 
             private async Task Settle()
             {
+                while (Rig is { } rig ? !rig.Opened : FindAnyObjectByType<XrLobby>() is { } lobby && lobby != null && !lobby.Opened)
+                {
+                    await Frames(1); // it opens after some seconds in any case (XrOpening)
+                }
                 for (var i = 0; i < 90 && (i < 3 || Rig?.Screen is { Settled: false }); i++) // the boards glide
                 {
                     await Frames(1);

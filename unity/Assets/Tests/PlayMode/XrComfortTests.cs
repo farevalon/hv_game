@@ -189,6 +189,39 @@ namespace HvGame.Tests
             }
         }
 
+        /// <summary>
+        /// The first pictures of a scene are black (T-570): from the first frame until the head has a pose and the finished scene was drawn for some frames; without a pose it opens
+        /// too. Each new run builds the scene anew.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ASceneBeginsInTheDarkAndAlwaysOpens([Values] bool posed)
+        {
+            for (var run = 0; run < 2; run++)
+            {
+                yield return LoadBoot();
+                var lobby = Object.FindAnyObjectByType<XrLobby>();
+                yield return Until(() => lobby.Opened, "the start board's scene opens");
+                Assert.IsTrue(lobby.Screen.Dialogs.Visible);
+                Time.captureDeltaTime = 1f / Rate;
+                Devices.Head = posed ? Devices.Head : null;
+                Object.FindAnyObjectByType<StartScreen>().PressStart();
+                yield return Until(() => Runner != null && Runner.Rig is XrRig, "the run did not start in the headset", 120);
+                var (rig, black) = ((XrRig)Runner.Rig, 0);
+                for (; !rig.Opened && black < 2 * XrOpening.MostSeconds * Rate; black++)
+                {
+                    Assert.AreEqual(1, rig.Shade.Cover.Dark, $"run {run}, frame {black}");
+                    Assert.IsTrue(rig.Shade.Covers);
+                    yield return null;
+                }
+                Assert.IsTrue(rig.Opened);
+                Assert.That(black, posed ? Is.InRange(XrOpening.Frames - 1, Rate) : Is.InRange((int)((XrOpening.MostSeconds - 0.2) * Rate), (int)((XrOpening.MostSeconds + 0.2) * Rate)));
+                yield return Frames(Rate); // the fade
+                Assert.Less(rig.Shade.Cover.Dark, 0.001);
+                Time.captureDeltaTime = 0;
+                Devices.Head = new Pose(new Vector3(0, 1.65f, 0), Quaternion.identity);
+            }
+        }
+
         /// <summary>The bright board of the message stands at its new place in the first frame after a step of the view: gliding after it, it would be one change of the light more (T-566).</summary>
         [UnityTest]
         public IEnumerator TheMessageStandsAtItsNewPlaceAtOnce()
