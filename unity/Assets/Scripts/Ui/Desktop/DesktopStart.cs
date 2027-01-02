@@ -22,7 +22,7 @@ namespace HvGame.Game
         private readonly VisualElement _lists = Dt.Box("dt-flow", "start-lists");
         private readonly VisualElement _weather = Dt.Box("dt-gap", "start-weather");
         private readonly Label _problem;
-        private readonly Label _floor;
+        private readonly Label _floor, _hands;
         private readonly Button _start;
         private readonly TextField _seed;
         private readonly OptionsBox _options;
@@ -41,12 +41,14 @@ namespace HvGame.Game
             var head = Dt.Box("dt-dialog-head").In(card);
             Dt.Text(StartModel.Title, Dt.Title, bold: true).In(head);
             Dt.Text(Wording.Of(StartModel.Intro), Dt.Read).In(head);
-            _floor = Dt.Text(HeadsetText.NoFloor, Dt.Read, bold: true);
+            (_floor, _hands) = (Dt.Text(HeadsetText.NoFloor, Dt.Read, bold: true), Dt.Text(HeadsetText.NoHands, Dt.Read, bold: true));
             if (Headset.Is) // in the head, which never scrolls away
             {
                 Dt.Text(HeadsetText.FlashingLight, Dt.Read, bold: true).In(head).name = "start-flashing";
                 _floor.In(head).name = "start-no-floor";
+                _hands.In(head).name = "start-no-hands";
                 ShowFloor(true);
+                ShowHands(true);
             }
             var scroll = new ScrollView(ScrollViewMode.Vertical) { name = "start-scroll" }.In(card, "dt-dialog-scroll");
             var columns = Dt.Box("dt-columns").In(scroll);
@@ -113,6 +115,9 @@ namespace HvGame.Game
 
         /// <summary>Whether the headset knows the floor; if not, the board says what is used instead.</summary>
         public void ShowFloor(bool known) => Dt.Show(_floor, !known);
+
+        /// <summary>Whether both controllers are tracked; if not, the board says what to do, as there may be no ray.</summary>
+        public void ShowHands(bool both) => Dt.Show(_hands, !both);
 
         /// <summary>The start button.</summary>
         public Button StartButton => _start;

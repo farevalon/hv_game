@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace HvGame.Tests
@@ -186,6 +187,32 @@ namespace HvGame.Tests
             _says.Input = new XrInput { Trigger = 1, B = true, LeftStick = (0, 1) };
             yield return Say();
             Assert.AreEqual(_says.Input, devices.Read());
+        }
+
+        /// <summary>Controllers that sleep give no ray: the start board says what to do until both are there.</summary>
+        [UnityTest]
+        public IEnumerator TheStartBoardAsksForSleepingControllers()
+        {
+            var (left, right) = (_says.Left, _says.Right);
+            (_says.Left, _says.Right) = (null, null);
+            yield return Say();
+            Boot.QueryOverride = "?seed=42";
+            yield return SceneManager.LoadSceneAsync(GameInfo.BootScene, LoadSceneMode.Single);
+            yield return Until(() => Boot.Current != null && Boot.Current.Done && Object.FindAnyObjectByType<XrLobby>() != null, "Boot did not finish within 20 s");
+            yield return Say();
+            var hint = Object.FindAnyObjectByType<StartScreen>().Root.Q<Label>("start-no-hands");
+            Assert.AreEqual(HeadsetText.NoHands, hint.text);
+            bool Seen() => hint.resolvedStyle.display != DisplayStyle.None && hint.worldBound.height > 0;
+            Assert.IsTrue(Seen(), "none is there");
+            _says.Left = left;
+            yield return Say();
+            Assert.IsTrue(Seen(), "only the left one");
+            _says.Right = right;
+            yield return Say();
+            Assert.IsFalse(Seen(), "both");
+            _says.Left = null;
+            yield return Say();
+            Assert.IsTrue(Seen(), "the left one sleeps again");
         }
 
         /// <summary>From the start screen into the run with the controllers tracked all the time and the trigger still held: both scenes have hands, a ray and a pause.</summary>
