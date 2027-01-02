@@ -110,6 +110,7 @@ namespace HvGame.UnityXr.Tests
             {
                 var way = Vector3.Normalize(Near(0, 0.2f, -0.3f, 1));
                 var (x, y, z) = (Between(-9, 9), Between(-0.1, 6), Between(-9, 9));
+                Twin.Static(typeof(TeleportArc), "RingBandM", Between(0, 9), Between(-0.5, 2));
                 var down = TeleportArc.Fill(points, x, y, z, way.X, way.Y, way.Z);
                 Assert.That(HvGame.Game.TeleportArc.Fill(ours, x, y, z, way.X, way.Y, way.Z), Is.EqualTo(down));
                 Twin.Same(ours, points, "the arc");
@@ -194,7 +195,7 @@ namespace HvGame.UnityXr.Tests
         public void TheCoverOverTheEyesIsEqual()
         {
             var (comfort, dark, flashes, waits, lit) = (Twin.Of<XrComfort>(), 0, 0, 0, 0);
-            var (black, flash, glow, away, still, edges, sky) = (0.0, 0.0, 0.0, 0.0, false, true, 0.0);
+            var (black, flash, glow, away, still, edges, sky, boards) = (0.0, 0.0, 0.0, 0.0, false, true, 0.0, 0);
             for (var i = 0; i < 8000; i++)
             {
                 if (Now(0.01))
@@ -211,7 +212,8 @@ namespace HvGame.UnityXr.Tests
                 away = Now(0.02) ? Between(0, 0.8) : away;
                 (still, edges) = (Now(0.01) ? !still : still, Now(0.01) ? !edges : edges);
                 sky = Now(0.01) ? Between(0, 1) : Now(0.03) ? 0 : sky; // a lightning (T-563, T-565): SkyWaits and SkyCounts are compared too
-                var cover = (XrCover)comfort.Do("Tick", Dt(), away, edges, black, flash, glow, still, sky)!;
+                boards = Now(0.01) ? 1 : Now(0.02) ? 0 : boards; // one of them came and went (T-572)
+                var cover = (XrCover)comfort.Do("Tick", Dt(), away, edges, black, flash, glow, still, sky, boards)!;
                 waits += comfort.Theirs<bool>("SkyWaits") ? 1 : 0;
                 lit += comfort.Theirs<bool>("SkyCounts") ? 1 : 0;
                 Twin.Static(typeof(XrComfort), "Light", cover, Between(0, 1), Between(0, 1));
@@ -395,7 +397,6 @@ namespace HvGame.UnityXr.Tests
             var shown = typeof(FreePlace).GetProperties().Where(p => p.GetMethod!.IsPublic).ToList();
             Assert.That(shown, Is.Not.Empty);
             var (sight, blocked, at) = (Look(XrBoards.View), Array.Empty<Area>(), "");
-            var atOnce = 0;
             for (var i = 0; i < 4000; i++)
             {
                 if (Now(0.03))
@@ -408,14 +409,9 @@ namespace HvGame.UnityXr.Tests
                 }
                 var boxes = i % 500 > 450 ? 0 : i % 500 > 250 ? 1 : 2;
                 var dt = Dt();
-                if (Now(0.02)) // the view jumped: for some frames they are at once where they belong
-                {
-                    atOnce = 7;
-                    original.Reset();
-                    mine.Reset();
-                }
-                original.Tick(dt, Boxes.AsSpan(0, boxes), blocked, sight, atOnce > 0);
-                mine.Tick(dt, ours.AsSpan(0, boxes), blocked.Select(b => Mine<Game.Area>(b)).ToArray(), Mine<Game.Sight>(sight), atOnce-- > 0);
+                var may = !Now(0.3);
+                original.Tick(dt, Boxes.AsSpan(0, boxes), blocked, sight, may);
+                mine.Tick(dt, ours.AsSpan(0, boxes), blocked.Select(b => Mine<Game.Area>(b)).ToArray(), Mine<Game.Sight>(sight), may);
                 foreach (var property in shown)
                 {
                     Twin.Same(typeof(Game.FreePlace).GetProperty(property.Name)!.GetValue(mine), property.GetValue(original), $"{property.Name}, frame {i}");
@@ -443,10 +439,48 @@ namespace HvGame.UnityXr.Tests
                 (yaw, pitch, x) = (yaw + Between(-0.1, 0.11), Math.Clamp(pitch + Between(-0.1, 0.1), -1.5, 1.5), Now(0.01) ? Between(-9, 9) : x + Between(-0.02, 0.02));
                 var dt = Dt();
                 follow.Do("Tick", dt, yaw, pitch, (x, Between(1.55, 1.65), 2 * x));
-                aside.Do("Tick", dt, i % 120 > 60, Now(0.02));
+                aside.Do("Tick", dt, i % 120 > 60, !Now(0.1));
                 var sight = Look(XrBoards.View);
                 aside.Do("LeftOf", sight.Eye + Near(-0.25f, -0.4f, -0.3f, 0.15), sight.Eye, sight.Right, sight.Ahead, new Area(0, 0, 320, 200));
             }
+        }
+
+        /// <summary>T-572: what comes, goes and moves before a dark view, with a trembling aim, quick throws and hands that the headset loses. What it must hold, version 3's SteadyBoardsTests say.</summary>
+        [Test]
+        public void TheBoardsKeepStillAlike()
+        {
+            var (mine, original, moved, flashes) = (new Game.SteadyBoards(), new SteadyBoards(), 0, 0);
+            var (ours, theirs) = (new[] { mine.Hand, mine.Finder, mine.Message, mine.Prompt, mine.Outline }, new[] { original.Hand, original.Finder, original.Message, original.Prompt, original.Outline });
+            var (wanted, sizes, sight, blocked, throwing) = (new bool[theirs.Length], new double[4], Look(XrBoards.View), Array.Empty<Area>(), false);
+            for (var i = 0; i < 6000; i++)
+            {
+                var (dt, waits, black, fades) = (Dt(), Now(0.3), Now(0.03), Now(0.2));
+                original.Begin(dt, waits, black, fades);
+                mine.Begin(dt, waits, black, fades);
+                for (var n = 0; n < theirs.Length; n++)
+                {
+                    var busy = i % 600 < 400; // then they rest
+                    wanted[n] ^= busy && Now(0.06);
+                    var another = busy && Now(0.05);
+                    Assert.That(mine.Show(ours[n], wanted[n], another), Is.EqualTo(original.Show(theirs[n], wanted[n], another)), $"box {n}, frame {i}");
+                }
+                throwing = i % 600 < 400 && throwing ^ Now(0.05);
+                original.Throw(throwing);
+                mine.Throw(throwing);
+                sizes = sizes.Select(s => i % 600 < 400 && Now(0.05) ? _random.Next(1, 5) * 100.0 : s).ToArray();
+                original.MessageSize.Tick(dt, sizes[0], sizes[1], original.Message);
+                mine.MessageSize.Tick(dt, sizes[0], sizes[1], mine.Message);
+                original.PromptSize.Tick(dt, sizes[2], sizes[3], original.Prompt);
+                mine.PromptSize.Tick(dt, sizes[2], sizes[3], mine.Prompt);
+                sight = Now(0.02) ? Look(XrBoards.View) : sight;
+                blocked = Now(0.03) ? Enumerable.Range(0, _random.Next(4)).Select(_ => new Area(0, 0, Between(100, 500), Between(60, 300)).Moved(Between(-200, 600), Between(-200, 300))).ToArray() : blocked;
+                var boxes = Boxes.Where((_, n) => theirs[n + 2].Shown).ToArray();
+                original.Move(boxes, blocked, sight);
+                mine.Move(boxes.Select(b => Mine<Game.Area>(b)).ToArray(), blocked.Select(b => Mine<Game.Area>(b)).ToArray(), Mine<Game.Sight>(sight));
+                Twin.Same(mine, original, $"frame {i}");
+                (moved, flashes) = (moved + (original.Place.Changed ? 1 : 0), flashes + original.Flashes);
+            }
+            Assert.That((moved > 20, flashes is > 100 and < 5900), Is.EqualTo((true, true)), $"{moved} moves, {flashes} frames with a flash");
         }
 
         [Test]

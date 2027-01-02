@@ -42,9 +42,19 @@ namespace HvGame.Ui
         /// <summary>The prompt alone, in the middle of a board of its own (the headset aims with a ray, not with a crosshair).</summary>
         public void Alone()
         {
-            _alone = true;
+            _alone = true; // who owns the board says with Steady whether the prompt is seen
             Box.GrowHorizontal = GrowDirection.Both;
             Box.OffsetTop = Box.OffsetBottom = 0;
+        }
+
+        private AimModel _written = AimModel.Hidden; // in the box
+
+        /// <summary>Alone on its board: whether the box is seen, and at least how large it is (T-572).</summary>
+        public void Steady(bool shown, Vector2 least)
+        {
+            (Visible, Box.Visible) = (shown, shown);
+            _prompt.Modulate = _prompt.Modulate with { A = Current.Active ? 1 : 0 }; // a box that has to stay says nothing that is no longer true
+            UiTheme.AtLeast(Box, least);
         }
 
         /// <summary>What is shown now.</summary>
@@ -53,14 +63,17 @@ namespace HvGame.Ui
         /// <summary>Show <paramref name="model"/>.</summary>
         public void Show(AimModel model)
         {
-            Visible = model.Shown;
-            if (model.Prompt == Current.Prompt && model.Emphasised == Current.Emphasised)
+            var same = model.Prompt == _written.Prompt && model.Emphasised == _written.Emphasised;
+            Current = model;
+            if (!_alone)
             {
-                Current = model;
+                (Visible, Box.Visible) = (model.Shown, model.Active);
+            }
+            if (same || _alone && !model.Active) // a box that has to stay keeps its size
+            {
                 return;
             }
-            Current = model;
-            Box.Visible = model.Active;
+            _written = model;
             _prompt.Show(KeyedText.Of(model.Prompt));
             // A bar as well as the fill, so colour is not the only sign of an action to take now.
             var style = Palette.StyleOf(model.ClassName);

@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using GdUnit4;
@@ -747,14 +748,8 @@ namespace HvGame.RuntimeTests
 
             screen.Throwing = true;
             Place(0.014);
-            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.01f); // it glides
-            var last = screen.Hand.GlobalPosition;
-            for (var i = 0; i < 30; i++)
-            {
-                Place(0.014);
-                AssertThat(screen.Hand.GlobalPosition.DistanceTo(last)).IsLess(0.03f);
-                last = screen.Hand.GlobalPosition;
-            }
+            var aside = screen.Hand.GlobalPosition;
+            AssertThat(aside.DistanceTo(at)).IsGreater(0.05f); // in one frame (T-572)
             // The whole status is seen, and it is beside the way that the arc takes.
             var (beside, above) = BoardCovers.Farthest(screen.Hand, screen.Status, head);
             AssertThat(beside).IsLess(XrAside.MostLeftDeg + 0.5);
@@ -766,23 +761,21 @@ namespace HvGame.RuntimeTests
             var ray = new Transform3D(Basis.Identity, head.Origin).LookingAt(screen.Hand.At(ui.Tasks.GetGlobalRect().GetCenter()), Vector3.Up);
             AssertThat(screen.OnHand(ray) == null).IsTrue(); // what is not there stops no ray
 
-            screen.Throwing = false;
-            for (var i = 0; i < 30; i++)
+            // Quick throws, each with a jump at its end: it stays there until none came for a while.
+            for (var i = 0; i < 200; i++)
+            {
+                screen.Throwing = i < 120 && i % 20 < 10;
+                if (i % 20 == 10)
+                {
+                    screen.Jumped();
+                }
+                Place(0.014);
+                AssertThat(screen.Hand.GlobalPosition.DistanceTo(aside)).IsLess(0.001f);
+            }
+            for (var t = 0.0; t < 0.4; t += 0.014)
             {
                 Place(0.014);
             }
-            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
-            AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
-
-            screen.Throwing = true;
-            for (var i = 0; i < 30; i++)
-            {
-                Place(0.014);
-            }
-            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsGreater(0.05f);
-            screen.Throwing = false;
-            screen.Jumped(); // T-567: the teleport has taken the player away
-            Place(0.014);
             AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
             AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
         }
@@ -804,16 +797,18 @@ namespace HvGame.RuntimeTests
             Place(-0.5f, 1.0f);
             await RuntimeWorld.Frames(4); // the layout
             AssertThat(BoardCovers.Shown(screen).Count).IsEqual(2);
-            var last = screen.View.GlobalPosition;
-            var moved = 0f;
+            var (last, moves) = (screen.View.GlobalPosition, new List<int>());
             for (var i = 0; i <= 200; i++)
             {
                 Place(Mathf.Lerp(-0.5f, -0.1f, Mathf.Min(1, i / 100f)), Mathf.Lerp(1.0f, 1.2f, Mathf.Min(1, i / 100f)));
-                AssertThat(screen.View.GlobalPosition.DistanceTo(last)).IsLess(0.02f); // it glides
-                moved += screen.View.GlobalPosition.DistanceTo(last);
+                if (screen.View.GlobalPosition.DistanceTo(last) > 0.001f)
+                {
+                    moves.Add(i);
+                }
                 last = screen.View.GlobalPosition;
             }
-            AssertThat(moved).IsGreater(0.05f);
+            AssertThat(moves.Count).IsBetween(1, 3); // in one frame, and not again within the time that flashes are counted in (T-572)
+            AssertThat(moves.Zip(moves.Skip(1), (a, b) => (b - a) * 0.014).All(s => s > SteadyShow.WindowS)).IsTrue();
             AssertThat(screen.Settled).IsTrue();
             AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
             AssertThat(Layer(screen.View, "Face")).IsGreater(Layer(screen.Hand, "Face")); // and on the way they are in front
@@ -833,7 +828,7 @@ namespace HvGame.RuntimeTests
             var target = screen.View.At(screen.Boxes.Prompt.GetGlobalRect().GetCenter());
             screen.Target = target;
             AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("prompt and the target");
-            for (var i = 0; i < 100; i++)
+            for (var i = 0; i < 200; i++)
             {
                 Place(-0.1f, 1.2f);
             }

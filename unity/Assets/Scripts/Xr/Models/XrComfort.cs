@@ -40,7 +40,7 @@ namespace HvGame.Game
     /// no new pulse can begin; getting darker is always allowed. A flash does not take the last pulse: it would stand still in
     /// the whole view until it may end. A flash is also counted as what it is, brighter than the scene (T-486): it ends with a dip of its own, also when it
     /// began in the black of a jump. A lightning (T-565) is one full pulse too, however bright it is, as long as it is lit and one second longer; a new one waits until
-    /// there is room for it beside the pulse that is kept for a jump (<see cref="SkyWaits"/>). Pure. Version 3's class of the same name (T-551): change both.
+    /// there is room for it beside the pulse that is kept for a jump (<see cref="SkyWaits"/>). A board that comes and goes (T-572) is one pulse in the same way. Pure. Version 3's class of the same name (T-551): change both.
     /// </summary>
     public sealed class XrComfort
     {
@@ -89,7 +89,13 @@ namespace HvGame.Game
         private bool _jumped, _turned;
         private double _sky = double.PositiveInfinity; // seconds since a lightning was lit
 
-        /// <summary>No lightning may begin now: with it there would be no pulse left for a jump. One that is lit goes on.</summary>
+        /// <summary>The view is just getting lighter or darker.</summary>
+        public bool Fades { get; private set; }
+
+        /// <summary>The view is black just now: what changes in it is seen by nobody.</summary>
+        public bool Black { get; private set; }
+
+        /// <summary>No lightning may begin now, and no board may change a second time (<see cref="SteadyShow.Tick"/>): with it there would be no pulse left for a jump. A lightning that is lit goes on.</summary>
         public bool SkyWaits { get; private set; }
 
         /// <summary>A lightning is one of the pulses that count now.</summary>
@@ -105,9 +111,10 @@ namespace HvGame.Game
         /// The cover <paramref name="dt"/> seconds on. <paramref name="awayM"/>: distance of the head from the body;
         /// <paramref name="black"/>, <paramref name="flash"/> and <paramref name="glow"/>: what the electrocution's and the fire's
         /// overlay ask for (<c>FlashOverlay</c>). <paramref name="still"/>: the player cannot jump now (the sequence of an accident runs), so
-        /// that no pulse has to be kept for a jump. <paramref name="sky"/>: the lightning's brightness (<c>StormShow.Light</c>), 0 without one.
+        /// that no pulse has to be kept for a jump. <paramref name="sky"/>: the lightning's brightness (<c>StormShow.Light</c>), 0 without one. <paramref name="boards"/>: the
+        /// flashes of boards and boxes that came and went within the time that counts (<see cref="SteadyShow.Paired"/>).
         /// </summary>
-        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0, bool still = false, double sky = 0)
+        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0, bool still = false, double sky = 0, int boards = 0)
         {
             dt = Math.Max(0, dt);
             _middle.Pass(dt);
@@ -119,13 +126,14 @@ namespace HvGame.Game
                 bright = Math.Max(bright, p.Count);
             }
             _sky = sky > 0 ? 0 : _sky + dt;
-            var lightning = SkyCounts ? 1 : 0;
-            bright += lightning;
-            var count = Math.Max(_middle.Count, _edge.Count) + lightning;
-            var kept = still ? 0 : 1; // a jump must always find a pulse left
+            var others = (SkyCounts ? 1 : 0) + boards;
+            bright += others;
+            var count = Math.Max(_middle.Count, _edge.Count) + others;
+            var kept = still && boards == 0 ? 0 : 1; // a jump must always find a pulse left, and the last flash of an accident room for its end
             var brighter = Math.Max(count, bright) < MostPulses;
             var mayFlash = (count < MostPulses - kept || _middle.Falling) // one that has begun may go on
                 && bright < MostPulses - kept; // its end is a pulse
+            var (dark, edges, flashed) = (_dark, _edges, _flash);
             double To(double now, double asked) => asked > now || brighter ? asked : now;
 
             var away = AwayDark * Smooth((awayM - AwayFromM) / (AwayFullM - AwayFromM));
@@ -152,7 +160,9 @@ namespace HvGame.Game
                 _bright[i].See(Light(cover, scene, Angles[i / Scenes.Length] * Math.PI / 180));
                 most = Math.Max(most, _bright[i].Count);
             }
-            SkyWaits = most + lightning >= MostPulses - 1;
+            Black = _dark >= 0.95;
+            Fades = dark != _dark || edges != _edges || flashed != _flash;
+            SkyWaits = most + others >= MostPulses - 1;
             return cover;
         }
 

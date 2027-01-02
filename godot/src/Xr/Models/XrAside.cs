@@ -6,31 +6,32 @@ using System.Numerics;
 namespace HvGame.Xr
 {
     /// <summary>
-    /// The left hand's board while that hand throws the teleport's arc (T-519): the task and the tools fade, and the board glides
-    /// aside, until the status (distance to live parts, zone) is beside the arc and not over it, but never out of the player's view. The
-    /// status itself stays as it is. Pure.
+    /// The left hand's board while that hand throws the teleport's arc (T-519): the task and the tools are gone, and the board stands
+    /// aside, so that the status (distance to live parts, zone) is beside the arc and not over it, but never out of the player's view. The
+    /// status itself stays as it is. It goes there and back in one frame: gliding, it would come to the places between and leave them again (T-572). The Unity game has a class of the
+    /// same name: change both. Pure.
     /// </summary>
     public sealed class XrAside
     {
-        /// <summary>Seconds for the whole way, there or back.</summary>
-        public const double Seconds = 0.3;
-
         /// <summary>How far to the left of the hand the board is then, metres: by half of it, so that its right edge is above the hand.</summary>
         public static readonly double AsideM = XrBoards.Hand.WidthM / 2;
 
         /// <summary>The left edge of the status is at most so far to the left of where the head points, degrees: the view of a Quest 3 ends at about 55.</summary>
         public const double MostLeftDeg = 40;
 
-        private double _way;
+        /// <summary>
+        /// Once aside it stays there until nothing was thrown for this long, seconds: a little longer than the time in which flashes are counted. Going back after
+        /// every jump, the bright status passed the same place of a dark view four times and more in a second (T-572).
+        /// </summary>
+        public const double StaysS = SteadyShow.WindowS + 0.3;
 
-        /// <summary>The share of the way, 0 (the board in its place) to 1, with a soft start and end.</summary>
-        public double Share => _way * _way * (3 - 2 * _way);
+        private double _stays;
 
-        /// <summary>The opacity of the task and the tools.</summary>
-        public double Rest => 1 - Share;
+        /// <summary>The board is aside, without the task and the tools.</summary>
+        public bool Aside { get; private set; }
 
-        /// <summary>The board moves or fades just now.</summary>
-        public bool Moving => _way > 0 && _way < 1;
+        /// <summary>It went aside or back in this frame.</summary>
+        public bool Changed { get; private set; }
 
         /// <summary>
         /// How far to the left of <paramref name="hand"/> the board is now, metres. <paramref name="edge"/>: the left edge of the status on it.
@@ -39,7 +40,11 @@ namespace HvGame.Xr
         public double LeftOf(Vector3 hand, Vector3 eyes, Vector3 right, Vector3 ahead, Area edge)
         {
             var goal = AsideM;
-            if (Share > 0 && Left(goal) > MostLeftDeg)
+            if (!Aside)
+            {
+                return XrPlaces.LeftOutM;
+            }
+            if (Left(goal) > MostLeftDeg)
             {
                 var (near, far) = (-1.0, goal); // metres: near is seen, far is not
                 for (var i = 0; i < 14; i++)
@@ -49,7 +54,7 @@ namespace HvGame.Xr
                 }
                 goal = near;
             }
-            return XrPlaces.LeftOutM + Share * (goal - XrPlaces.LeftOutM);
+            return goal;
 
             double Left(double outward) =>
                 DegreesLeft(Pane.Facing(XrBoards.Hand, XrPlaces.OverHand(XrBoards.Hand, hand, eyes, outward), eyes), edge, eyes, right, ahead);
@@ -66,8 +71,12 @@ namespace HvGame.Xr
             return Math.Max(At(part.Top), At(part.Bottom));
         }
 
-        /// <summary>Goes on by one frame. <paramref name="atOnce"/>: the view has just jumped, so the board is at the end of its way now (T-567).</summary>
-        public void Tick(double dt, bool throwing, bool atOnce = false) =>
-            _way = Math.Clamp(_way + (throwing ? 1 : -1) * (atOnce ? 1 : Math.Max(0, dt) / Seconds), 0, 1);
+        /// <summary>Goes on by one frame, also in the pause; <paramref name="may"/>: the board may change now (<see cref="SteadyShow.May"/>). A jump of the view changes nothing here.</summary>
+        public void Tick(double dt, bool throwing, bool may = true)
+        {
+            _stays = throwing ? StaysS : Math.Max(0, _stays - Math.Max(0, dt));
+            Changed = may && Aside != _stays > 0;
+            Aside ^= Changed;
+        }
     }
 }

@@ -159,13 +159,24 @@ namespace HvGame.Ui
             Box.OffsetLeft = Box.OffsetRight = Box.OffsetTop = Box.OffsetBottom = 0;
         }
 
+        /// <summary>There is a message to show.</summary>
+        public bool Wanted { get; private set; }
+
+        /// <summary>Alone on its board: whether the box is seen, with the last message if there is none now, and at least how large it is (T-572).</summary>
+        public void Steady(bool shown, Vector2 least)
+        {
+            Visible = shown;
+            UiTheme.AtLeast(Box, least);
+        }
+
         /// <summary>The box around the message.</summary>
         public PanelContainer Box { get; } = new PanelContainer { Name = "Box" };
 
         /// <summary>Show <paramref name="message"/>, or hide the line for null.</summary>
         public void Show(Message? message)
         {
-            Visible = message != null;
+            Wanted = message != null;
+            Visible = _alone ? Visible : Wanted;
             if (message == null || ReferenceEquals(message, _shown))
             {
                 return;

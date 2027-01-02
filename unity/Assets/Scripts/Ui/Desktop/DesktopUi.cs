@@ -81,6 +81,12 @@ namespace HvGame.Game
         /// <summary>The kiosk's screen and lamp.</summary>
         public KioskScreen? Kiosk => _kiosk;
 
+        /// <summary>When a headset's bright boards and boxes may come, go and move (T-572); null at a screen.</summary>
+        public SteadyBoards? Boards { get; } = Headset.Is ? new SteadyBoards() : null;
+
+        /// <summary>For <see cref="Boards"/>, from the headset's rig: what <see cref="XrComfort"/> said after the last frame, and whether the hand with the camera is tracked.</summary>
+        public (bool Waits, bool Black, bool Fades, bool Hand) Comfort { get; set; } = (false, false, false, true);
+
         /// <summary>The thermographic camera shows something.</summary>
         public bool FinderShown => _viewfinder != null && _viewfinder.style.display != DisplayStyle.None;
 
@@ -149,6 +155,7 @@ namespace HvGame.Game
                 _aim.ScadaRequested += OnScada;
                 _aim.Crosshair?.AddToClassList("dt-crosshair");
                 _aim.LookHintLabel?.AddToClassList("dt-look-hint");
+                _aim.Boards = Boards;
                 _aim.MarkPaint = runner.Scene != null ? _signs!.MarkPaint : null;
                 if (_aim.PromptLabel != null)
                 {
@@ -359,6 +366,7 @@ namespace HvGame.Game
             {
                 return;
             }
+            Boards?.Begin(dt, Comfort.Waits, Comfort.Black, Comfort.Fades);
             flow.WatchPlay(runner.Player.Active);
             flow.Tick(dt);
             Sync();
@@ -397,12 +405,13 @@ namespace HvGame.Game
             {
                 Tasks!.Show(flow.TaskPanelNow(new FloorPoint(player.FeetX, player.FeetZ)), flow);
             }
-            Message!.Show(flow.MessageShown);
+            Message!.Show(flow.MessageShown, dt, Boards);
             ShowPrompt(dt);
             _signs!.Aimed = _aim?.Aimed is { } aimed && Aiming.IsStepTarget(game, aimed);
             _signs!.Tick(game, guide, flow.StormMark, player.FeetX, player.FeetZ, camera, play, flow.Guide, _world!.Storm?.Dark ?? 0);
             var looks = runner.Rig!.Looks;
-            _seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying ? ViewfinderNow(game, looks) : null;
+            var seen = flow.Dialog == Dialog.None && !game.Finished && !game.Dying && Comfort.Hand ? ViewfinderNow(game, looks) : null;
+            _seen = Boards == null ? seen : Boards.Show(Boards.Finder, seen != null) ? seen ?? _seen : null; // the last picture while it has to stay
             if (!Headset.Is)
             {
                 DrawHeat();
@@ -456,7 +465,7 @@ namespace HvGame.Game
 
         private void ShowPrompt(float dt)
         {
-            Prompt!.Show(_aim?.Prompt ?? "", _aim?.Emphasis ?? false);
+            Prompt!.Show(_aim?.Prompt ?? "", _aim?.Emphasis ?? false, dt, Boards);
             if (_aim?.LookHintLabel is not { } hint)
             {
                 return;
@@ -575,7 +584,7 @@ namespace HvGame.Game
             if (_aim != null)
             {
                 _aim.ScadaRequested -= OnScada;
-                _aim.MarkPaint = null;
+                (_aim.MarkPaint, _aim.Boards) = (null, null);
                 _aim = null;
             }
             if (_remote != null)

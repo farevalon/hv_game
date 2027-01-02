@@ -27,7 +27,7 @@ namespace HvGame.GodotTests
 
         /// <summary>What the player and the rules do in one frame.</summary>
         private readonly record struct Act(bool Turn = false, bool Jump = false, bool Strike = false, bool Hot = false, double Away = 0, bool Mistake = false, bool Burn = false,
-            bool Due = false); // Due: a storm begins whose lightning is due now
+            bool Due = false, bool Says = false); // Due: a storm begins whose lightning is due now; Says: a message is to be shown
 
         private static readonly StormTimes Times = TestRuns.Pool.Weather.Single(w => w.Storm != null).Storm!.Light;
 
@@ -51,14 +51,14 @@ namespace HvGame.GodotTests
 
         /// <summary>
         /// The most opposite changes of a tenth or more in any second, over every scene and at every angle, and where; how many lightnings there were, and the longest wait
-        /// of one. <paramref name="ruled"/> false: without the rule for the lightning. The acts are frames at <paramref name="fps"/>.
+        /// of one. <paramref name="ruled"/> false: without the rule for the lightning. <paramref name="boxed"/>: with the bright box of a message before every scene (T-572). The acts are frames at <paramref name="fps"/>.
         /// </summary>
-        private static Result Play(IEnumerable<Act> acts, bool reduced, bool ruled = true, int fps = 72)
+        private static Result Play(IEnumerable<Act> acts, bool reduced, bool ruled = true, int fps = 72, bool boxed = false)
         {
             var dt = 1.0 / fps;
             StormShow? storm = null;
             var (lightnings, waited, longest) = (0, 0.0, 0.0);
-            var comfort = new XrComfort();
+            var (comfort, boards) = (new XrComfort(), new SteadyBoards());
             var red = new ViolationFlash();
             var counts = (from scene in Scenes from degrees in Degrees select (Scene: scene, Degrees: degrees, Count: new Counter(fps))).ToArray();
             var overlay = new ElectrocutionOverlay { Reduced = reduced };
@@ -99,8 +99,10 @@ namespace HvGame.GodotTests
                 }
                 var sky = storm?.Light ?? 0;
                 var frame = overlay.Tick(dt, dying, dying ? Death - struck : 0, false, burns);
+                boards.Begin(dt, comfort.SkyWaits, comfort.Black, comfort.Fades);
+                var says = boards.Show(boards.Message, boxed && act.Says);
                 var cover = comfort.Tick(dt, dying ? 0 : act.Away, true, frame.Black,
-                    XrComfort.FlashShare * (dying ? frame.FlashAlpha * frame.Flash : violation), heat, still: dying, sky: ruled ? sky : 0);
+                    XrComfort.FlashShare * (dying ? frame.FlashAlpha * frame.Flash : violation), heat, still: dying, sky: ruled ? sky : 0, boards: boards.Flashes);
                 var clear = cover.ClearDeg * Math.PI / 180;
                 foreach (var (scene, degrees, count) in counts)
                 {
@@ -110,6 +112,7 @@ namespace HvGame.GodotTests
                     var black = Math.Max(cover.Dark, FlashSchedule.Smooth((angle - clear) / 0.25));
                     var lit = Math.Min(1, scene + 0.5 * arc.Light + 0.2 * arc.Bolts + 0.5 * flames); // one frame late, as the nodes may be
                     lit += (1 - lit) * sky; // up to full white: no guess of how bright a lightning is
+                    lit = says ? 0.75 : lit;
                     count.See(at, (1 - black) * (cover.Flash + 0.42 * g * (1 - cover.Flash) + lit * (1 - cover.Flash) * (1 - g)));
                 }
                 flames = dying && burns ? BurnLook.Level(struck) * FlameLook.Sway(struck, 0, reduced) : 0; // the light of the clothes, as in AllLightsTests
@@ -272,6 +275,51 @@ namespace HvGame.GodotTests
             Assert.That(seen.Most, Is.LessThanOrEqualTo(6), seen.Where);
             Assert.That(seen.Most, Is.GreaterThan(1), "something was seen");
             TestContext.Out.WriteLine($"{seen.Lightnings} lightnings, {seen.Most} changes at most");
+        }
+
+        /// <summary>T-572: a mistake, then an accident at the end of quick jumps, and around it the prompt goes and a message comes.</summary>
+        [Test]
+        public void AnAccidentWhileTheMessagesChange([Values] bool reduced, [Values] bool burns, [Values(0, 1, 2)] int jumps, [Values(0, 200)] int due)
+        {
+            for (var goes = -48; goes <= 48; goes += 6)
+            {
+                for (var comes = 6; comes <= 60; comes += 9)
+                {
+                    const int strike = 240;
+                    var acts = Enumerable.Range(0, strike + 72 * 5).Select(i => new Act(Jump: i <= strike && i >= strike - 22 * jumps && (strike - i) % 22 == 0, Strike: !burns && i == strike,
+                        Burn: burns && i == strike, Mistake: i == strike - 30, Due: i == due, Says: i > 20 && (i < strike + goes || i >= strike + goes + comes))).ToList();
+                    var seen = Play(acts, reduced, boxed: true);
+                    Assert.That(seen.Most / 2, Is.LessThanOrEqualTo(3), $"it goes {goes} frames after the accident and comes {comes} later: {seen.Where}"); // two opposite changes are a flash
+                }
+            }
+        }
+
+        /// <summary>
+        /// T-572: two minutes of a person who turns, jumps, makes mistakes, is struck and burns in a storm, while messages come and go as they like, each as large as the whole view.
+        /// Hardly ever does that make four flashes; before T-572 nothing held the messages back.
+        /// </summary>
+        [Test]
+        public void MinutesOfQuickPlayWithAMessage([Values] bool reduced)
+        {
+            var most = Enumerable.Range(1, 40).Select(seed =>
+            {
+                var random = new Random(seed);
+                var (busy, says, often) = (random.NextDouble() * 0.03, false, random.NextDouble() * 0.03); // up to two turning steps, a jump and two changes of the message a second
+                IEnumerable<Act> Acts()
+                {
+                    for (var i = 0; i < 72 * 120; i++)
+                    {
+                        says ^= random.NextDouble() < often;
+                        var (strike, burn) = (random.NextDouble() < 0.002, random.NextDouble() < 0.001);
+                        yield return new Act(random.NextDouble() < busy, strike || burn || random.NextDouble() < busy / 2, strike, Mistake: random.NextDouble() < 0.01, Burn: burn && !strike,
+                            Due: random.NextDouble() < 0.01, Says: says);
+                    }
+                }
+                return Play(Acts(), reduced, boxed: true).Most / 2;
+            }).ToList();
+            TestContext.Out.WriteLine($"flashes a second at most: {string.Join(" ", most)}");
+            Assert.That(most.Max(), Is.LessThanOrEqualTo(4));
+            Assert.That(most.Count(m => m > 3), Is.LessThanOrEqualTo(1));
         }
 
         /// <summary>

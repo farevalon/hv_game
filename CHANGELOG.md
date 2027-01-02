@@ -6,16 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569 to T-571) ([#124](https://github.com/farevalon/hv_game/pull/124))
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569 to T-572) ([#124](https://github.com/farevalon/hv_game/pull/124))
 
-#### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566, T-570)
+#### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566, T-570, T-572)
 
 Still **never tried on a headset**.
 
 - The picture is less sharp at the edge of the view while the graphics chip has too much to do, as in Godot's app. Until now Unity left that off.
 - Every rule of comfort has a test that plays the app's own scene: nothing but the player moves the view, at most three pulses a second over the whole view, jumps happen in the dark, accidents are felt in both hands, the head's height never counts, and a jump into a live working zone is an electrocution.
-- **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump, so that there are never more than three flashes a second. The desktop game stays as it is.
-- After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there; so does the left hand's board when the arc ends (T-566).
+- **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump. The app counts what covers the view, the lightnings and its own bright boards, and aims at no more than three flashes a second. This is calculated and tested without a headset, so the warning on the start board stays. The desktop game stays as it is.
+- After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there (T-566).
+- The boards at the hands, the message, the prompt and the outline no longer flicker with quick jumps or when the hand wanders over an edge. Each comes, goes or moves at most twice in about a second, and what came and went counts as one of the three flashes. The left board stays aside until no arc was thrown for 1.4 seconds (T-572).
 - Each scene begins in the dark in the headset and opens when it is finished, after 3 seconds at most (T-570).
 - In the Editor's test the first picture of a thunderstorm had a wrong light. The built game had none in 12 starts with software renderers, and the test now measures only pictures that are right (T-571).
 - The pictures of each run also show the start board while the controllers sleep.
@@ -24,7 +25,7 @@ Still **never tried on a headset**.
 - A list that just fits below its field can no longer change between below and above without end. This was found by calculation, not seen in the game.
 - GitHub now also plays two whole desktop games in a window of 1920 × 1080, opens the lists of the start and pause screens there, and fails if a panel finds no place to rest.
 
-#### Godot: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567)
+#### Godot: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567, T-572)
 
 In the VR app only; the desktop game is unchanged:
 
@@ -33,6 +34,7 @@ In the VR app only; the desktop game is unchanged:
 - While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
 - In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
 - After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head. The board at the left hand is back in its place at once after a teleport.
+- The boards at the hands, the message, the prompt and the outline no longer flicker with quick jumps or when the hand wanders over an edge: each comes and goes at most once in a second, and when one does, it counts as one of the three pulses. The left board now stays aside until no arc was thrown for 1.4 seconds (T-572).
 - Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
 
 #### All games: they say which version they are (T-549)

@@ -43,6 +43,7 @@ namespace HvGame.Xr
         private string? _held;
         private MultiMesh _dots = null!;
         private MultiMeshInstance3D _dotsNode = null!;
+        private readonly TorusMesh _band = new() { InnerRadius = (float)(Zones.BodyRadiusM - TeleportArc.WideBandM), OuterRadius = (float)Zones.BodyRadiusM, Rings = 24, RingSegments = 6 };
         private StandardMaterial3D _laserLook = null!, _canGo = null!, _cannot = null!;
         private XrShade _shade = null!;
         private XrRay _aimRay = null!, _arcRay = null!, _reachRay = null!;
@@ -178,7 +179,7 @@ namespace HvGame.Xr
             _rightAim.AddChild(_laser = Shape("Laser", new BoxMesh { Size = new Vector3(LaserM, LaserM, 1) }, _laserLook = Glow(accent, XrBoards.PlayLaserLayer)));
             _canGo = Materials.Unshaded(accent);
             _cannot = Materials.Unshaded(Dim, 0.6f);
-            AddChild(_ring = Shape("Teleport", new TorusMesh { InnerRadius = 0.2f, OuterRadius = (float)Zones.BodyRadiusM, Rings = 24, RingSegments = 6 }, _canGo));
+            AddChild(_ring = Shape("Teleport", _band, _canGo));
             _dots = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -281,7 +282,7 @@ namespace HvGame.Xr
                 screen.Target = Target();
             }
             Screen?.Place(delta, _camera.GlobalTransform, Tracked(_left) ? _left.GlobalTransform : null,
-                Tracked(_right) ? _right.GlobalTransform : null, open);
+                Tracked(_right) ? _right.GlobalTransform : null, open, _comfort.SkyWaits, _comfort.Black, _comfort.Fades);
             var (press, scroll) = _latch.Take();
             var board = Screen?.Point(_rightAim.GlobalTransform, press, scroll);
             var length = board ?? _onHand?.Distance ?? (open ? 2 : Aimed != null ? _aimedM : 0.6f);
@@ -297,7 +298,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying, Sky?.Invoke() ?? 0);
+            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying, Sky?.Invoke() ?? 0, Screen?.Steady.Flashes ?? 0);
             _shade.Show(cover, over);
             var (elapsed, reduced) = Struck;
             // Without boards (tests) there is no flash to follow.
@@ -463,6 +464,12 @@ namespace HvGame.Xr
             _dots.VisibleInstanceCount = shown;
             _ring.Visible = lands;
             _ring.Position = new Vector3((float)end.X, 0.03f, (float)end.Z);
+            var eyes = _camera.GlobalPosition;
+            var inner = (float)(Zones.BodyRadiusM - TeleportArc.RingBandM(eyes.DistanceTo(_ring.Position), eyes.Y - _ring.Position.Y));
+            if (Mathf.Abs(inner - _band.InnerRadius) > 0.001f) // each change makes the mesh anew
+            {
+                _band.InnerRadius = inner;
+            }
             _ring.MaterialOverride = _dotsNode.MaterialOverride = _spot != null ? _canGo : _cannot;
         }
 
