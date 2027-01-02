@@ -93,16 +93,20 @@ namespace HvGame.Xr
             return screen;
         }
 
-        /// <summary>So long after a jump of the view the message and the prompt are put to their place at once, seconds: what the hand aims at is known a little later.</summary>
+        /// <summary>So long after a jump of the view the message, the prompt and the left hand's board are put to their place at once, seconds: what the hand aims at is known a little later.</summary>
         public const double AtOnceS = 0.1;
 
         private double _atOnce;
 
         /// <summary>
-        /// The view has jumped (teleport, turning step, ladder, respawn): the message and the prompt stand at their new place at once, in the dark of the shade (T-567). If they
-        /// glided after it, the bright board would pass the same places of the view once more, and with the shade that were more flashes than <see cref="XrComfort"/> counts.
+        /// The view has jumped (teleport, turning step, ladder, respawn): the message and the prompt stand at their new place at once, in the dark of the shade (T-567), and the left
+        /// hand's board is back from beside the arc. If they glided after it, a bright board would pass the same places of the view once more, and with the shade that were more flashes than <see cref="XrComfort"/> counts.
         /// </summary>
-        public void Jumped() => _atOnce = AtOnceS;
+        public void Jumped()
+        {
+            _atOnce = AtOnceS;
+            _place.Reset(); // once: in the time after it they stay in the place that they have found
+        }
 
         /// <summary>The boards stand before the eyes anew (the player was put somewhere else).</summary>
         public void Replace()
@@ -129,11 +133,11 @@ namespace HvGame.Xr
             }
             _open = open;
 
-            if (_atOnce > 0)
+            var atOnce = _atOnce > 0;
+            if (atOnce)
             {
                 _atOnce -= dt;
                 _follow.Reset();
-                _place.Reset();
             }
             _follow.Tick(dt, yaw, Mathf.Asin(Mathf.Clamp(ahead.Y, -1, 1)), (eyes.X, eyes.Y, eyes.Z));
             var at = new Vector3((float)_follow.At.X, (float)_follow.At.Y, (float)_follow.At.Z);
@@ -141,10 +145,10 @@ namespace HvGame.Xr
             View.Face(at + way * (float)XrBoards.View.DistanceM, at);
             var game = _ui.Flow?.Game;
             var (message, news) = (_ui.Flow?.MessageShown, _ui.HudNews);
-            _aside.Tick(dt, Throwing);
+            _aside.Tick(dt, Throwing, atOnce);
             // A board that comes into view is news too: its picture is as old as its last turn.
             var (onHand, onView) = (left != null && (_ui.Tasks.Visible || _hud.Visible), !open && (_ui.Message.Visible || Prompts));
-            Turns.Tick(news != _news || onHand && !Hand.Visible, message != _message || onView && !View.Visible, _aside.Moving, game?.Held == ViewfinderModel.Tool);
+            Turns.Tick(news != _news || onHand && !Hand.Visible, message != _message || onView && !View.Visible, _aside.Moving || atOnce, game?.Held == ViewfinderModel.Tool);
             (_message, _news) = (message, news);
             View.Show(onView, Turns.Message);
 
@@ -157,7 +161,7 @@ namespace HvGame.Xr
             var outward = left is { } hand ? _aside.LeftOf(Pure(hand.Origin), Pure(eyes), Pure(head.Basis.X.Normalized()), Pure(ahead), Rect(_hud)) : 0;
             Over(Hand, XrBoards.Hand, left, onHand, eyes, outward, Turns.Hand);
             Over(Finder, XrBoards.Finder, right, _ui.Finder.Visible, eyes, -XrPlaces.RightOutM, Turns.Finder || !Finder.Visible);
-            MakeRoom(dt, head, ahead);
+            MakeRoom(dt, head, ahead, atOnce);
         }
 
         /// <summary>What the open dialog shows (<see cref="UiFlow.Page"/>).</summary>
@@ -169,7 +173,7 @@ namespace HvGame.Xr
         /// Moves the message and the prompt in the plane of their board to where no board at the hands is in front of them, and beside
         /// the target.
         /// </summary>
-        private void MakeRoom(double dt, Transform3D head, Vector3 ahead)
+        private void MakeRoom(double dt, Transform3D head, Vector3 ahead, bool atOnce)
         {
             Span<Area> boxes = stackalloc Area[2], blocked = stackalloc Area[5];
             var (shown, near) = (0, 0);
@@ -204,7 +208,7 @@ namespace HvGame.Xr
                 blocked[near++] = new Area(x, y, x, y).Grown(XrPlaces.AimFree);
             }
             _place.Tick(dt, boxes[..shown], blocked[..near],
-                new Sight(view, Pure(head.Origin), Pure(head.Basis.X.Normalized()), Pure(head.Basis.Y.Normalized()), Pure(ahead)));
+                new Sight(view, Pure(head.Origin), Pure(head.Basis.X.Normalized()), Pure(head.Basis.Y.Normalized()), Pure(ahead)), atOnce);
             var (right, down) = _place.Offset;
             View.GlobalPosition += (View.GlobalBasis.X * (float)right - View.GlobalBasis.Y * (float)down) * (float)XrBoards.View.UnitM;
         }
