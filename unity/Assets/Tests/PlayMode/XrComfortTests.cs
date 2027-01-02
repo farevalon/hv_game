@@ -482,18 +482,21 @@ namespace HvGame.Tests
         }
 
         /// <summary>
-        /// The counter of the pulses does not know the lightning, because its clouds add less light than the tenth from which on a change counts (<c>StormShow.CloudLight</c>).
-        /// Here the eye looks straight at it, and the brightest and the darkest moment are compared in the finished picture, field by field.
+        /// The counter of the pulses does not know the lightning, because it is no flash in the sense of WCAG 2.3.1: on the clouds it stays below the tenth of full brightness from
+        /// which on a change counts (<c>StormShow.CloudLight</c> is 0.045 before the tone curve, at most about 0.086 on the screen), and its lines, which brighten by far more, are too
+        /// thin. Here the eye looks at a lightning with lines, and its brightest and its dark moment are compared in the finished picture: what brightens by a tenth or more must
+        /// stay below 0.006 steradian in any field of 10 degrees.
         /// </summary>
         [UnityTest]
-        public IEnumerator ALightningIsTooFaintToCountAsAFlash()
+        public IEnumerator ALightningIsTooFaintOrTooThinToCountAsAFlash()
         {
             yield return Play("thunderstorm");
             if (!CameraPicture.CanDraw)
             {
                 Assert.Ignore("nothing is drawn without a graphics card");
             }
-            Ui.ShowStorm("near", 60, true, s => s.Light > 0.99);
+            DesktopSettings.Current.ReduceFlash = false; // with it there is one slow fade without lines; Reset gives it back
+            Ui.ShowStorm("near", 60, true, s => s.Light > 0.99 && StormStrike.Of(s.Strike).Lines.Count > 0);
             var storm = Runner.Scene.Storm.Show;
             Assert.Greater(storm.Light, 0.99);
             var place = StormStrike.Of(storm.Strike);
@@ -501,40 +504,68 @@ namespace HvGame.Tests
             var look = Rig.Room.transform.InverseTransformDirection(new Vector3((float)way.X, (float)way.Y, -(float)way.Z));
             Devices.Head = new Pose(Devices.Head.Value.position, Quaternion.LookRotation(look));
             yield return Frames(HeadTrack.SettleFrames + 4);
-            var bright = Fields();
+            Time.timeScale = 0; // the rain and the clouds stand still, so that only the lightning differs
+            yield return Frames(3);
+            var bright = Light();
             Ui.ShowStorm("near", 0, true, s => s.Light <= 0);
             Assert.AreEqual(0, storm.Light);
-            yield return Frames(4);
-            var dark = Fields();
-            var most = bright.Zip(dark, (b, d) => b - d).Max();
-            Debug.Log(FormattableString.Invariant($"[Comfort] a lightning brightens a field of 8 degrees by {most:0.000} at most, the whole view by {bright.Average() - dark.Average():0.000}, from {dark.Average():0.000}"));
-            Assert.Greater(most, 0.005, "the lightning is in the picture");
-            Assert.Less(most, 0.1, "as bright as a flash");
+            yield return Frames(3);
+            var dark = Light();
+            yield return Frames(3);
+            var (still, _, _) = Brighter(dark, Light());
+            var (area, whole, most) = Brighter(dark, bright);
+            Debug.Log(FormattableString.Invariant(
+                $"[Comfort] a lightning: {area:0.00000} sr of a field of 10 degrees brighten by a tenth or more (a flash from {Flash} on), {whole:0.00000} sr of the whole view; most {most:0.000}; without it {still:0.00000} sr"));
+            Assert.AreEqual(0, still, "something else changes the picture");
+            Assert.Greater(most, 0.1, "the lines are in the picture");
+            Assert.Less(area, Flash, "as large as a flash");
         }
 
-        // The brightness (linear, 0 to 1) of 12 x 12 fields of what one eye sees now, without the board of the messages.
-        private double[] Fields()
+        // WCAG 2.3.1: a quarter of any field of 10 degrees, in steradians. The pictures of the lightning: pixels, half their view's tangent, and the side of a block of pixels.
+        private const double Flash = 0.006, Half = 1;
+        private const int Size = 1536, Block = 16;
+
+        // The relative luminance (0 to 1) of every pixel of what one eye sees now, without the board of the messages.
+        private float[] Light()
         {
-            const int size = 384, across = 12, side = size / across;
             Rig.Screen.View.Show(false);
-            var (head, picture) = (Rig.Eye, CameraPicture.New(size, size));
+            var (head, picture) = (Rig.Eye, CameraPicture.New(Size, Size));
             var angle = head.fieldOfView;
-            (head.fieldOfView, head.aspect) = (96, 1);
+            (head.fieldOfView, head.aspect) = (90, 1);
             Assert.IsTrue(CameraPicture.Draw(head, picture), "the renderer cannot draw into a picture");
             head.fieldOfView = angle;
             head.ResetAspect();
-            var copy = new Texture2D(size, size, TextureFormat.RGB24, false);
+            var copy = new Texture2D(Size, Size, TextureFormat.RGB24, false);
             CameraPicture.Copy(picture, copy, 0);
             CameraPicture.Free(picture);
-            var fields = new double[across * across];
-            var pixels = copy.GetPixels();
-            for (var i = 0; i < pixels.Length; i++)
-            {
-                var c = pixels[i].linear;
-                fields[i / size / side * across + i % size / side] += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / (side * side);
-            }
+            var linear = Enumerable.Range(0, 256).Select(v => Mathf.GammaToLinearSpace(v / 255f)).ToArray();
+            var light = Array.ConvertAll(copy.GetPixels32(), c => 0.2126f * linear[c.r] + 0.7152f * linear[c.g] + 0.0722f * linear[c.b]);
             Object.Destroy(copy);
-            return fields;
+            return light;
+        }
+
+        // How much of the worst field of 10 degrees and of the whole view is brighter by a tenth or more, in steradians, and the most that a pixel brightens.
+        private static (double Field, double Whole, double Most) Brighter(float[] dark, float[] bright)
+        {
+            const double pixel = 2 * Half / Size;
+            var (areas, most) = (new Dictionary<int, double>(), 0.0);
+            for (var i = 0; i < dark.Length; i++)
+            {
+                var more = bright[i] - dark[i];
+                most = Math.Max(most, more);
+                if (more < 0.1f)
+                {
+                    continue;
+                }
+                var (x, y) = ((i % Size + 0.5) * pixel - Half, (i / Size + 0.5) * pixel - Half);
+                var block = i / Size / Block * (Size / Block) + i % Size / Block;
+                areas[block] = areas.GetValueOrDefault(block) + pixel * pixel / Math.Pow(1 + x * x + y * y, 1.5);
+            }
+            var blocks = areas.Select(a => (Way: new Vector3(Middle(a.Key % (Size / Block)), Middle(a.Key / (Size / Block)), 1).normalized, Area: a.Value)).ToList();
+            var near = Mathf.Cos(6.2f * Mathf.Deg2Rad); // 5 degrees and the size of the blocks: rather too much than too little
+            var field = blocks.Count == 0 ? 0 : blocks.Max(at => blocks.Where(b => Vector3.Dot(at.Way, b.Way) >= near).Sum(b => b.Area));
+            return (field, blocks.Sum(b => b.Area), most);
+            static float Middle(int block) => (float)((block + 0.5) * Block * pixel - Half);
         }
 
         [UnityTest]

@@ -49,6 +49,7 @@ namespace HvGame.Tests
         {
             (DesktopSettings.Current.ReduceFlash, DesktopSettings.Comfort.Vibration) = _stored;
             Time.captureDeltaTime = 0;
+            Time.timeScale = 1;
             Headset.Override = null;
             XrRoom.StandInDevices = null;
             DesktopSettings.Forget();

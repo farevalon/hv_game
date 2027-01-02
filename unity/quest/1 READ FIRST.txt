@@ -24,6 +24,11 @@ IN SHORT
 5. To stop: Menu button, Quit, or Quit on the start board. If nothing reacts: the Meta button on the right controller, and close the app there. You can take the headset off at any time; the run waits.
 Nobody knows yet how fast the app runs in a headset. If the picture judders, choose "Graphics: low" on the start board, or stop.
 
+WHAT IS INTENDED, AND NO FAULT
+- The edge of the picture can be blurred, more so when the headset has much to do. Turn your head to what you want to read. If a text stays hard to read when you look straight at it, tell us.
+- Both controllers vibrate in an accident, and shortly for tools, warnings and mistakes. To switch it off, untick "Controllers vibrate for tools, warnings, mistakes and accidents" on the start board or in the pause.
+- "Pick up both controllers." on the start board also appears when only one controller is asleep or out of the headset's sight, for example behind your back. Hold both in front of you, and it goes away.
+
 WHAT IS IN THE ZIP FILE
   1 READ FIRST.txt
   2 Install from Windows.txt      about developer mode and how to bring the app into the headset

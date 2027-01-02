@@ -251,4 +251,8 @@ def test_the_texts_for_the_tester_warn_and_name_this_app():
     assert "HvGameVR-Unity.apk" in first and "adb install HvGameVR-Unity.apk" in install
     assert f"adb shell pm uninstall {quest.PACKAGE}\n" in install
     assert "HvGameVR.apk" not in install and "WHICH ONE DO YOU LIKE BETTER" in sheet
+    boards = (ROOT / "unity/Assets/Scripts/Ui/Desktop/Models/HeadsetText.cs").read_text(encoding="utf-8")
+    for name in ("Vibration", "NoHands"):  # quoted as the app shows them
+        assert f'"{re.search(rf'string {name} = "([^"]+)"', boards)[1]}"' in first
+    assert "edge of the picture can be blurred" in first and "panel at your left hand" in sheet
     assert "unity/quest/*.txt" in WORKFLOW.read_text(encoding="utf-8")

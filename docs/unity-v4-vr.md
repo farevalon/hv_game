@@ -91,6 +91,16 @@ shows on the headset only, and set up wrongly it can leave the picture black, so
 **Less sharp at the edge of the view** (foveation), as in Godot's app: up to the strongest level, and only while the graphics chip needs it. Unity begins without any, so `XrDisplay` sets the level when the headset's display starts and writes it to
 the log (`[Display] foveation`). **Pictures a second:** the OpenXR package cannot ask for a rate, so the headset's own setting counts; the log names it and how many pictures came late (`[Speed]`).
 
+**What proves the foveation:** not the line `[Display] foveation`. It only repeats what the app asked for and what Unity believes that the headset can do. The proof is `Fov` in the headset's own lines `VrApi`, one a second ([meaning][logcat]), together with `App`, the graphics chip's time for one picture:
+
+| In the log | Meaning |
+|---|---|
+| `Fov` above 0 in some lines | the headset took it. It may rise and fall, as the headset sets the level itself up to ours |
+| `Fov=0` in all lines, `App` well below 13.9 ms | nothing is shown either way: the chip did not need it. Play a stretch with graphics *High* in rain or ash and look again |
+| `Fov=0` in all lines, `App` near or above 13.9 ms, or `Stale` above 0 for many seconds | the headset did not take it: a fault of the app, which gets a card |
+
+The tester needs none of this: the log that `2 Install from Windows.txt` describes holds the lines, and whoever gets it runs `grep -o 'Fov=[0-9A-Z]*' quest-unity.log | sort | uniq -c`.
+
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
 them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. The sun's shadows are one picture on the ground, drawn once at the start, as in Godot's app (`GroundShadow`): one draw call in each view, and the log says how many the picture took (`[Scene] shadows on the ground`).
 
@@ -114,6 +124,7 @@ The rules are those of the [guidelines](desktop-guidelines.md), "Only in VR". Th
 |---|---|
 | Only the player moves the view; a turn has dark edges, a jump, the ladder and the way back after an accident happen in the dark | `ATurnHasDarkEdges...`, `AnElectrocution...`, `BurningClothes...`, `EveryWeather...` |
 | At most 3 pulses a second over everything that covers the view | `TheViewPulsesAtMostThreeTimesASecond`: turning and jumping without a stop, with an electrocution in the middle |
+| A lightning in the clouds counts as no pulse, as it is no flash: the clouds brighten by less than a tenth of full brightness, and the lines, which brighten by more, fill less than 0.006 steradian of any field of 10 degrees ([WCAG 2.3.1][wcag]) | `ALightningIsTooFaintOrTooThin...`, which measures the finished picture |
 | *Reduce flashing*, dark edges and medium quality from the start; the shadows are drawn once | `AHeadsetBeginsGently` (`XrParityTests`), `TheSunDrawsItsShadowsOnTheGroundOnce` (`XrSceneTests`) |
 | No shimmering air | `EveryWeatherIsThereAndLeavesTheView` |
 | A jump into a live working zone is an electrocution, and the ring does not warn | `AJumpIntoALiveWorkingZoneIsAnElectrocution` |
@@ -161,7 +172,7 @@ Step 1 comes first because most of what can stop the whole plan is in it. Steps 
 
 ## Risks
 
-- **On-tile curve, foveation, 72 pictures a second:** only the headset shows them. Until then everything heavy has a switch that the settings can turn off.
+- **On-tile curve, foveation, 72 pictures a second:** only the headset shows them. Until then everything heavy has a switch that the settings can turn off, except the foveation, which has none yet (T-564).
 - **Mock HMD is experimental** and draws for Direct3D, not for the Quest's Vulkan (multiview). That both eyes are complete there does not prove it here, but the shaders use the same macros for both.
 - **Godot's first try finds something big** (scale, comfort, controls). The pure parts make values cheap to change; a new way of moving would cost steps 4 and 5.
 - **Unity version:** the package is the one Unity names for our Editor. No newer Editor during 4.1.
@@ -169,4 +180,6 @@ Step 1 comes first because most of what can stop the whole plan is in it. Steps 
 [p-openxr]: https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-xr-openxr
 [l-openxr]: https://docs.unity3d.com/Packages/com.unity.xr.openxr@1.19/license/LICENSE.html
 [manifest]: https://developers.meta.com/horizon/resources/publish-mobile-manifest/
+[logcat]: https://developers.meta.com/horizon/documentation/native/android/ts-logcat-stats/
+[wcag]: https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html
 [ontile]: https://docs.unity.com/en-us/engine/6000.7/manual/post-processing-and-full-screen-effects/urp/on-tile-post-processing
