@@ -1,5 +1,7 @@
 INSTALL THE APP FROM A WINDOWS PC
 
+FIRST UNPACK THE ZIP FILE: right-click it, Extract All. Then go on in the unpacked folder, not inside the zip file.
+
 If you have installed "HV Safety Trainer VR (Unity)" before, step 1 is done. That app stays where it is: remove nothing of it.
 
 Nobody has followed these steps on Windows yet. They come from Meta's and Google's pages. Menus may have other names in your headset. The same steps with links: https://farevalon.github.io/hv_game/godot-v3-vr/
