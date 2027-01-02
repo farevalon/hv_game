@@ -79,56 +79,102 @@ namespace HvGame.UnityXr.Tests
         }
 
         /// <summary>
-        /// Jumps in a row, each with the teleport's arc, which the left hand's board makes way for: between two of them no place in the view gets and loses a bright board
-        /// more than once.
+        /// Version 3's test of the same name (T-566): teleports and turning steps one after the other, with the head and the hands still: between two jumps of the view every board passes a fixed place of the view at
+        /// most once in and once out. More would be flashes that <see cref="XrComfort"/> does not count.
         /// </summary>
         [Test]
-        public void BetweenTwoJumpsABoardPassesAPlaceAtMostOnce()
+        public void BetweenTwoJumpsABoardPassesAPlaceOfTheViewOnceInAndOnceOut([Values(36, 72, 120)] int fps)
         {
-            var random = new Random(2);
-            float Near(double size) => (float)(size * (2 * random.NextDouble() - 1));
-            var (place, aside) = (new FreePlace(), new XrAside());
-            var (sight, tasks, eye) = (Ahead, new Area(0, 0, 640, 300), new Vector3((float)Pane.HalfEyesM, 0, 0));
-            var (left, moved) = (0.0, 0);
-            for (var jump = 0; jump < 300; jump++)
+            var (most, where) = (0, "");
+            foreach (var hand in new Vector3[] { new(-0.24f, -0.42f, -0.38f), new(-0.1f, -0.36f, -0.42f), new(-0.2f, -0.2f, -0.55f) })
             {
-                var held = new Vector3(-0.22f + Near(0.08), -0.35f + Near(0.1), -0.4f + Near(0.08));
-                left = 0.1;
-                place.Reset();
-                var (seen, changes) = (new Dictionary<(int, int), bool>(), new Dictionary<(int, int), int>());
-                for (var i = 0; i < 24; i++) // a third of a second, as fast as jumps follow each other
+                foreach (var thrown in new[] { 0.1, 0.35 })
                 {
-                    var hand = held + new Vector3(Near(0.001), Near(0.001), Near(0.001));
-                    aside.Tick(Frame, i > 12, left > 0); // the next arc is thrown already
-                    var outward = aside.LeftOf(hand, sight.Eye, sight.Right, sight.Ahead, tasks);
-                    var board = Pane.Facing(XrBoards.Hand, XrPlaces.OverHand(XrBoards.Hand, hand, sight.Eye, outward), sight.Eye);
-                    var hidden = sight.Board.Hidden(-eye, eye, board, tasks);
-                    place.Tick(Frame, Boxes, new[] { hidden }, sight, left > 0);
-                    left -= Frame;
-                    if (i > 12) // what the player does then, the arc, moves the board once more: it is shown gliding
+                    foreach (var pause in new[] { 0.05, 0.3, 0.7 })
                     {
-                        continue;
-                    }
-                    var box = Boxes[0].Moved(place.Offset.X, place.Offset.Y);
-                    for (var x = -400; x <= 1000; x += 40)
-                    {
-                        for (var y = -400; y <= 500; y += 40)
+                        foreach (var turns in new[] { false, true }) // every second jump is a turning step
                         {
-                            var spot = new Area(x, y, x, y);
-                            var known = seen.TryGetValue((x, y), out var before);
-                            var covered = box.Grown(before ? 8 : -8).Meets(spot) || hidden.Grown(before ? 8 : -8).Meets(spot); // an edge that trembles by millimetres is no passing
-                            if (known && before != covered)
-                            {
-                                changes[(x, y)] = changes.GetValueOrDefault((x, y)) + 1;
-                            }
-                            seen[(x, y)] = covered;
+                            var (changes, name) = Passes(hand, thrown, pause, turns, fps, true);
+                            (most, where) = changes > most ? (changes, $"{name}, hand {hand}, arc {thrown} s, pause {pause} s, turns {turns}") : (most, where);
                         }
                     }
                 }
-                Assert.That(changes.Values.DefaultIfEmpty().Max(), Is.LessThanOrEqualTo(2), $"jump {jump}: once in and once out");
-                moved += place.Goal != (0, 0) ? 1 : 0;
             }
-            Assert.That(moved, Is.GreaterThan(50), "they had to make room");
+            Assert.That(most, Is.InRange(1, 2), where);
+            Assert.That(Passes(new(-0.24f, -0.42f, -0.38f), 0.35, 0.3, false, fps, false).Most, Is.GreaterThan(2), "gliding back after the jump would be more");
+        }
+
+        /// <summary>The most times that a part of a board comes to or leaves one place of the view between two jumps; the boards as <c>XrScreen</c> places them.</summary>
+        private static (int Most, string Name) Passes(Vector3 hand, double thrown, double pause, bool turns, int fps, bool atOnce)
+        {
+            var (status, tasks, tools) = (new Area(420, 16, 784, 320), new Area(16, 16, 396, 700), new Area(420, 510, 784, 704));
+            var boxes = new[] { new Area(150, 0, 550, 107), new Area(200, 285, 500, 360) };
+            var ways = (from side in Enumerable.Range(-10, 21) from up in Enumerable.Range(-9, 15) select new Vector3((float)Math.Tan(side * 0.1), (float)Math.Tan(up * 0.1), -1)).ToArray();
+            var names = new[] { "status", "task", "tools", "message", "prompt" };
+            var (seen, count) = (new bool[names.Length, ways.Length], new int[names.Length, ways.Length]);
+            var (follow, aside, place) = (new LazyFollow(), new XrAside(), new FreePlace());
+            var (eyes, yaw, left, jumps, fresh) = (new Vector3(0, 1.6f, 0), 0.0, 0.0, 0, true);
+            var (most, name) = (0, "");
+            for (var t = 0.0; jumps < 3; t += 1.0 / fps)
+            {
+                if (t >= pause + thrown)
+                {
+                    (t, left, fresh) = (0, 0.1, true);
+                    (yaw, eyes) = turns && jumps % 2 == 0 ? (yaw + Math.PI / 6, eyes) : (yaw, eyes + new Vector3(0.5f, 0, 0));
+                    jumps++;
+                }
+                var (now, throwing) = (atOnce && left > 0, t >= pause);
+                if (now)
+                {
+                    follow.Reset();
+                }
+                if (atOnce && fresh)
+                {
+                    place.Reset();
+                }
+                left -= 1.0 / fps;
+                var turn = Matrix4x4.CreateRotationY((float)yaw);
+                Vector3 InRoom(Vector3 v) => Vector3.TransformNormal(v, turn);
+                var (right, ahead) = (InRoom(Vector3.UnitX), InRoom(-Vector3.UnitZ));
+                follow.Tick(1.0 / fps, yaw, 0, (eyes.X, eyes.Y, eyes.Z));
+                aside.Tick(1.0 / fps, throwing, now);
+                var at = new Vector3((float)follow.At.X, (float)follow.At.Y, (float)follow.At.Z);
+                var way = new Vector3((float)(-Math.Sin(follow.Yaw) * Math.Cos(follow.Pitch)), (float)Math.Sin(follow.Pitch), (float)(-Math.Cos(follow.Yaw) * Math.Cos(follow.Pitch)));
+                var view = Pane.Facing(XrBoards.View, at + way * (float)XrBoards.View.DistanceM, at);
+                var held = eyes + InRoom(hand);
+                var board = Pane.Facing(XrBoards.Hand, XrPlaces.OverHand(XrBoards.Hand, held, eyes, aside.LeftOf(held, eyes, right, ahead, status)), eyes);
+                var near = new List<Area>();
+                foreach (var part in aside.Rest > 0.5 ? new[] { status, tasks, tools } : new[] { status })
+                {
+                    near.Add(view.Hidden(eyes - right * Pane.HalfEyesM, eyes + right * Pane.HalfEyesM, board, part));
+                }
+                place.Tick(1.0 / fps, boxes, near.ToArray(), new Sight(view, eyes, right, Vector3.UnitY, ahead), now);
+                for (var w = 0; w < ways.Length; w++)
+                {
+                    var point = eyes + InRoom(ways[w]);
+                    bool On(Pane pane, Area area, double x = 0, double y = 0)
+                    {
+                        var (ux, uy) = pane.Behind(eyes, point);
+                        return ux > area.Left + x && ux < area.Right + x && uy > area.Top + y && uy < area.Bottom + y;
+                    }
+                    for (var n = 0; n < names.Length; n++)
+                    {
+                        var on = n switch
+                        {
+                            0 => On(board, status),
+                            1 => aside.Rest > 0.5 && On(board, tasks),
+                            2 => aside.Rest > 0.5 && On(board, tools),
+                            _ => On(view, boxes[n - 3], place.Offset.X, place.Offset.Y),
+                        };
+                        // The jump itself is in the dark of the shade, which the count knows.
+                        count[n, w] = fresh ? 0 : count[n, w] + (on != seen[n, w] ? 1 : 0);
+                        seen[n, w] = on;
+                        (most, name) = count[n, w] > most ? (count[n, w], names[n]) : (most, name);
+                    }
+                }
+                fresh = false;
+            }
+            return (most, name);
         }
     }
 }

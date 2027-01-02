@@ -15,7 +15,7 @@ Still **never tried on a headset**.
 - The picture is less sharp at the edge of the view while the graphics chip has too much to do, as in Godot's app. Until now Unity left that off.
 - Every rule of comfort has a test that plays the app's own scene: nothing but the player moves the view, at most three pulses a second over the whole view, jumps happen in the dark, accidents are felt in both hands, the head's height never counts, and a jump into a live working zone is an electrocution.
 - **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump, so that there are never more than three flashes a second. The desktop game stays as it is.
-- After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there (T-566).
+- After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there; so does the left hand's board when the arc ends (T-566).
 - The pictures of each run also show the start board while the controllers sleep.
 - The tone curve inside the graphics chip waits for the first try on a headset (T-561): only there one sees whether it works.
 - In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.
@@ -30,7 +30,7 @@ In the VR app only; the desktop game is unchanged:
 - While the headset does not see both controllers, the start board says "Pick up both controllers."
 - While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
 - In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
-- After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head.
+- After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head. The board at the left hand is back in its place at once after a teleport.
 - Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
 
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
