@@ -287,7 +287,7 @@ namespace HvGame.Ui
             else // what must be read stays in sight while the board scrolls
             {
                 InHeader(UiTheme.Bold(UiTheme.Label(StartModel.Title, UiTheme.FontTitle)));
-                InHeader(UiTheme.Bold(UiTheme.Label(HeadsetText.FlashingLight, UiTheme.FontRead)));
+                InHeader(UiTheme.Bold(UiTheme.Label(HeadsetText.FlashingLight)));
                 InHeader(_noHands = UiTheme.Bold(UiTheme.Label(HeadsetText.NoHands, UiTheme.FontRead)));
                 _noHands.Visible = !_bothHands;
             }
