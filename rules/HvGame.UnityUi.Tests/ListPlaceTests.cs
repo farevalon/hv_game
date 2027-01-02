@@ -32,54 +32,54 @@ namespace HvGame.UnityUi.Tests
         }
 
         /// <summary>
-        /// Unity rounds every edge to whole pixels, so a list's height depends on where it stands. Each round places it for its last height, as Unity does up to 14 times
+        /// Unity rounds every edge to whole pixels, so a list's size depends on where it stands. Each round places it for its last size, as Unity does up to 14 times
         /// in a frame. Before T-560 a list that just fitted below its field was one pixel higher there than above it, and so changed sides without end; the old rule is here
         /// to show that the model can see it.
         /// </summary>
-        [TestCase(1.25)]
-        [TestCase(1.5)]
-        [TestCase(1.75)]
-        public void AListComesToRestAtEveryScale(double scale)
+        [Test]
+        public void AListComesToRestAtEveryScale([Values(1, 1.25, 4 / 3.0, 1.5, 1.75, 2)] double scale, [Values] bool across)
         {
-            const float window = 720, field = 28;
-            static float Before(float top, float bottom, float height) =>
-                bottom + 2 + height <= window - 8 ? bottom + 2 : top - 2 - height >= 8 ? top - 2 - height : Math.Max(8, window - 8 - height);
+            var (window, field) = across ? (1280f, 0f) : (720f, 28f);
+            float Before(float from, float size) => across ? Math.Max(8, Math.Min(from, window - 8 - size))
+                : from + field + 2 + size <= window - 8 ? from + field + 2 : from - 2 - size >= 8 ? from - 2 - size : Math.Max(8, window - 8 - size);
+            ListPlace Now(float from, float size, ListHold? hold) =>
+                across ? ListPlace.Across(from, size, window, hold) : ListPlace.Down(from, from + field, size, window, hold);
             double Edge(double units) => Math.Floor(units * scale + 0.52) / scale;
-            var (endless, above) = (0, 0);
+            var (endless, other) = (0, 0);
             for (var rows = 3; rows <= 24; rows++)
             {
-                for (var at = 60.0; at < 690; at += 0.37)
+                for (var at = 60.0; at < window - 30; at += 0.07)
                 {
-                    var (top, size) = ((float)at, rows * 30.3 + 10); // a scrolled field stands between pixels, and a row is as high as its text
-                    float Height(float from) => (float)(Edge(from + size) - Edge(from));
-
+                    var (start, size) = ((float)at, rows * 30.3 + 10); // a scrolled field stands between pixels, and a row is as high as its text
                     ListHold? hold = null;
-                    bool Settles(Func<float, float> topFor)
+                    bool Settles(Func<float, float> placeFor)
                     {
-                        var height = (float)size;
+                        var rounded = (float)size;
                         for (var round = 0; round < 10; round++)
                         {
-                            var next = Height(topFor(height));
-                            if (next == height)
+                            var from = placeFor(rounded);
+                            var next = (float)(Edge(from + size) - Edge(from));
+                            if (next == rounded)
                             {
                                 return true;
                             }
-                            height = next;
+                            rounded = next;
                         }
                         return false;
                     }
-                    endless += Settles(h => Before(top, top + field, h)) ? 0 : 1;
-                    Assert.That(Settles(h =>
+                    endless += Settles(s => Before(start, s)) ? 0 : 1;
+                    Assert.That(Settles(s =>
                     {
-                        var place = ListPlace.Down(top, top + field, h, window, hold);
+                        var place = Now(start, s, hold);
                         hold = place.Hold;
                         return place.AtEnd ? (float)(window - place.Distance - size) : place.Distance; // the layout works with the size before it is rounded
-                    }), Is.True, $"{rows} rows at {top}");
-                    above += hold == ListHold.Before ? 1 : 0;
+                    }), Is.True, $"{rows} rows at {start}");
+                    other += hold == (across ? ListHold.WindowEnd : ListHold.Before) ? 1 : 0;
                 }
             }
+            TestContext.WriteLine($"scale {scale:0.###}, across {across}: {endless} without end by the old rule");
             Assert.That(endless, Is.GreaterThan(0), "the old rule");
-            Assert.That(above, Is.GreaterThan(100));
+            Assert.That(other, Is.GreaterThan(100));
         }
 
         [Test]
