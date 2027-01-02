@@ -131,6 +131,13 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 Fernando Arevalo Navas", "Unity Technologies (Unity runtime, glTFast)", "The Mono Project", "James Newton-King", "The Open Sans Project Authors"]
 SPDX-License-Identifier = "LicenseRef-Proprietary AND MIT AND Apache-2.0 AND OFL-1.1 AND CC0-1.0"
 
+# The licence text that scripts/quest_zip.py puts beside both VR apps, for libc++_shared.so (T-569).
+[[annotations]]
+path = "godot/quest/licences/libcxx-LICENSE.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "The LLVM Project's contributors"
+SPDX-License-Identifier = "Apache-2.0 WITH LLVM-exception"
+
 # The test builds of the VR app for the Quest 3 (builds/v3.1.0-test1 and -test4): as above, with the Godot OpenXR vendors plugin (MIT) and the Khronos OpenXR loader (Apache-2.0).
 [[annotations]]
 path = ["builds/v3.1.0-test1/HvGameVR.zip", "builds/v3.1.0-test1/licences/**", "builds/v3.1.0-test4/*.zip"]

@@ -7,9 +7,9 @@ Usage, in a clean checkout of the commit that GitHub built the package from::
 
 It refuses a package that is another app, has another version or test build than ``VERSION`` in
 ``scripts/<app>_quest.py``, or was built from another commit than the one checked out; texts that name another test
-build or were changed after that commit; and a zip file that is already there. The package's own manifest says what it
-is, so no Android SDK is needed. Whether the package is complete is for ``check-apk``, which GitHub runs on every
-build.
+build or were changed after that commit; and a folder that already holds one of the three files it writes. The
+package's own manifest says what it is, so no Android SDK is needed. Whether the package is complete is for
+``check-apk``, which GitHub runs on every build.
 
 Into ``<folder>`` go the zip file with its one folder inside, and beside it ``SHA-256.txt`` and ``README.txt``, as in
 ``builds/v3.1.0-test4/``. "1 READ FIRST.txt" gets the commit, its date and the package's checksum.
@@ -51,6 +51,7 @@ LAST_PART = "A training prototype:"
 
 QUEST_LICENCES = "builds/v3.1.0-test1/licences"
 UNITY_LICENCES = "builds/v4.0.0/licences"
+LIBCXX_LICENCE = "godot/quest/licences/libcxx-LICENSE.txt"
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ APPS = {
             f"{QUEST_LICENCES}/newtonsoft-json-LICENSE.txt",
             f"{QUEST_LICENCES}/godot-openxr-vendors-LICENSE.txt",
             f"{QUEST_LICENCES}/openxr-loader-LICENSE.txt",
+            LIBCXX_LICENCE,
         ),
     ),
     "unity": App(
@@ -102,6 +104,7 @@ APPS = {
             f"{UNITY_LICENCES}/newtonsoft-json-LICENSE.txt",
             f"{UNITY_LICENCES}/open-sans-OFL.txt",
             f"{QUEST_LICENCES}/openxr-loader-LICENSE.txt",
+            LIBCXX_LICENCE,
         ),
     ),
 }
@@ -159,6 +162,11 @@ def _git(root: Path, *command: str) -> str:
     return run.stdout.strip()
 
 
+def _for_windows(text: str) -> bytes:
+    """``text``, whose lines end as in the repository, with the line ends of Windows."""
+    return text.replace("\n", "\r\n").encode()
+
+
 def _once(text: str, old: str, new: str, where: str) -> str:
     if text.count(old) != 1:
         raise RefusedError(f'"{old}" stands {text.count(old)} times in "{where}", not once')
@@ -210,28 +218,31 @@ def pack(app: App, apk: Path, out: Path, root: Path = ROOT) -> Path:
     for what, wanted in (("package", app.package), ("versionName", version)):
         if found[what] != wanted:
             raise RefusedError(f"{apk.name} is {found[what]}, not {wanted}")
-    if changed := _git(root, "status", "--porcelain", "--", app.texts):
-        raise RefusedError(f"the texts are not those of the commit:\n{changed}")
+    if changed := _git(root, "status", "--porcelain", "--", app.texts, *app.licences):
+        raise RefusedError(f"the texts or licences are not those of the commit:\n{changed}")
     commit, date = version.rsplit("+", 1)[1], _git(root, "show", "-s", "--format=%cs", "HEAD")
     package = apk.read_bytes()
     checksum = hashlib.sha256(package).hexdigest()
     top = f"{app.name}-test{app.version.split('-test')[1]}"
-    target = out / f"{top}.zip"
-    if target.exists():
-        raise RefusedError(f"{target} is already there: a test build is never packed twice under one number")
+    target, sums, beside = (out / name for name in (f"{top}.zip", "SHA-256.txt", "README.txt"))
+    for file in (target, sums, beside):  # never another app's, a second one under the same number, or a frozen one
+        if file.exists():
+            raise RefusedError(f"{file} is already there: take a new folder for each zip file")
     written = texts(app, root / app.texts, commit, date, checksum)
-    contents = {name: text.encode() for name, text in written.items()}
+    contents = {name: _for_windows(text) for name, text in written.items()}
     contents[app.apk] = package
-    contents |= {f"licences/{Path(name).name}": (root / name).read_bytes() for name in app.licences}
+    ours, *others = app.licences
+    contents["licences/README.txt"] = _for_windows((root / ours).read_text(encoding="utf-8"))
+    contents |= {f"licences/{Path(name).name}": (root / name).read_bytes() for name in others}
     out.mkdir(parents=True, exist_ok=True)
     stamp = (*(int(part) for part in date.split("-")), 0, 0, 0)
     with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as packed:
         for name, data in contents.items():
             packed.writestr(zipfile.ZipInfo(f"{top}/{name}", stamp), data, zipfile.ZIP_DEFLATED, 9)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
-    (out / "SHA-256.txt").write_text(f"{digest}  {target.name}\n", encoding="utf-8")
-    beside = readme(app, target.name, commit, date, checksum, UNTRIED in written[TEXTS[0]])
-    (out / "README.txt").write_text(beside, encoding="utf-8")
+    sums.write_bytes(f"{digest}  {target.name}\n".encode())  # as sha256sum -c reads it
+    untried = UNTRIED in written[TEXTS[0]]
+    beside.write_bytes(_for_windows(readme(app, target.name, commit, date, checksum, untried)))
     return target
 
 

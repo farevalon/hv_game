@@ -300,7 +300,7 @@ gh run download <run> -R farevalon/hv_game -n godot-quest-apk --dir ~/quest-pack
 uv run python scripts/quest_zip.py godot ~/quest-package/HvGameVR.apk ~/quest-zip
 ```
 
-`~/quest-zip` then holds the zip file, `README.txt` and `SHA-256.txt`, ready for a new folder in `builds/`.
+`~/quest-zip` then holds the zip file, `README.txt` and `SHA-256.txt`, ready for a new folder in `builds/`. Take another folder for each zip file: the script replaces nothing.
 
 `scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries

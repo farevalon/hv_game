@@ -72,6 +72,9 @@ def test_the_zip_file_holds_the_app_the_texts_and_the_licences(name, utf8, tmp_p
         assert names[:4] == [*quest_zip.TEXTS, app.apk]
         assert packed.read(f"{target.stem}/{app.apk}") == apk.read_bytes()
         first = packed.read(f"{target.stem}/1 READ FIRST.txt").decode()
+        ours = [packed.read(f"{target.stem}/{text}") for text in (*quest_zip.TEXTS, "licences/README.txt")]
+        for file in app.licences[1:]:
+            assert packed.read(f"{target.stem}/licences/{Path(file).name}") == (ROOT / file).read_bytes()
         licences = {entry for entry in names[4:]}
     assert f"4 emergencies; built from commit {COMMIT} of 2027-01-02)" in first and checksum in first
     assert {
@@ -79,6 +82,10 @@ def test_the_zip_file_holds_the_app_the_texts_and_the_licences(name, utf8, tmp_p
         "licences/newtonsoft-json-LICENSE.txt",
         "licences/openxr-loader-LICENSE.txt",
     } <= licences
+    for text in (*ours, (tmp_path / "out" / "README.txt").read_bytes()):
+        assert (
+            text.count(b"\r\n") == text.count(b"\n") == text.count(b"\r") > 5
+        )  # Windows' line ends, as in test build 4
     beside = (tmp_path / "out" / "README.txt").read_text(encoding="utf-8")
     assert checksum in beside and quest_zip.WARNING in beside and quest_zip.WARNING in first and COMMIT in beside
     assert (quest_zip.UNTRIED in beside) == (quest_zip.UNTRIED in first)
@@ -105,16 +112,37 @@ def test_a_package_that_does_not_fit_is_refused(name, tmp_path, git, capsys):
 
 
 @both
-def test_changed_texts_and_a_second_zip_file_are_refused(name, tmp_path, git):
+def test_changed_texts_are_refused(name, tmp_path, git):
     app = quest_zip.APPS[name]
     apk = build(tmp_path, app)
     git["status"] = ' M "1 READ FIRST.txt"'
     with pytest.raises(quest_zip.RefusedError, match="not those of the commit"):
         quest_zip.pack(app, apk, tmp_path / "out")
-    git["status"] = ""
-    quest_zip.pack(app, apk, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+@both
+@pytest.mark.parametrize("taken", ["zip", "README.txt", "SHA-256.txt"])
+def test_a_folder_that_holds_one_of_the_files_stays_as_it_is(name, taken, tmp_path, git):
+    """The folder of the other app, of the same number, or a frozen one in builds/."""
+    app, out = quest_zip.APPS[name], tmp_path / "out"
+    apk = build(tmp_path, app)
+    target = quest_zip.pack(app, apk, tmp_path / "first")
+    out.mkdir()
+    old = out / (target.name if taken == "zip" else taken)
+    old.write_bytes(b"frozen")
     with pytest.raises(quest_zip.RefusedError, match="already there"):
-        quest_zip.pack(app, apk, tmp_path / "out")
+        quest_zip.pack(app, apk, out)
+    assert [file.name for file in out.iterdir()] == [old.name] and old.read_bytes() == b"frozen"
+
+
+def test_both_apps_never_share_a_folder(tmp_path, git):
+    godot, unity = quest_zip.APPS["godot"], quest_zip.APPS["unity"]
+    quest_zip.pack(godot, build(tmp_path, godot), tmp_path / "out")
+    before = {file.name: file.read_bytes() for file in (tmp_path / "out").iterdir()}
+    with pytest.raises(quest_zip.RefusedError, match="already there"):
+        quest_zip.pack(unity, build(tmp_path, unity), tmp_path / "out")
+    assert {file.name: file.read_bytes() for file in (tmp_path / "out").iterdir()} == before
 
 
 def test_texts_of_another_test_build_are_refused(tmp_path):
@@ -149,6 +177,7 @@ def test_the_sheets_warn_first_and_tell_the_two_apps_apart(name):
     assert f"is {here} in this one and {there} in the other" in first
     assert f"adb install {app.apk}\n" in install and f"adb shell pm uninstall {app.package}\n" in install
     assert f'Unknown Sources, "{app.label}".' in install
+    assert install.splitlines()[2].startswith("FIRST UNPACK THE ZIP FILE: right-click it, Extract All.")
     assert "That app stays where it is: remove nothing of it." in install
     assert "If you feel unwell, stop at once." in sheet
 

@@ -17,7 +17,7 @@ THE CONTROLLERS
 TRY
  1. Start the app and stand still for a moment. Can you read the start screen? Is "Reduce flashing" on? Leave it on.
     "Pick up both controllers." means that the headset does not see one of them or both: hold them in front of you.
- 2. Choose "Normal weather". Point with the right hand at Start and pull the trigger.
+ 2. Point with the right hand at the weather button and pull the trigger until it says "Normal weather". Then point at Start and pull the trigger.
  3. Look around slowly, then faster. Does the picture stay calm?
  4. Take a step. Then push the left stick forward, aim the ring at the ground and let go. Can you still read the distance on the board while you aim, also close to your feet?
  5. Do what the panel at your left hand says. Can you read all of it when you look straight at it? X opens the equipment, the right trigger acts, the right grip uses the tool.
