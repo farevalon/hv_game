@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using HvGame.World;
 using HvGame.Xr;
 
 namespace HvGame.RuntimeTests
@@ -15,8 +16,11 @@ namespace HvGame.RuntimeTests
     {
         private const int Across = 16, Down = 6;
 
-        /// <summary>One line for each board in front of or behind the message or the prompt, for both on each other, and for the target behind them.</summary>
-        public static IReadOnlyList<string> Of(XrScreen screen, Transform3D head)
+        /// <summary>
+        /// One line for each board in front of or behind the message or the prompt, for both on each other, and for the target and
+        /// <paramref name="kiosk"/>, the point of the SCADA screen that the hand aims at, behind them (T-559).
+        /// </summary>
+        public static IReadOnlyList<string> Of(XrScreen screen, Transform3D head, Vector3? kiosk = null)
         {
             var found = new SortedSet<string>();
             var boxes = Shown(screen);
@@ -40,9 +44,12 @@ namespace HvGame.RuntimeTests
                         }
                     }
                 }
-                if (screen.Target is { } target && screen.View.On(Ray(head.Origin, target)) is { } on && rect.HasPoint(on.Unit))
+                foreach (var (what, point) in new[] { ("the target", screen.Target), ("the aimed screen of the kiosk", kiosk) })
                 {
-                    found.Add($"{name} and the target");
+                    if (point is { } at && screen.View.On(Ray(head.Origin, at)) is { } on && rect.HasPoint(on.Unit))
+                    {
+                        found.Add($"{name} and {what}");
+                    }
                 }
             }
             if (boxes.Count == 2 && boxes[0].Box.GetGlobalRect().Intersects(boxes[1].Box.GetGlobalRect()))
@@ -50,6 +57,18 @@ namespace HvGame.RuntimeTests
                 found.Add("message and prompt");
             }
             return found.ToList();
+        }
+
+        /// <summary>The point of the <paramref name="kiosk"/>'s screen that <paramref name="eye"/> has behind the middle of the message, or the nearest one to it.</summary>
+        public static Vector3 BehindTheMessage(XrScreen screen, AimArea kiosk, Vector3 eye)
+        {
+            var shape = kiosk.GetChildren().OfType<CollisionShape3D>().First();
+            var half = ((BoxShape3D)shape.Shape).Size * 0.45f;
+            var into = shape.GlobalTransform.AffineInverse();
+            var from = into * eye;
+            var way = into * screen.View.At(screen.Boxes.Message.GetGlobalRect().GetCenter()) - from;
+            var at = from - way * (from.Z / way.Z);
+            return shape.GlobalTransform * new Vector3(Mathf.Clamp(at.X, -half.X, half.X), Mathf.Clamp(at.Y, -half.Y, half.Y), 0);
         }
 
         /// <summary>The message and the prompt, as far as they are shown now.</summary>

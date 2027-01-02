@@ -297,6 +297,9 @@ namespace HvGame.Xr
 
         private float _aimedM;
 
+        /// <summary>The point that the right hand aims at, on <see cref="Aimed"/>, or null.</summary>
+        public Vector3? AimedAt => Aimed == null ? null : _rightAim.GlobalPosition - _rightAim.GlobalBasis.Z.Normalized() * _aimedM;
+
         /// <summary>Where the current step's target is, at its station: where the hand aims at it, or its middle.</summary>
         private Vector3? Target()
         {

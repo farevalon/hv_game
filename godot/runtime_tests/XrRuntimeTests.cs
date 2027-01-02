@@ -768,6 +768,33 @@ namespace HvGame.RuntimeTests
             AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
         }
 
+        /// <summary>T-559: an alarm is said while the hand points at the kiosk's SCADA screen, just where the message stands.</summary>
+        [TestCase]
+        public async Task TheAlarmLeavesTheKiosksScreenFreeWhileTheHandPointsAtIt()
+        {
+            var (main, _, rig) = await Headset("normal");
+            var (world, game, screen) = (main.World!, main.World!.Run.Game, rig.Screen!);
+            rig.Camera.Rotation = new Vector3(Mathf.DegToRad(-12), 0, 0); // a look down at the screen, which is low
+            world.Actions.PlaceAt(world.Run.RouteStations[game.EmergencyIndex]!);
+            rig.Recentre();
+            await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
+            main.Ui.Flow!.Messages.Add($"{((Emergency)game.Cases[game.EmergencyIndex]).Alarm} Go to the control kiosk: 170 s.", "danger", 600, 1);
+            AssertThat(await RuntimeWorld.Until(() => screen.Boxes.Message.IsVisibleInTree() && screen.View.Visible)).IsTrue();
+            await RuntimeWorld.Frames(5); // the layout
+            AssertThat(await RuntimeWorld.Until(() => screen.Settled)).IsTrue();
+
+            var eyes = rig.Camera.GlobalPosition;
+            var kiosk = RuntimeWorld.All<AimArea>(world).First(a => a.Screen);
+            var at = BoardCovers.BehindTheMessage(screen, kiosk, eyes);
+            AssertThat(string.Join("; ", BoardCovers.Of(screen, rig.Camera.GlobalTransform, at))).IsEqual("message and the aimed screen of the kiosk"); // it stands there before anybody points
+            rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, eyes + new Vector3(0, -0.3f, 0)).LookingAt(at, Vector3.Up);
+            AssertThat(await RuntimeWorld.Until(() => rig.AimedScreen)).IsTrue();
+            await RuntimeWorld.Frames(3); // the prompt
+            AssertThat(rig.AimedAt!.Value.DistanceTo(at)).IsLess(0.05f);
+            AssertThat(await RuntimeWorld.Until(() => screen.Settled && BoardCovers.Of(screen, rig.Camera.GlobalTransform, rig.AimedAt).Count == 0)).IsTrue();
+            AssertThat(BoardCovers.Shown(screen).Count).IsEqual(2); // and both are still shown
+        }
+
         [TestCase]
         public async Task TheStickTellsTheBoardToMakeWay()
         {

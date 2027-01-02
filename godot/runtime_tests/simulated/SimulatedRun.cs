@@ -452,7 +452,7 @@ namespace HvGame.Simulated
                 Say($"neither message nor prompt in {name}");
                 return;
             }
-            var covers = BoardCovers.Of(screen, head);
+            var covers = BoardCovers.Of(screen, head, Rig.AimedScreen ? Rig.AimedAt : null);
             Say(covers.Count == 0 ? $"free: {string.Join(" and ", shown.Select(b => b.Name))} in {name}" : $"covered: {string.Join(", ", covers)} in {name}");
             foreach (var (what, box) in shown)
             {

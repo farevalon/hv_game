@@ -308,6 +308,7 @@ def tour_views(seed: int, weather: str | None = None) -> list[str]:
         *views,
         *(f"{case.id}-summary" for case in cases if case.id in SUMMARIES),
         *(["sleeves"] if SLEEVED in {case.id for case in cases} else []),
+        "scada-aimed",
         "scada",
     ]
 
