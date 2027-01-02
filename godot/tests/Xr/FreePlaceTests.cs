@@ -82,17 +82,16 @@ namespace HvGame.GodotTests
                         var place = new FreePlace();
                         var boxes = Boxes(message, lines, prompt);
                         place.Tick(Frame, boxes, blocked.ToArray(), sight);
-                        Assert.That(place.Settled, "it is there at once when it appears");
-                        var far = Degrees(sight, boxes, place.Offset);
+                        var far = Degrees(sight, boxes, place.Goal);
                         // With the camera in one hand and the other one in the middle of the view, only the left hand's board stays free.
                         var must = camera && hands.Name is ("low" or "read from near") ? 3 : blocked.Count;
                         if (place.Kept < must || far > FreePlace.LostDeg)
                         {
-                            bad.Add($"{hands.Name} {deg} deg, message {message}: {place.Kept} of {blocked.Count} free, at {place.Offset}, {far:0} degrees out");
+                            bad.Add($"{hands.Name} {deg} deg, message {message}: {place.Kept} of {blocked.Count} free, at {place.Goal}, {far:0} degrees out");
                         }
                         else
                         {
-                            Assert.That(FreePlace.Clear(boxes, blocked.Take(place.Kept).ToArray(), place.Offset, 0));
+                            Assert.That(FreePlace.Clear(boxes, blocked.Take(place.Kept).ToArray(), place.Goal, 0));
                         }
                     }
                 }
@@ -101,139 +100,66 @@ namespace HvGame.GodotTests
             Assert.That(bad, Is.Empty);
         }
 
-        /// <summary>T-567: after a jump of the view they stand in the new place at once; only what moves without one lets them glide.</summary>
+        /// <summary>T-572: with quick jumps and hands that move to and fro they changed their place again and again: bright boxes that do so are a flash.</summary>
         [Test]
-        public void AfterAJumpOfTheViewTheyStandInTheirNewPlaceAtOnce()
+        public void TheyStayAtANewPlaceForAWhileAndChangeItInOneFrame()
         {
-            var (boxes, gaze, place, glides) = (Boxes(300, 2, 300), LooksAt(350, 0), new FreePlace(), new FreePlace());
-            var (before, after) = (new[] { new Area(-300, -200, 260, 400) }, new[] { new Area(440, -200, 1000, 400) });
-            foreach (var p in new[] { place, glides })
+            var (boxes, gaze, place) = (Boxes(300, 2, 300), LooksAt(350, 0), new FreePlace());
+            var hands = new[] { new[] { new Area(-300, -200, 260, 400) }, new[] { new Area(440, -200, 1000, 400) } };
+            var changes = new List<double>();
+            for (var i = 0; i < 720; i++)
             {
-                p.Tick(Frame, boxes, before, gaze);
-                Assert.That(p.Offset.X, Is.GreaterThan(0), "beside the left hand's board");
-            }
-            place.Reset();
-            place.Tick(Frame, boxes, after, gaze);
-            glides.Tick(Frame, boxes, after, gaze);
-            Assert.That((place.Settled, glides.Settled), Is.EqualTo((true, false)));
-            Assert.That(place.Offset.X, Is.LessThan(0));
-            Assert.That(FreePlace.Clear(boxes, after, place.Offset, 0));
-            var there = place.Offset;
-            for (var i = 0; i < 72; i++)
-            {
-                place.Tick(Frame, boxes, after, gaze);
-                Assert.That(place.Offset, Is.EqualTo(there), "and stay");
-            }
-            place.Reset();
-            place.Tick(Frame, boxes, default, gaze);
-            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "nothing in the way: the first place");
-        }
-
-        /// <summary>T-567: nobody holds the hands and the head still after a turning step. They take one place, and at most one other: a board that jumps about is a flash.</summary>
-        [Test]
-        public void AfterATurningStepSmallMovesOfTheHandsMakeThemJumpOnceMoreAtMost()
-        {
-            var (kept, forgot) = (Jumps(false), Jumps(true));
-            TestContext.Out.WriteLine($"steps by extra jumps: {string.Join(" ", kept)}; looked for anew in every frame: {string.Join(" ", forgot)}");
-            Assert.That(kept.Skip(2).Sum(), Is.Zero);
-            Assert.That(forgot.Skip(2).Sum(), Is.GreaterThan(0), "looked for anew in every frame they jump about");
-        }
-
-        /// <summary>How many of 2000 turning steps had 0, 1, 2 ... jumps after the first place, in the time in which they are put there at once. After it they glide as ever.</summary>
-        private static int[] Jumps(bool anew)
-        {
-            var random = new Random(567);
-            double Near(double m) => (random.NextDouble() * 2 - 1) * m;
-            Vector3 Move(Vector3 v, double m) => v + new Vector3((float)Near(m), (float)Near(m), (float)Near(m));
-            var steps = new int[16];
-            for (var i = 0; i < 2000; i++)
-            {
-                var hands = Hands[random.Next(Hands.Length)];
-                var (left, right, pitch) = (Move(hands.Left, 0.12), Move(hands.Right, 0.12), Near(0.6) - 0.1);
-                var (camera, aims, boxes) = (random.Next(2) == 0, random.Next(2) == 0, Boxes(300 + 100 * random.Next(4), 1 + random.Next(3), 300));
-                var (place, jumps) = (new FreePlace(), 0);
-                for (var t = 0.0; t < 0.1; t += Frame) // XrScreen.AtOnceS
+                place.Tick(Frame, boxes, hands[i / 10 % 2], gaze);
+                if (place.Changed)
                 {
-                    (left, right, pitch) = (Move(left, 0.004), Move(right, 0.004), pitch + Near(0.004));
-                    var (sight, blocked) = Scene(pitch, 0, left, right, camera, aims);
-                    var goal = place.Goal;
-                    if (anew)
-                    {
-                        place.Reset();
-                    }
-                    place.Tick(Frame, boxes, blocked.ToArray(), sight, true);
-                    jumps += t > 0 && place.Goal != goal ? 1 : 0;
-                    Assert.That(place.Settled, "at once");
+                    changes.Add(i * Frame);
+                    Assert.That(FreePlace.Clear(boxes, hands[i / 10 % 2], place.Goal, 0), "there at once");
                 }
-                steps[Math.Min(jumps, steps.Length - 1)]++;
             }
-            return steps;
+            Assert.That(changes, Has.Count.InRange(3, 8));
+            Assert.That(changes.Zip(changes.Skip(1), (a, b) => b - a), Is.All.GreaterThan(SteadyShow.WindowS));
         }
 
         [Test]
-        public void TheyGlideAndStayWhereTheyAreWhileTheHandMovesALittle()
+        public void TheyWaitUntilTheyMayChange()
+        {
+            var (boxes, gaze, place) = (Boxes(300, 2, 300), LooksAt(350, 0), new FreePlace());
+            var hand = new[] { new Area(-300, -200, 260, 400) };
+            place.Tick(Frame, boxes, hand, gaze, false);
+            Assert.That((place.Goal, place.Changed), Is.EqualTo(((0.0, 0.0), false)));
+            place.Tick(Frame, boxes, hand, gaze);
+            Assert.That(place.Goal.X, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void TheyStayWhereTheyAreWhileTheHandMovesALittle()
         {
             var boxes = Boxes(300, 2, 300);
             var place = new FreePlace();
             var gaze = LooksAt(350, 0);
             place.Tick(Frame, boxes, new[] { new Area(-300, -200, 100, 400) }, gaze);
-            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "it is free");
-            // The hand comes in: they go to the right, never far in one frame, and the way is over in half a second.
-            var largest = 0.0;
-            for (var i = 0; i < 72; i++)
-            {
-                var before = place.Offset.X;
-                place.Tick(Frame, boxes, new[] { new Area(-300, -200, 260, 400) }, gaze);
-                largest = Math.Max(largest, Math.Abs(place.Offset.X - before));
-            }
-            Assert.That(place.Settled);
-            Assert.That(place.Offset.X, Is.GreaterThan(60).And.LessThan(120));
-            Assert.That(largest * XrBoards.View.UnitM, Is.LessThan(0.02), "metres in one frame");
+            Assert.That(place.Goal, Is.EqualTo((0.0, 0.0)), "it is free");
+            // The hand comes in: they go to the right.
+            place.Tick(Frame, boxes, new[] { new Area(-300, -200, 260, 400) }, gaze);
+            Assert.That(place.Goal.X, Is.GreaterThan(60).And.LessThan(120));
             // It trembles: no move of the boards.
-            var there = place.Offset;
+            var there = place.Goal;
             for (var i = 0; i < 200; i++)
             {
                 place.Tick(Frame, boxes, new[] { new Area(-300, -200, 255 + 8 * Math.Sin(i / 3.0), 400) }, gaze);
-                Assert.That(place.Offset, Is.EqualTo(there));
+                Assert.That(place.Goal, Is.EqualTo(there));
             }
             // It goes for a moment, and then for good.
             for (var i = 0; i < 60; i++)
             {
                 place.Tick(Frame, boxes, default, gaze);
             }
-            Assert.That(place.Offset, Is.EqualTo(there));
+            Assert.That(place.Goal, Is.EqualTo(there));
             for (var i = 0; i < 144; i++)
             {
                 place.Tick(Frame, boxes, default, gaze);
             }
-            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)));
-        }
-
-        /// <summary>The longest way there is, 0.95 m: no start with a jerk, about 1 m/s at most, no overshoot, and it ends.</summary>
-        [TestCase(1 / 72.0)]
-        [TestCase(1 / 36.0)]
-        public void TheLongestWayStartsSoftlyAndIsNotFast(double dt)
-        {
-            var place = new FreePlace();
-            var boxes = new[] { new Area(0, 0, 100, 100) };
-            place.Tick(dt, boxes, default, LooksAt(0, 0));
-            // Only the lower right corner of all places is free.
-            var hands = new[] { new Area(-900, -900, 460, 900), new Area(-900, -900, 1200, 300) };
-            var (speed, seconds) = (0.0, 0.0);
-            for (var i = 0; i < 4 / dt && (i == 0 || !place.Settled); i++)
-            {
-                var (x, y) = place.Offset;
-                place.Tick(dt, boxes, hands, LooksAt(600, 400));
-                var now = Math.Sqrt(Math.Pow(place.Offset.X - x, 2) + Math.Pow(place.Offset.Y - y, 2)) * XrBoards.View.UnitM / dt;
-                Assert.That(now, Is.LessThan(1.05), "metres a second");
-                Assert.That(now - speed, Is.LessThan(18 * dt), "metres a second more than in the frame before");
-                Assert.That(place.Offset.X, Is.LessThan(480.5));
-                (speed, seconds) = (now, seconds + dt);
-            }
-            Assert.That(place.Goal, Is.EqualTo((480.0, 320.0)));
-            Assert.That(place.Settled);
-            Assert.That(seconds, Is.LessThan(2));
-            TestContext.Out.WriteLine($"{seconds:0.00} s");
+            Assert.That(place.Goal, Is.EqualTo((0.0, 0.0)));
         }
 
         [Test]
@@ -262,7 +188,7 @@ namespace HvGame.GodotTests
             {
                 place.Tick(Frame, boxes, sides, LooksAt(350, 0));
                 Assert.That(place.Kept, Is.EqualTo(2));
-                Assert.That(place.Offset.X, Is.EqualTo(20));
+                Assert.That(place.Goal.X, Is.EqualTo(20));
             }
         }
 
@@ -273,13 +199,13 @@ namespace HvGame.GodotTests
             var place = new FreePlace();
             var hand = new[] { new Area(60, -200, 330, 400) };
             place.Tick(Frame, boxes, hand, LooksAt(350, 0));
-            Assert.That(place.Offset.X, Is.GreaterThan(0));
+            Assert.That(place.Goal.X, Is.GreaterThan(0));
             for (var i = 0; i < 144; i++)
             {
                 place.Tick(Frame, boxes, hand, LooksAt(-300, 0));
             }
-            Assert.That(place.Offset.X, Is.LessThan(-400), "to the other side of the hand's board");
-            Assert.That(FreePlace.Clear(boxes, hand, place.Offset, 0));
+            Assert.That(place.Goal.X, Is.LessThan(-400), "to the other side of the hand's board");
+            Assert.That(FreePlace.Clear(boxes, hand, place.Goal, 0));
         }
 
         /// <summary>
@@ -306,7 +232,6 @@ namespace HvGame.GodotTests
             {
                 place.Tick(Frame, boxes, default, up);
             }
-            Assert.That(place.Settled);
             Assert.That(Degrees(up, boxes, place.Goal), Is.LessThanOrEqualTo(Sight.MostDeg));
         }
 
@@ -366,9 +291,11 @@ namespace HvGame.GodotTests
             var everywhere = new Area(-2000, -2000, 2000, 2000);
             place.Tick(Frame, Boxes(300, 2, 300), new[] { new Area(-300, -200, 260, 400), everywhere }, LooksAt(350, 0));
             Assert.That(place.Kept, Is.EqualTo(1));
-            Assert.That(place.Offset.X, Is.GreaterThan(0));
+            Assert.That(place.Goal.X, Is.GreaterThan(0));
             place.Tick(Frame, default, default, LooksAt(350, 0));
-            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "nothing is shown: the next one begins in the first place");
+            Assert.That(place.Goal.X, Is.GreaterThan(0), "what comes back at once comes back where it was");
+            place.Tick(FreePlace.StaysS, default, default, LooksAt(350, 0));
+            Assert.That(place.Goal, Is.EqualTo((0.0, 0.0)), "nothing is shown: the next one begins in the first place");
         }
 
         [Test]

@@ -430,8 +430,8 @@ namespace HvGame.Simulated
             Covered(name);
         }
 
-        /// <summary>So long nothing may move before a picture, seconds: a place that the new gaze does not see is left after <see cref="FreePlace.LostAfter"/>, and looked for again after <see cref="FreePlace.Again"/>.</summary>
-        private const double StillSeconds = 1.5 * (FreePlace.LostAfter + FreePlace.Again);
+        /// <summary>So long nothing may move before a picture, seconds: a place that the new gaze does not see is left after <see cref="FreePlace.LostAfter"/>, and looked for again after <see cref="FreePlace.Again"/>, and any other after <see cref="FreePlace.StaysS"/>.</summary>
+        private const double StillSeconds = 1.5 * (FreePlace.LostAfter + FreePlace.Again) + FreePlace.StaysS;
 
         /// <summary>Waits until the message and the prompt have come to their free place and stay there (T-541).</summary>
         private async Task Settle()

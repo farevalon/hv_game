@@ -262,6 +262,19 @@ namespace HvGame.Ui
             label.CustomMinimumSize = new Vector2(Math.Min(MathF.Ceiling(TextWidth(label)) + 2, Math.Max(1, most)), 0);
         }
 
+        /// <summary>The size that what is in <paramref name="box"/> needs, whatever <see cref="AtLeast"/> says.</summary>
+        public static Vector2 Needs(PanelContainer box) =>
+            box.GetChild<Control>(0).GetCombinedMinimumSize() + box.GetThemeStylebox("panel").GetMinimumSize();
+
+        /// <summary>Makes <paramref name="box"/> at least <paramref name="size"/> large; what is in it stays at its upper left.</summary>
+        public static void AtLeast(PanelContainer box, Vector2 size)
+        {
+            if (box.CustomMinimumSize != size) // else its parents are laid out again in every frame
+            {
+                box.CustomMinimumSize = size;
+            }
+        }
+
         /// <summary>How wide the text of <paramref name="label"/> is on one line. Only for a label in the tree.</summary>
         public static float TextWidth(Label label) =>
             label.GetThemeFont("font").GetStringSize(label.Text, Godot.HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X;

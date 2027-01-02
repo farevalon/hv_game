@@ -17,8 +17,8 @@ WHAT THIS IS
 WHAT IS NEW SINCE TEST BUILD 4
 - The start board begins with the warning about flashing light, and says "Pick up both controllers." while the headset does not see both.
 - It says at the bottom which test build it is.
-- Every lightning counts as a full flash, so that quick jumps and turns in a thunderstorm never make more than three flashes a second.
-- After a jump or a turning step the message in front of you and the panel at your left hand are in their places at once.
+- Every lightning counts as a full flash in the limit of three a second, also together with quick jumps and turns.
+- After a jump or a turning step the message in front of you is in its place at once. The panels no longer flicker with quick jumps or when your hand wanders over an edge; the one at your left hand stays aside for a moment after a jump.
 - The alarm's message moves aside when you point at the screen in the kiosk.
 - Without the arc suit or the fleece you see your bare forearms.
 If an older test build is in the headset, remove it first: see "2 Install from Windows". PLEASE DO NOT USE TEST BUILDS 1 TO 3 ANY MORE: they can freeze.

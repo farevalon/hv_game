@@ -66,7 +66,8 @@ namespace HvGame.Run
             _time += delta;
             var game = _world.Run.Game;
             var (x, z) = (_world.Actions.X, _world.Actions.Z);
-            Mark.Show(AimModel.Aims(game, _ui.BlocksPlay) ? _world.Player.Aimed : null, _world.Headset?.Camera.GlobalPosition);
+            var aimed = AimModel.Aims(game, _ui.BlocksPlay) ? _world.Player.Aimed : null;
+            Mark.Show(_world.Headset?.Screen?.Steady is { } boards ? Steady(aimed, boards) : aimed, _world.Headset?.Camera.GlobalPosition);
             var guide = _ui.Flow?.Guide == true;
             var storm = game.StormGoal;
             _world.RouteLine.Visible = storm == null && RouteCues.ShowsWay(game, guide);
@@ -85,6 +86,23 @@ namespace HvGame.Run
                 Fit(rig, delta);
             }
             Guide.Show(Marks(storm != null), _time, _share);
+        }
+
+        private CollisionObject3D? _last;
+
+        /// <summary>
+        /// In a headset the outline does not flicker at the edge of an object, nor jump to and fro between two (T-572): it stays at the last one while it has to. The prompt
+        /// always says what the hand really aims at.
+        /// </summary>
+        private CollisionObject3D? Steady(CollisionObject3D? aimed, SteadyBoards boards)
+        {
+            _last = IsInstanceValid(_last) ? _last : null;
+            var shown = boards.Show(boards.Outline, aimed != null, aimed != _last);
+            if (boards.Outline.Changed && shown)
+            {
+                _last = aimed;
+            }
+            return shown ? _last : null;
         }
 
         /// <summary>In a headset the cone shrinks towards its tip, which stays where it is (<see cref="XrCone"/>).</summary>
