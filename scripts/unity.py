@@ -35,7 +35,9 @@ run of ``--seed`` and ``--release`` with the player's own input to a passed repo
 than 0.3 m walked with W held, on an aim fallback and on a report that is not passed and complete with all lives and
 no outage. With ``--shots FOLDER`` (needs a GPU, opens no window) it also fails on a click fallback and on a missing
 picture or one that is not 1280 x 720; without, it runs with ``-nographics``, where the panels have no size and every
-click is a fallback. Time limit: ``HVGAME_UNITY_PLAY_S`` (default 300 s).
+click is a fallback. With ``--window WIDTHxHEIGHT`` (T-557) it plays in a window of that size, which the log must
+confirm: ``-batchmode`` alone plays in one of 752 x 480, so the panels were never laid out as on a usual screen.
+Time limit: ``HVGAME_UNITY_PLAY_S`` (default 300 s, with ``--window`` 1000 s).
 
 All three fail on anything the player logs as an error, and leave the person's preferences alone (on Windows the
 engine still stores the window's size).
@@ -89,6 +91,7 @@ DEFAULT_MAX_MB = 40.0
 MB = 1_000_000
 DEFAULT_SMOKE_TIMEOUT_S = 240
 DEFAULT_PLAY_TIMEOUT_S = 300  # above DesktopPlaythrough.LimitSeconds, so that the player says what failed
+DEFAULT_WINDOW_TIMEOUT_S = 1000  # above its WindowLimitSeconds
 DEFAULT_HEADSET_TIMEOUT_S, DEFAULT_MOCK_TIMEOUT_S = 1600, 2800  # above its HeadsetLimitSeconds
 
 OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
@@ -492,11 +495,12 @@ def check_size(build_dir: Path, max_mb: float) -> int:
 BOOT_LINE = re.compile(r"^\[Boot\] seed (?P<seed>\d+), (?P<source>[^:]+): (?P<ids>[A-Z0-9 ]+?)\s*$", re.M)
 SMOKE_ERROR = re.compile(
     r"^(?:\[Error\] .*|.*\b\w*Exception\b.*|.*Could not start the game.*|\[(?:Smoke|Shots|Play)\] FAILED.*"
+    r"|.*failed to stabilize.*"
     r"|.*(?:Caught fatal signal|Native Crash Reporting|Crash!!!|Segmentation fault|Aborted \(core).*)$",
     re.M,
 )
 """Anything the game logged as an error (``ScriptedRun.ErrorLine`` marks it in every scripted run), an exception in any
-line, Boot's or the check's own failure, or a crash of the player."""
+line, Boot's or the check's own failure, a layout of the panels without an end (T-557), or a crash of the player."""
 
 
 def check_smoke(output: str, seed: int, release: str, passed: str = "[Smoke] passed") -> list[str]:
@@ -700,13 +704,18 @@ def playthrough_command(
     release: str,
     headset: bool = False,
     both_eyes: bool = False,
+    window: tuple[int, int] | None = None,
 ) -> list[str]:
-    """The play-through; without ``shots`` it needs no graphics card, with ``both_eyes`` a window."""
+    """The play-through; without ``shots`` it needs no graphics card, with ``both_eyes`` or ``window`` a window."""
     how = ["-batchmode"] if shots else ["-batchmode", "-nographics"]
-    if both_eyes:
-        how = ["-screen-fullscreen", "0", "-screen-width", "1600", "-screen-height", "800"]
     folder = shots or log.parent
     options = [f"--playthrough={folder}", f"--seed={seed}", f"--release={release}"]
+    if window:
+        options.append("--quality=low")  # CI draws it on the processor
+    if both_eyes:
+        window = 1600, 800
+    if window:
+        how = ["-screen-fullscreen", "0", "-screen-width", str(window[0]), "-screen-height", str(window[1])]
     if headset:
         options.append("--headset")
     return [*player, *how, "-logFile", str(log), *options]
@@ -759,6 +768,7 @@ def command_playthrough(
     timeout: float,
     headset: bool = False,
     both_eyes: bool = False,
+    window: tuple[int, int] | None = None,
 ) -> int:
     """``playthrough``: play a run to its report (T-419)."""
     if shots is not None:
@@ -766,14 +776,49 @@ def command_playthrough(
         for name in (*REQUIRED_SHOTS, "04-summary.png", "zz-failed.png"):
             (shots / name).unlink(missing_ok=True)  # an old picture must not pass for this run's
     result = f"seed {seed}, {f'release {release}' if release else 'whole pool'}{', in the headset' if headset else ''}"
+    result += f", window {window[0]} x {window[1]}" if window else ""
     return run_player(
         "playthrough",
         player,
-        lambda log: playthrough_command(player, log, shots, seed, release, headset, both_eyes),
+        lambda log: playthrough_command(player, log, shots, seed, release, headset, both_eyes, window),
         timeout,
-        lambda output: check_playthrough(output, shots, seed, release, headset, both_eyes),
+        lambda output: (
+            check_playthrough(output, shots, seed, release, headset, both_eyes) + check_window(output, window)
+        ),
         result,
     )
+
+
+WINDOW_LINE = re.compile(r"^\[Display\] quit: window (\d+)x(\d+),", re.M)
+"""``DesktopDisplay``'s last line: the size the game really had."""
+
+
+def window_size(text: str) -> tuple[int, int]:
+    """``1920x1080`` as numbers."""
+    size = re.fullmatch(r"(\d+)x(\d+)", text)
+    if size is None:
+        raise argparse.ArgumentTypeError(f"{text!r} is not WIDTHxHEIGHT")
+    return int(size[1]), int(size[2])
+
+
+LIST_LINE = re.compile(r"^\[Play\] list \S+ on the (start|pause) screen: (below|above|over) its field", re.M)
+
+
+def check_window(output: str, window: tuple[int, int] | None) -> list[str]:
+    """What is wrong with a run in a window: another size, e.g. because the screen is smaller, or lists that were not
+    opened (T-560)."""
+    if window is None:
+        return []
+    size = WINDOW_LINE.search(output)
+    problems = []
+    if size is None or (int(size[1]), int(size[2])) != window:
+        was = f"{size[1]} x {size[2]}" if size else "not measured"
+        problems.append(f"the window was {was}, not {window[0]} x {window[1]}")
+    seen = {word for line in LIST_LINE.findall(output) for word in line}
+    missing = [word for word in ("start", "pause", "below", "above") if word not in seen]
+    if missing:
+        problems.append(f"no list was opened: {', '.join(missing)}")
+    return problems
 
 
 PRODUCT = "HV Safety Trainer"
@@ -877,6 +922,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="the player has Mock HMD (unity-mock-hmd.yml): its pictures, in a window",
     )
+    play.add_argument(
+        "--window", type=window_size, metavar="WIDTHxHEIGHT", help="in a window of this size (needs a screen)"
+    )
     for scripted in (smoke, shots, play):
         scripted.add_argument("--weather", help="the run's weather (pool id); empty: the one the seed draws")
         scripted.add_argument("--order", choices=["guided", "free"], help="the order of the stations")
@@ -904,10 +952,13 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             if args.both_eyes and args.shots is None:
                 raise RunnerError("--both-eyes needs --shots: it is there for the pictures", USAGE)
             default = DEFAULT_HEADSET_TIMEOUT_S if args.headset else DEFAULT_PLAY_TIMEOUT_S
+            default = DEFAULT_WINDOW_TIMEOUT_S if args.window and not args.headset else default
             default = DEFAULT_MOCK_TIMEOUT_S if args.both_eyes else default
             limit = timeout_seconds(env, default, "HVGAME_UNITY_PLAY_S")
             shots = args.shots.resolve() if args.shots else None
-            return command_playthrough(player_of(args), shots, args.seed, args.release, limit, headset, args.both_eyes)
+            return command_playthrough(
+                player_of(args), shots, args.seed, args.release, limit, headset, args.both_eyes, args.window
+            )
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB

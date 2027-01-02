@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity VR for the Meta Quest 3, second part: comfort, accidents, tools in the hand and speed (T-553, T-565, T-566)
+### Unity VR for the Meta Quest 3, second part: comfort, accidents, tools in the hand and speed; the desktop's panels come to rest (T-553, T-557, T-560, T-565, T-566)
 
 Still **never tried on a headset**.
 
@@ -16,6 +16,9 @@ Still **never tried on a headset**.
 - After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there (T-566).
 - The pictures of each run also show the start board while the controllers sleep.
 - The tone curve inside the graphics chip waits for the first try on a headset (T-561): only there one sees whether it works.
+- In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.
+- A list that just fits below its field can no longer change between below and above without end. This was found by calculation, not seen in the game.
+- GitHub now also plays two whole desktop games in a window of 1920 × 1080, opens the lists of the start and pause screens there, and fails if a panel finds no place to rest.
 
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 
