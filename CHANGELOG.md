@@ -13,7 +13,8 @@ Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no
 - GitHub builds the app as an APK and checks it. The headset's packages exist only in that build, so the desktop game keeps its packages.
 - The controls are those of Godot's app: real steps, snap turn, the jump along an arc, aiming with the right hand, ladders. Every dialog, the SCADA screen and the tool belt are on boards, and the texts name the controllers' buttons instead of keys.
 - In the headset the sun's shadows are one picture on the ground, drawn once, and a glove without the suit shows the bare forearm.
-- GitHub plays four whole runs as in the headset, with pictures: all 12 cases and the 4 emergencies. They fail if a target is out of reach, a button does not work, or a view needs more than 400 draw calls or 1.3 million triangles.
+- GitHub plays four whole runs as in the headset, with pictures: all 12 cases and the 4 emergencies. They fail if a target is out of reach, a button does not work, a picture shows nothing, a board hides the message, the prompt or the target, or a view needs more than 400 draw calls or 1.3 million triangles. Head, hands and buttons reach the game as devices of Unity's Input System, as the real ones do.
+- The start board in the headset and a text next to the package warn of flashing light.
 - A second job plays with Unity's mock headset and compares both eyes, in snow, ash and a thunderstorm.
 - Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list no longer moves to and fro without end at some sizes. The frozen 4.0.1 stays as it is.
 - The plan, and what is still open: [Version 4.1](https://farevalon.github.io/hv_game/unity-v4-vr/).
