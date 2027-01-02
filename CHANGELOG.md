@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity VR for the Meta Quest 3, second part: comfort, accidents, tools in the hand and speed; the desktop's panels come to rest (T-553, T-557, T-560, T-565, T-566)
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-553, T-555, T-557 to T-560, T-563, T-565 to T-567)
+
+#### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566)
 
 Still **never tried on a headset**.
 
@@ -19,6 +21,17 @@ Still **never tried on a headset**.
 - In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.
 - A list that just fits below its field can no longer change between below and above without end. This was found by calculation, not seen in the game.
 - GitHub now also plays two whole desktop games in a window of 1920 × 1080, opens the lists of the start and pause screens there, and fails if a panel finds no place to rest.
+
+#### Godot: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567)
+
+In the VR app only; the desktop game is unchanged:
+
+- The start board begins with a warning: "Flashing light: do not play if it has ever made you unwell or you have ever had a seizure." It stays in sight while the board scrolls.
+- While the headset does not see both controllers, the start board says "Pick up both controllers."
+- While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
+- In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
+- After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head.
+- Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
 
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 

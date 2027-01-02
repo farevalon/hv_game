@@ -46,6 +46,8 @@ namespace HvGame.GodotTests
             Assert.That((At(bytes, Left + trigger), At(bytes, Right + trigger)), Is.EqualTo((0f, 1f)));
             Assert.That((At(bytes, Left + stick), At(bytes, Left + stick + 4)), Is.EqualTo((0.25f, 1f)));
             Assert.That((bytes[Left + flags + 1], bytes[Right + flags + 1]), Is.EqualTo(((byte)1, (byte)1))); // active
+            state.Left.Active = false;
+            Assert.That((state.ToBytes()[Left + flags + 1], state.ToBytes()[Right + flags + 1]), Is.EqualTo(((byte)0, (byte)1)));
             Assert.That((bytes[Left + flags + 2], bytes[Right + flags + 2]), Is.EqualTo(((byte)1, (byte)0))); // system button
             Assert.That((bytes[Left + flags + 8], bytes[Right + flags + 8]), Is.EqualTo(((byte)0, (byte)1))); // trigger click
         }

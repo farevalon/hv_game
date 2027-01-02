@@ -193,8 +193,8 @@ namespace HvGame.UnityXr.Tests
         [Test]
         public void TheCoverOverTheEyesIsEqual()
         {
-            var (comfort, dark, flashes) = (Twin.Of<XrComfort>(), 0, 0);
-            var (black, flash, glow, away, still, edges) = (0.0, 0.0, 0.0, 0.0, false, true);
+            var (comfort, dark, flashes, waits, lit) = (Twin.Of<XrComfort>(), 0, 0, 0, 0);
+            var (black, flash, glow, away, still, edges, sky) = (0.0, 0.0, 0.0, 0.0, false, true, 0.0);
             for (var i = 0; i < 8000; i++)
             {
                 if (Now(0.01))
@@ -210,12 +210,15 @@ namespace HvGame.UnityXr.Tests
                 glow = Now(0.02) ? Between(0, 0.8) : glow;
                 away = Now(0.02) ? Between(0, 0.8) : away;
                 (still, edges) = (Now(0.01) ? !still : still, Now(0.01) ? !edges : edges);
-                var cover = (XrCover)comfort.Do("Tick", Dt(), away, edges, black, flash, glow, still)!;
+                sky = Now(0.01) ? Between(0, 1) : Now(0.03) ? 0 : sky; // a lightning (T-563, T-565): SkyWaits and SkyCounts are compared too
+                var cover = (XrCover)comfort.Do("Tick", Dt(), away, edges, black, flash, glow, still, sky)!;
+                waits += comfort.Theirs<bool>("SkyWaits") ? 1 : 0;
+                lit += comfort.Theirs<bool>("SkyCounts") ? 1 : 0;
                 Twin.Static(typeof(XrComfort), "Light", cover, Between(0, 1), Between(0, 1));
                 dark += cover.Dark > 0.5 ? 1 : 0;
                 flashes += cover.Flash > 0.5 ? 1 : 0;
             }
-            Assert.That((dark > 100, flashes > 100), Is.EqualTo((true, true)));
+            Assert.That((dark > 100, flashes > 100, waits is > 100 and < 7900, lit is > 100 and < 7900), Is.EqualTo((true, true, true, true)));
         }
 
         [Test]

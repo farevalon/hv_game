@@ -127,7 +127,7 @@ namespace HvGame.Xr
     /// <summary>
     /// Moves the message and the prompt, which share one board, to where nothing hides them and they hide nothing (T-530): the
     /// nearest free place. They stay there while it is free, also when the first place gets free for a moment, and every
-    /// way is a glide. Only while neither is shown do they jump. In units of the board. Pure.
+    /// way is a glide. They jump only while neither is shown and when the view itself jumps (<see cref="Reset"/>). In units of the board. Pure.
     /// </summary>
     public sealed class FreePlace
     {
@@ -188,6 +188,9 @@ namespace HvGame.Xr
         /// <summary>They are where they belong.</summary>
         public bool Settled => Offset == Goal;
 
+        /// <summary>The next frame looks for a place from the first one on and puts them there at once: the view has jumped (T-567).</summary>
+        public void Reset() => (_shown, _count, Goal, Offset, _speed, _free, _wait, _lost) = (false, 0, (0, 0), (0, 0), (0, 0), 0, 0, 0);
+
         /// <summary>
         /// One frame. <paramref name="boxes"/>: the message and the prompt in their first place; <paramref name="blocked"/>: what must
         /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board.
@@ -196,7 +199,7 @@ namespace HvGame.Xr
         {
             if (boxes.Length == 0)
             {
-                (_shown, _count, Goal, Offset, _speed, _free, _wait, _lost) = (false, 0, (0, 0), (0, 0), (0, 0), 0, 0, 0);
+                Reset();
                 return;
             }
             _wait -= dt;

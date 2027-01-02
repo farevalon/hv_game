@@ -318,6 +318,26 @@ namespace HvGame.RuntimeTests
             AssertThat((double)rig.Camera.GlobalBasis.Z.Dot(view.Basis.Z)).IsGreater(0.9999);
         }
 
+        /// <summary>T-563: the storm's light reaches the count of pulses, and the storm asks that count before the next lightning.</summary>
+        [TestCase]
+        public async Task ALightningCountsAmongThePulsesOfTheHeadset()
+        {
+            var (main, _, rig) = await Headset("thunderstorm");
+            var ui = main.Ui;
+            AssertThat(rig.SkyCounts).IsFalse();
+            AssertThat(await RuntimeWorld.Until(() => !rig.SkyWaits)).IsTrue();
+            AssertThat(ui.SkyWaits!()).IsFalse();
+            ui.ShowStorm("near", 0, s => s.Light > 0);
+            AssertThat(await RuntimeWorld.Until(() => rig.SkyCounts, 5)).IsTrue();
+
+            ui.ShowStorm("near", 0, s => s.Light <= 0);
+            var (strike, asked) = (ui.Storm!.Strike, 0);
+            ui.SkyWaits = () => ++asked > 0; // always full
+            await RuntimeWorld.Frames(5);
+            AssertThat(asked).IsGreater(0);
+            AssertThat(ui.Storm.Strike).IsEqual(strike);
+        }
+
         [TestCase]
         public async Task TheHandsRayChoosesWeatherMoodAndOrder()
         {
@@ -382,6 +402,40 @@ namespace HvGame.RuntimeTests
             await RuntimeWorld.PhysicsFrames(3);
             AssertThat((double)rig.Camera.GlobalPosition.DistanceTo(at)).IsLess(0.01);
             AssertThat(System.Math.IEEERemainder(yaw - world.Actions.Yaw, 2 * System.Math.PI)).IsEqualApprox(System.Math.PI / 6, 1e-3);
+        }
+
+        /// <summary>T-567: after a turning step and a short jump the message stands before the eyes at once; after a turn of the head it glides.</summary>
+        [TestCase]
+        public async Task TheMessageStandsInItsPlaceAtOnceAfterAJumpOfTheView()
+        {
+            var (main, _, rig) = await Headset("normal");
+            var (world, screen) = (main.World!, rig.Screen!);
+            main.Ui.Flow!.Messages.Add("A message that stays.", "info", 600, 1);
+            AssertThat(await RuntimeWorld.Until(() => screen.Boxes.Message.IsVisibleInTree() && screen.View.Visible)).IsTrue();
+            await RuntimeWorld.Frames(10);
+            Vector3 Seen() => rig.Camera.GlobalTransform.AffineInverse() * screen.View.GlobalPosition; // where the eyes have it
+            var place = Seen();
+
+            rig.Input = () => new XrInput { RightStick = (1, 0) };
+            var yaw = rig.Camera.GlobalRotation.Y;
+            AssertThat(await RuntimeWorld.Until(() => Mathf.Abs(Mathf.AngleDifference(yaw, rig.Camera.GlobalRotation.Y)) > 0.3f, 20)).IsTrue();
+            await RuntimeWorld.Drawn(2);
+            AssertThat(Seen().DistanceTo(place)).IsLess(0.01f);
+            rig.Input = () => default;
+            await RuntimeWorld.Frames(15);
+
+            var feet = world.Actions.Z;
+            world.Actions.Mover.Z -= 0.5; // shorter than LazyFollow.JumpM
+            rig.Recentre();
+            AssertThat(await RuntimeWorld.Until(() => Mathf.Abs(rig.Camera.GlobalPosition.Z - feet) > 0.4, 20)).IsTrue();
+            await RuntimeWorld.Drawn(2);
+            AssertThat(Seen().DistanceTo(place)).IsLess(0.01f);
+
+            await RuntimeWorld.Frames(HeadTrack.SettleFrames + 15);
+            rig.Camera.RotateY(0.6f); // the head itself
+            await RuntimeWorld.Drawn(2);
+            AssertThat(Seen().DistanceTo(place)).IsGreater(0.1f);
+            AssertThat(await RuntimeWorld.Until(() => Seen().DistanceTo(place) < 0.1f)).IsTrue();
         }
 
         [TestCase]
@@ -768,6 +822,46 @@ namespace HvGame.RuntimeTests
             AssertThat(string.Join("; ", BoardCovers.Of(screen, head))).IsEqual("");
         }
 
+        /// <summary>T-559: an alarm is said while the hand points at the kiosk's SCADA screen, just where the message stands.</summary>
+        [TestCase]
+        public async Task TheAlarmLeavesTheKiosksScreenFreeWhileTheHandPointsAtIt()
+        {
+            var (main, _, rig) = await Headset("normal");
+            var (world, game, screen) = (main.World!, main.World!.Run.Game, rig.Screen!);
+            world.Actions.PlaceAt(world.Run.RouteStations[game.EmergencyIndex]!);
+            rig.Recentre();
+            await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
+            main.Ui.Flow!.Messages.Add($"{((Emergency)game.Cases[game.EmergencyIndex]).Alarm} Go to the control kiosk: 170 s.", "danger", 600, 1);
+            AssertThat(await RuntimeWorld.Until(() => screen.Boxes.Message.IsVisibleInTree() && screen.View.Visible)).IsTrue();
+            await RuntimeWorld.Frames(5); // the layout
+
+            // The player looks at the kiosk, and lower until the message stands before its screen.
+            var kiosk = RuntimeWorld.All<AimArea>(world).First(a => a.Screen);
+            var slot = world.Run.RouteStations[game.EmergencyIndex]!.Slot;
+            var (eyes, at, covers, seen) = (Vector3.Zero, Vector3.Zero, "", "");
+            for (var down = 0; down <= 15 && covers.Length == 0; down += 3)
+            {
+                rig.Camera.LookAt(new Vector3((float)slot.X, 1.2f, (float)slot.Z), Vector3.Up);
+                rig.Camera.RotateObjectLocal(Vector3.Right, Mathf.DegToRad(-down));
+                screen.Replace();
+                await RuntimeWorld.Frames(3);
+                AssertThat(await RuntimeWorld.Until(() => screen.Settled)).IsTrue();
+                eyes = rig.Camera.GlobalPosition;
+                at = BoardCovers.BehindTheMessage(screen, kiosk, eyes);
+                covers = string.Join("; ", BoardCovers.Of(screen, rig.Camera.GlobalTransform, at));
+                var box = screen.Boxes.Message.GetGlobalRect();
+                seen += $"\n{down} deg: eyes {eyes}, gaze {-rig.Camera.GlobalBasis.Z}, feet ({world.Actions.X:0.00}, {world.Actions.Z:0.00}), kiosk {kiosk.GlobalPosition}, "
+                    + $"at {at}, message {box} at {screen.View.At(box.GetCenter())}, shown {BoardCovers.Shown(screen).Count}, paused {world.Actions.Paused}";
+            }
+            AssertThat(covers).OverrideFailureMessage($"\"{covers}\" covers the message{seen}").IsEqual("message and the aimed screen of the kiosk"); // before anybody points
+            rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, eyes + new Vector3(0, -0.3f, 0)).LookingAt(at, Vector3.Up);
+            AssertThat(await RuntimeWorld.Until(() => rig.AimedScreen)).IsTrue();
+            await RuntimeWorld.Frames(3); // the prompt
+            AssertThat(rig.AimedAt!.Value.DistanceTo(at)).IsLess(0.05f);
+            AssertThat(await RuntimeWorld.Until(() => screen.Settled && BoardCovers.Of(screen, rig.Camera.GlobalTransform, rig.AimedAt).Count == 0)).IsTrue();
+            AssertThat(BoardCovers.Shown(screen).Count).IsEqual(2); // and both are still shown
+        }
+
         [TestCase]
         public async Task TheStickTellsTheBoardToMakeWay()
         {
@@ -850,6 +944,37 @@ namespace HvGame.RuntimeTests
             AssertThat(asked ?? -1).IsEqual(35L);
         }
 
+        /// <summary>T-558: the warning never scrolls away, and the board asks for a controller that is not seen.</summary>
+        [TestCase]
+        public async Task TheStartBoardWarnsOfFlashingLightAndAsksForTheControllers()
+        {
+            var (_, ui, screen) = await Panels();
+            var start = (StartScreen)ui.PanelOf(Dialog.Start);
+            AssertThat(await RuntimeWorld.Until(() => start.IsVisibleInTree())).IsTrue();
+            Label? Of(string text) => RuntimeWorld.All<Label>(start.Header).Find(l => l.Text == text && l.IsVisibleInTree());
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            var hand = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.1f, -0.4f));
+            foreach (var (left, right) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                screen.Place(0.01, head, left ? hand : null, right ? hand : null, true);
+                await RuntimeWorld.Frames(3); // the layout
+                var (warning, ask) = (Of(HeadsetText.FlashingLight), Of(HeadsetText.NoHands));
+                AssertThat(warning != null).IsTrue();
+                AssertThat(ask != null).IsEqual(!(left && right));
+                AssertThat(start.GetGlobalRect().Encloses((ask ?? warning)!.GetGlobalRect())).IsTrue();
+                AssertThat((ask ?? warning)!.GetGlobalRect().End.Y).IsLess(start.Scroll.GetGlobalRect().Position.Y + 0.5f);
+                AssertThat(new Rect2(0, 0, XrBoards.Dialog.UnitsX, XrBoards.Dialog.UnitsY).Encloses(start.Start.GetGlobalRect())).IsTrue();
+                NoKeys(screen);
+            }
+            // The desktop's start screen has none of it: its title scrolls with the rest as before.
+            var flat = AutoFree(new StartScreen())!;
+            await RuntimeWorld.Add(flat);
+            flat.Show(ui.Flow!.StartNow, ui.Settings);
+            flat.ShowHands(false);
+            AssertThat(flat.Header.Visible).IsFalse();
+            AssertThat(flat.Header.GetChildCount()).IsEqual(0);
+        }
+
         [TestCase]
         public async Task AFailedLoadIsShownInFrontOfThePlayer()
         {
@@ -914,10 +1039,14 @@ namespace HvGame.RuntimeTests
             AssertThat(left.Look!.Gloves == WorkerGloves.Insulating && right.Look!.Gloves == WorkerGloves.Insulating).IsTrue();
             AssertThat(left.Shape != null && right.Shape != null).IsTrue();
             AssertThat(left.Sleeve == null && right.Sleeve == null).IsTrue(); // the workwear's are short
+            // Headless the worker's model cannot be read back: then there is a plain hand and nothing behind it (T-555).
+            var made = WorkerMeshes.Hand(false);
+            AssertThat(right.Arm == made?.Forearm && left.Arm == WorkerMeshes.Hand(true)?.Forearm).IsTrue();
             game.ToggleItem("arc_suit");
             await RuntimeWorld.Frames(3);
             var suit = new WorkerLook(WorkerSuit.Arc, false, false, WorkerGloves.Bare, false, null).SuitColour;
             AssertThat(left.Sleeve == suit && right.Sleeve == suit).IsTrue();
+            AssertThat(right.Arm == made?.Sleeve).IsTrue();
         }
 
         [AfterTest]

@@ -101,6 +101,34 @@ namespace HvGame.GodotTests
             Assert.That(bad, Is.Empty);
         }
 
+        /// <summary>T-567: after a jump of the view they stand in the new place at once; only what moves without one lets them glide.</summary>
+        [Test]
+        public void AfterAJumpOfTheViewTheyStandInTheirNewPlaceAtOnce()
+        {
+            var (boxes, gaze, place, glides) = (Boxes(300, 2, 300), LooksAt(350, 0), new FreePlace(), new FreePlace());
+            var (before, after) = (new[] { new Area(-300, -200, 260, 400) }, new[] { new Area(440, -200, 1000, 400) });
+            foreach (var p in new[] { place, glides })
+            {
+                p.Tick(Frame, boxes, before, gaze);
+                Assert.That(p.Offset.X, Is.GreaterThan(0), "beside the left hand's board");
+            }
+            place.Reset();
+            place.Tick(Frame, boxes, after, gaze);
+            glides.Tick(Frame, boxes, after, gaze);
+            Assert.That((place.Settled, glides.Settled), Is.EqualTo((true, false)));
+            Assert.That(place.Offset.X, Is.LessThan(0));
+            Assert.That(FreePlace.Clear(boxes, after, place.Offset, 0));
+            var there = place.Offset;
+            for (var i = 0; i < 72; i++)
+            {
+                place.Tick(Frame, boxes, after, gaze);
+                Assert.That(place.Offset, Is.EqualTo(there), "and stay");
+            }
+            place.Reset();
+            place.Tick(Frame, boxes, default, gaze);
+            Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "nothing in the way: the first place");
+        }
+
         [Test]
         public void TheyGlideAndStayWhereTheyAreWhileTheHandMovesALittle()
         {

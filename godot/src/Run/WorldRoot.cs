@@ -183,6 +183,12 @@ namespace HvGame.Run
                 var right = Player.Camera.GlobalBasis.X;
                 return (Actions.X, Actions.Z, right.X, right.Z);
             };
+            ui.SkyWaits = null;
+            if (Headset is { } head)
+            {
+                head.Sky = () => ui.Storm?.Light ?? 0;
+                ui.SkyWaits = () => head.SkyWaits;
+            }
             if (Player is DesktopRig rig)
             {
                 rig.Mood = () => ui.Mood;

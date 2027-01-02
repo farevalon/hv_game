@@ -97,6 +97,15 @@ namespace HvGame.Xr
         /// <inheritdoc/>
         public Hit? AimedHit { get; private set; }
 
+        /// <summary>The brightness of the lightning in the clouds, 0 without one (set by the world).</summary>
+        public Func<double>? Sky { get; set; }
+
+        /// <inheritdoc cref="XrComfort.SkyWaits"/>
+        public bool SkyWaits => _comfort.SkyWaits;
+
+        /// <inheritdoc cref="XrComfort.SkyCounts"/>
+        public bool SkyCounts => _comfort.SkyCounts;
+
         /// <inheritdoc/>
         public bool AimedScreen => (Aimed as IAimTarget)?.Screen ?? false;
 
@@ -288,7 +297,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying);
+            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying, Sky?.Invoke() ?? 0);
             _shade.Show(cover, over);
             var (elapsed, reduced) = Struck;
             // Without boards (tests) there is no flash to follow.
@@ -297,14 +306,19 @@ namespace HvGame.Xr
 
         private float _aimedM;
 
-        /// <summary>Where the current step's target is, at its station: where the hand aims at it, or its middle.</summary>
+        /// <summary>The point that the right hand aims at, on <see cref="Aimed"/>, or null.</summary>
+        public Vector3? AimedAt => Aimed == null ? null : _rightAim.GlobalPosition - _rightAim.GlobalBasis.Z.Normalized() * _aimedM;
+
+        /// <summary>
+        /// What the message and the prompt leave free: where the hand aims at the current step's target or at the kiosk's SCADA screen (T-559), else
+        /// that target's middle, at its station.
+        /// </summary>
         private Vector3? Target()
         {
             var game = _actions.Game;
-            if (Aiming.IsStepTarget(game, AimedHit))
+            if (AimedScreen || Aiming.IsStepTarget(game, AimedHit))
             {
-                var ray = _rightAim.GlobalTransform;
-                return ray.Origin - ray.Basis.Z.Normalized() * _aimedM;
+                return AimedAt;
             }
             return Aiming.TargetOf(game.Step) is { } name && game.AtStation(_actions.X, _actions.Z)
                 && game.Station is { } station && station.Targets.TryGetValue(name, out var at)
@@ -340,6 +354,7 @@ namespace HvGame.Xr
             _origin.Position = new Vector3((float)x, (float)_actions.Elevation, (float)z);
             _origin.Rotation = new Vector3(0, (float)yaw, 0);
             _comfort.Blink();
+            Screen?.Jumped();
         }
 
         /// <summary>The snap turn about the head, and the two comfort choices.</summary>
@@ -355,6 +370,7 @@ namespace HvGame.Xr
                 _origin.Rotation = new Vector3(0, yaw, 0);
                 _origin.Position = new Vector3((float)(at.X - dx), _origin.Position.Y, (float)(at.Z - dz));
                 _comfort.Turned();
+                Screen?.Jumped();
             }
             if (commands.ChangeAngle)
             {

@@ -55,6 +55,9 @@ namespace HvGame.UnityXr.Tests
             return theirs;
         }
 
+        /// <summary>What version 3's object shows as <paramref name="property"/>.</summary>
+        public T Theirs<T>(string property) => (T)Member(_theirs, property)!;
+
         /// <summary>Sets a property of both.</summary>
         public void Set(string property, object? value)
         {

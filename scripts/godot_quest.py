@@ -242,6 +242,7 @@ def prepare_simulated(godot: Path = GODOT) -> int:
 # --- check-simulated ----------------------------------------------------------------------------------------------
 
 VIEWS = (
+    "no-hands",
     "start-board",
     "play-space",
     "teleport",
@@ -252,7 +253,7 @@ VIEWS = (
     "left-hand",
     "pause-board",
 )
-"""The pictures of ``SimulatedRun.cs``, numbered in this order: ``01-start-board.png``."""
+"""The pictures of ``SimulatedRun.cs``, numbered in this order: ``01-no-hands.png``."""
 PROOFS = {
     r"^\[XR\] OpenXR on ": "the game found no OpenXR session",
     r"^\[Sim\] rig XrRig, OpenXR runtime Monado": "the headset rig did not run on Monado's OpenXR",
@@ -292,7 +293,7 @@ PROMPTED = ("-approach", "-step-aimed")
 SUMMARIES = ("C02", "C10")
 """Stations whose summary a tour keeps, as in ``SimulatedRun.Tour.cs``."""
 SLEEVED = "C02"
-"""The station after which a tour keeps the ends of both sleeves, as there (T-534)."""
+"""The station after which a tour keeps the ends of both sleeves and of the bare forearms, as there (T-534, T-555)."""
 MIN_COLOURS, MAX_COMMON, MIN_DIFFER = 500, 60.0, 1.0
 """For each eye at least so many colours, no colour on more of the view; how much the eyes differ at least, percent."""
 
@@ -307,7 +308,8 @@ def tour_views(seed: int, weather: str | None = None) -> list[str]:
     return [
         *views,
         *(f"{case.id}-summary" for case in cases if case.id in SUMMARIES),
-        *(["sleeves"] if SLEEVED in {case.id for case in cases} else []),
+        *(["sleeves", "forearms", "forearms-leather"] if SLEEVED in {case.id for case in cases} else []),
+        "scada-aimed",
         "scada",
     ]
 

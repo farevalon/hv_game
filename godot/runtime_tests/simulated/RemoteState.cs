@@ -15,6 +15,9 @@ namespace HvGame.Simulated
         /// <summary>Where it is; Monado gives the same pose as the grip and as the aim.</summary>
         public RemotePose Pose { get; set; } = new(new Vector3(0, 1.2f, -0.3f), Quaternion.Identity);
 
+        /// <summary>False: it sleeps or is out of sight, and has no pose.</summary>
+        public bool Active { get; set; } = true;
+
         /// <summary>The trigger, 0..1.</summary>
         public float Trigger { get; set; }
 
@@ -100,7 +103,7 @@ namespace HvGame.Simulated
             w.Write(new[]
             {
                 false, // hand tracking
-                true, // active
+                hand.Active,
                 hand.System, hand.System,
                 false, false, // A
                 false, false, // B

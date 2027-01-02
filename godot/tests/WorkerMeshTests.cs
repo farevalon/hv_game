@@ -319,6 +319,31 @@ namespace HvGame.GodotTests
             Assert.That(WorkerHold.OpenEdges(closed.Points, closed.Index).SelectMany(l => l).Max(i => Behind(closed.Points[i])), Is.LessThan(0.03));
         }
 
+        /// <summary>T-555: the bare forearm in a headset goes on from the hand without a gap or a step, is no thicker than the sleeve, and ends closed.</summary>
+        [Test]
+        public void TheBareForearmGoesOnFromTheHand()
+        {
+            var hold = new WorkerHold(Glb.Pose("Idle", 0), true);
+            var bare = hold.ViewArm(Meshes["Worker_Body"].After, Glb.ToModel, Glb.Bones, j => j, bare: true);
+            var usual = hold.ViewArm(Meshes["Worker_Body"].After, Glb.ToModel, Glb.Bones, j => j);
+            var (arm, hand) = (hold.ShortSleeve(bare[0]), bare[1]);
+            Assert.That(hand.Points, Is.EqualTo(usual[1].Points), "the same hand");
+            float Behind(Vector3 p) => Vector3.Dot(p - hold.ViewWrist, hold.ViewBack);
+            float Far(Vector3 p) => (p - hold.ViewWrist - hold.ViewBack * Behind(p)).Length();
+            Assert.That(arm.Points.Max(Behind), Is.EqualTo(WorkerHold.SleeveM).Within(1e-4));
+            var open = WorkerHold.OpenEdges(arm.Points, arm.Index).SelectMany(l => l).ToList();
+            Assert.That(open, Is.Not.Empty);
+            foreach (var i in open)
+            {
+                Assert.That(hand.Points.Min(p => Vector3.Distance(p, arm.Points[i])), Is.LessThan(1e-4), "open only where the hand begins");
+            }
+            Assert.That(arm.Points.Max(Far), Is.LessThan(hold.ShortSleeve(usual[0]).Points.Max(Far)));
+            // Around the wrist it stays inside the cuff of a glove.
+            var cuff = WorkerKit.Cuff(usual, hold.ViewWrist, hold.ViewBack);
+            var (from, to) = (cuff.Points.Min(Behind), cuff.Points.Max(Behind));
+            Assert.That(arm.Points.Where(p => Behind(p) >= from && Behind(p) <= to).Max(Far), Is.LessThan(cuff.Points.Max(Far)));
+        }
+
         [TestCaseSource(typeof(HandTools), nameof(HandTools.Known))]
         public void TheWorkingEndIsInTheFirstPersonViewAndTheCrosshairFree(string id)
         {

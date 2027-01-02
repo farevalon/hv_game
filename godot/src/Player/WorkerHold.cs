@@ -280,7 +280,8 @@ namespace HvGame.Player
         /// The right forearm (a sleeve) and hand of the first-person view, from the rounded parts of the body: the elbow is
         /// turned down, and the forearm runs on far enough behind the hand that its end is out of the picture.
         /// </summary>
-        public List<ArmPart> ViewArm(IEnumerable<WorkerMesh.Refined> parts, Matrix4x4 toModel, IReadOnlyList<RigBone> bind, Func<int, int> boneOf)
+        /// <remarks>With <paramref name="bare"/> the forearm is as thick as it is, and goes on from the hand without a step: for the headset, where one sees into an open glove (T-555).</remarks>
+        public List<ArmPart> ViewArm(IEnumerable<WorkerMesh.Refined> parts, Matrix4x4 toModel, IReadOnlyList<RigBone> bind, Func<int, int> boneOf, bool bare = false)
         {
             var arm = new List<ArmPart>();
             var tilt = Tilt;
@@ -304,7 +305,7 @@ namespace HvGame.Player
                     {
                         var behind = Vector3.Dot(p - Wrist.At, -Forearm);
                         var axis = Wrist.At - Forearm * behind;
-                        p = axis + (p - axis) * (1.12f + 0.5f * MathF.Max(0, behind)) - Forearm * MathF.Max(0, behind - 0.05f) * 1.6f;
+                        p = axis + (p - axis) * (bare ? 1 : 1.12f + 0.5f * MathF.Max(0, behind)) - Forearm * MathF.Max(0, behind - 0.05f) * 1.6f;
                     }
                     return Vector3.Transform(p - Grip, tilt);
                 }
