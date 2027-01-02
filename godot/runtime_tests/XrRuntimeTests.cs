@@ -877,6 +877,37 @@ namespace HvGame.RuntimeTests
             AssertThat(asked ?? -1).IsEqual(35L);
         }
 
+        /// <summary>T-558: the warning never scrolls away, and the board asks for a controller that is not seen.</summary>
+        [TestCase]
+        public async Task TheStartBoardWarnsOfFlashingLightAndAsksForTheControllers()
+        {
+            var (_, ui, screen) = await Panels();
+            var start = (StartScreen)ui.PanelOf(Dialog.Start);
+            AssertThat(await RuntimeWorld.Until(() => start.IsVisibleInTree())).IsTrue();
+            Label? Of(string text) => RuntimeWorld.All<Label>(start.Header).Find(l => l.Text == text && l.IsVisibleInTree());
+            var head = new Transform3D(Basis.Identity, new Vector3(0, 1.6f, 0));
+            var hand = new Transform3D(Basis.Identity, new Vector3(-0.2f, 1.1f, -0.4f));
+            foreach (var (left, right) in new[] { (false, false), (true, false), (false, true), (true, true) })
+            {
+                screen.Place(0.01, head, left ? hand : null, right ? hand : null, true);
+                await RuntimeWorld.Frames(3); // the layout
+                var (warning, ask) = (Of(HeadsetText.FlashingLight), Of(HeadsetText.NoHands));
+                AssertThat(warning != null).IsTrue();
+                AssertThat(ask != null).IsEqual(!(left && right));
+                AssertThat(start.GetGlobalRect().Encloses((ask ?? warning)!.GetGlobalRect())).IsTrue();
+                AssertThat((ask ?? warning)!.GetGlobalRect().End.Y).IsLess(start.Scroll.GetGlobalRect().Position.Y + 0.5f);
+                AssertThat(new Rect2(0, 0, XrBoards.Dialog.UnitsX, XrBoards.Dialog.UnitsY).Encloses(start.Start.GetGlobalRect())).IsTrue();
+                NoKeys(screen);
+            }
+            // The desktop's start screen has none of it: its title scrolls with the rest as before.
+            var flat = AutoFree(new StartScreen())!;
+            await RuntimeWorld.Add(flat);
+            flat.Show(ui.Flow!.StartNow, ui.Settings);
+            flat.ShowHands(false);
+            AssertThat(flat.Header.Visible).IsFalse();
+            AssertThat(flat.Header.GetChildCount()).IsEqual(0);
+        }
+
         [TestCase]
         public async Task AFailedLoadIsShownInFrontOfThePlayer()
         {

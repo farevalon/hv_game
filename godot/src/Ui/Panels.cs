@@ -259,6 +259,19 @@ namespace HvGame.Ui
         /// <summary>The seed field.</summary>
         public LineEdit Seed { get; private set; } = null!;
 
+        private Label? _noHands;
+        private bool _bothHands = true;
+
+        /// <summary>A headset tells whether it sees both controllers; while not, the board says what to do.</summary>
+        public void ShowHands(bool both)
+        {
+            _bothHands = both;
+            if (_noHands != null)
+            {
+                _noHands.Visible = !both;
+            }
+        }
+
         /// <summary>The seed in the field, also if it was typed but not applied; null if it is none.</summary>
         public long? TypedSeed => StartModel.ParseSeed(Seed.Text);
 
@@ -266,7 +279,18 @@ namespace HvGame.Ui
         public void Show(StartModel model, UserSettings settings, XrSettings? comfort = null)
         {
             Clear();
-            Title(StartModel.Title, UiTheme.FontTitle);
+            _noHands = null;
+            if (comfort == null)
+            {
+                Title(StartModel.Title, UiTheme.FontTitle);
+            }
+            else // what must be read stays in sight while the board scrolls
+            {
+                InHeader(UiTheme.Bold(UiTheme.Label(StartModel.Title, UiTheme.FontTitle)));
+                InHeader(UiTheme.Bold(UiTheme.Label(HeadsetText.FlashingLight, UiTheme.FontRead)));
+                InHeader(_noHands = UiTheme.Bold(UiTheme.Label(HeadsetText.NoHands, UiTheme.FontRead)));
+                _noHands.Visible = !_bothHands;
+            }
             Line(Wording.Of(StartModel.Intro));
             // The stations with the options and the controls side by side, or one above the other in a narrow card.
             var columns = new HFlowContainer { Name = "Columns" };

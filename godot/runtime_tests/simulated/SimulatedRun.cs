@@ -127,6 +127,7 @@ namespace HvGame.Simulated
 
             Require(Flow.Dialog == Dialog.Start, $"the start screen is not open ({Flow.Dialog})");
             Require(await Until(() => Rig.Screen!.Dialogs.Visible), "the start board does not show");
+            await NoHands();
             await Point(ButtonOf(Dialog.Start, b => b.Text.Contains("Start")), "Start");
             await Shot("start-board", bothEyes: true);
             await Pull();
@@ -174,6 +175,20 @@ namespace HvGame.Simulated
             _found = true;
             Say(Text($"head at {Rig.Camera.GlobalPosition}, {_main.GetViewport().GetVisibleRect().Size} window, picture {xr.GetRenderTargetSize()}"));
             await Frames(5);
+        }
+
+        /// <summary>Both controllers sleep: the start board asks for them, and is silent again once they are there.</summary>
+        private async Task NoHands()
+        {
+            bool Asks() => _main.Ui.PanelOf(Dialog.Start).FindChildren("*", "", true, false).OfType<Label>().Any(l => l.Text == HeadsetText.NoHands && l.IsVisibleInTree());
+            Require(!Asks(), "the start board asks for controllers that are there");
+            _look = Rig.Screen!.Dialogs.GlobalPosition;
+            (_state.Left.Active, _state.Right.Active) = (false, false);
+            Require(await Until(Asks), "the start board does not ask for the sleeping controllers");
+            await Frames(6);
+            await Shot("no-hands");
+            (_state.Left.Active, _state.Right.Active) = (true, true);
+            Require(await Until(() => !Asks()), "the start board still asks for the controllers");
         }
 
         private bool Connected()

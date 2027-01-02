@@ -242,6 +242,7 @@ def prepare_simulated(godot: Path = GODOT) -> int:
 # --- check-simulated ----------------------------------------------------------------------------------------------
 
 VIEWS = (
+    "no-hands",
     "start-board",
     "play-space",
     "teleport",
@@ -252,7 +253,7 @@ VIEWS = (
     "left-hand",
     "pause-board",
 )
-"""The pictures of ``SimulatedRun.cs``, numbered in this order: ``01-start-board.png``."""
+"""The pictures of ``SimulatedRun.cs``, numbered in this order: ``01-no-hands.png``."""
 PROOFS = {
     r"^\[XR\] OpenXR on ": "the game found no OpenXR session",
     r"^\[Sim\] rig XrRig, OpenXR runtime Monado": "the headset rig did not run on Monado's OpenXR",

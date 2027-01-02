@@ -23,6 +23,12 @@ namespace HvGame.Ui
         /// <summary>The seed's buttons beside the digits.</summary>
         public const string Delete = "Delete", Random = "Random";
 
+        /// <summary>At the top of the start board, before anything is played (T-558).</summary>
+        public const string FlashingLight = "Flashing light: do not play if it has ever made you unwell or you have ever had a seizure.";
+
+        /// <summary>On the start board while a controller sleeps or is out of sight: without the right one there is no ray.</summary>
+        public const string NoHands = "Pick up both controllers.";
+
         /// <summary>The game cannot start.</summary>
         public const string Failed = "The game cannot start", FailedHelp = "Quit the app and start it again. If this comes back, install it again.";
     }

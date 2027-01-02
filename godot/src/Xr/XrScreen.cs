@@ -109,6 +109,7 @@ namespace HvGame.Xr
             var eyes = head.Origin;
             var ahead = -head.Basis.Z.Normalized();
             var yaw = HeadPose.Yaw(ahead.X, ahead.Y, ahead.Z, head.Basis.Y.X, head.Basis.Y.Z);
+            _ui.ShowHands(left != null && right != null);
             Dialogs.Show(open, due: true);
             if (open)
             {

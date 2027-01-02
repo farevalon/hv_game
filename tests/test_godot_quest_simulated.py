@@ -28,7 +28,7 @@ PICTURE = (
     "right 4000 colours, most common 14.5 %, the eyes differ in 30.0 %"
 )
 FREE = "[Sim] free: message and prompt in {}"
-STATUS = "[Sim] in view: status in 03-teleport, its edges up to 40 degrees beside and 19 above or below the gaze"
+STATUS = "[Sim] in view: status in 04-teleport, its edges up to 40 degrees beside and 19 above or below the gaze"
 LOG = "\n".join(
     [
         "[XR] OpenXR on GenericDevice (made for the Quest 3)",
@@ -40,7 +40,7 @@ LOG = "\n".join(
         "[Sim] step done: C01 c01-barrier, the right hand on barrier",
         *(PICTURE.format(name) for name in NAMES),
         STATUS,
-        FREE.format("06-step-aimed"),
+        FREE.format("07-step-aimed"),
         "[Sim] passed",
         "[Shutdown] scene freed, 2 nodes and 21 resources left",
         "ERROR: 2 RID allocations of type 'N5GLES37TextureE' were leaked at exit.",
@@ -62,11 +62,11 @@ def test_a_good_run_passes_and_the_engines_own_leftovers_do_not_count():
         ("[Sim] Start pressed", "Start was not pressed"),
         ("[Sim] teleported", "no teleport"),
         ("[Sim] step done: C01 c01-barrier", "no step was done by a hand"),
-        ("[Sim] free", "06-step-aimed: no prompt that nothing covers"),
+        ("[Sim] free", "07-step-aimed: no prompt that nothing covers"),
         ("[Sim] in view: status", "the status is not in view"),
         ("[Sim] passed", "did not come to its end"),
         ("[Shutdown]", "did not close cleanly"),
-        ("[Sim] picture 03-teleport", "no picture 03-teleport"),
+        ("[Sim] picture 04-teleport", "no picture 04-teleport"),
     ],
 )
 def test_every_proof_is_needed(line, problem):

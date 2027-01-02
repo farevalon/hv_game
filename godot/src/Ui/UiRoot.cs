@@ -301,6 +301,9 @@ namespace HvGame.Ui
             _scada.Enlarge(XrBoards.ScadaText);
         }
 
+        /// <summary>The headset sees both controllers, or not: the start board says so.</summary>
+        public void ShowHands(bool both) => _start.ShowHands(both);
+
         private string? _stormShown;
 
         /// <summary>
