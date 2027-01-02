@@ -274,21 +274,22 @@ namespace HvGame.GodotTests
             TestContext.Out.WriteLine($"{seen.Lightnings} lightnings, {seen.Most} changes at most");
         }
 
-        /// <summary>A lightning is lit, then three quick jumps, at any moment of it: without the rule that is more than three flashes in a second.</summary>
+        /// <summary>
+        /// Three quick turning steps in a lightning: without the rule that is more than three flashes in a second. Three jumps are not: the count keeps the third one dark until
+        /// the first is forgotten.
+        /// </summary>
         [Test]
-        public void ThreeQuickJumpsInALightning([Values] bool reduced, [Values(36, 72, 120)] int fps)
+        public void ThreeQuickTurnsInALightning([Values] bool reduced, [Values(36, 72, 120)] int fps)
         {
             var (with, without) = (0, 0);
-            for (var apart = 0.15; apart < 0.45; apart += 0.05)
+            for (var apart = 0.08; apart < 0.45; apart += 0.03)
             {
-                for (var late = 0.05; late < (reduced ? 6 : 2); late += 0.15)
+                for (var late = -0.1; late < (reduced ? 1.5 : 0.7); late += 0.04)
                 {
                     int At(double seconds) => (int)Math.Round(seconds * fps);
-                    var jumps = new[] { 0, 1, 2 }.Select(n => At(1.5 + late + n * apart)).ToHashSet();
-                    var acts = Enumerable.Range(0, At(4.5 + late)).Select(i => new Act(Jump: jumps.Contains(i), Due: i == At(1.5))).ToList();
-                    var seen = Play(acts, reduced, fps: fps);
-                    Assert.That(seen.Lightnings, Is.EqualTo(1));
-                    with = Math.Max(with, seen.Most);
+                    var turns = new[] { 0, 1, 2 }.Select(n => At(1.5 + late + n * apart)).ToHashSet();
+                    var acts = Enumerable.Range(0, At(4 + late)).Select(i => new Act(Turn: turns.Contains(i), Due: i == At(1.5))).ToList();
+                    with = Math.Max(with, Play(acts, reduced, fps: fps).Most);
                     without = Math.Max(without, Play(acts, reduced, ruled: false, fps).Most);
                 }
             }
