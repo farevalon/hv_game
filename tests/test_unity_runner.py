@@ -472,7 +472,10 @@ def test_the_cost_of_a_picture_in_the_headset():
 
 
 def test_what_the_pictures_in_the_headset_show():
-    line = "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, the eyes differ in {4} %, 0.8 % not ready\n"
+    line = (
+        "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, "
+        "the eyes differ in {4} %, 0.8 % not ready\n"
+    )
     free = "[Play] free: message and prompt in at-C01\n"
     both, near = (
         line.format("at-C01.png", 2, 5321, "12.3", "40.1"),

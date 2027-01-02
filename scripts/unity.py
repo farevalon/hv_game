@@ -667,7 +667,7 @@ def check_looks(output: str) -> list[str]:
         if look["eyes"] == "2" and float(look["differ"]) < LOOK_DIFFER_MIN:
             problems.append(f"{name}: both eyes see the same")
         if float(look["unready"]) > LOOK_UNREADY_MAX:  # PictureLook.Unready
-            problems.append(f"{name}: {look['unready']} % in the pure red, cyan or magenta of a surface that was not ready")
+            problems.append(f"{name}: {look['unready']} % not ready: pure red, cyan or magenta")
     problems += [f"covered: {what}" for what in COVERED_LINE.findall(output)]
     if "[Play] free: " not in output:
         problems.append("no '[Play] free' line: no message and no prompt was looked at")

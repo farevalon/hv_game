@@ -1,4 +1,6 @@
+using System;
 using HvGame.Game;
+using HvGame.SceneData;
 using NUnit.Framework;
 
 namespace HvGame.UnityXr.Tests
@@ -33,16 +35,30 @@ namespace HvGame.UnityXr.Tests
 
         /// <summary>A surface whose shader or picture was not ready is pure red, cyan or magenta; a red glove or a hot place in the heat picture is not.</summary>
         [TestCase(255, 52, 41, true)]
-        [TestCase(0, 255, 255, true)]
-        [TestCase(255, 0, 255, true)]
+        [TestCase(0, 154, 153, true)] // the Editor's cyan below a cover that opens
         [TestCase(225, 0, 29, false)]
         [TestCase(214, 48, 49, false)]
         [TestCase(86, 180, 233, false)]
+        [TestCase(121, 8, 119, false)] // the heat picture
         public void WhatWasNotReadyIsFound(int r, int g, int b, bool wrong)
         {
             var share = PictureLook.Unready(200, 100, (x, y) => x < 20 ? ((byte)r, (byte)g, (byte)b) : Scene(x, y));
             Assert.That(share, wrong ? Is.EqualTo(10).Within(0.01) : Is.EqualTo(0));
             Assert.That(share > PictureLook.UnreadyMost, Is.EqualTo(wrong));
+        }
+
+        /// <summary>The pure colours go through the tone curve before they are seen: it mixes the others in.</summary>
+        [TestCase(1, 0, 0, 1)]
+        [TestCase(0, 1, 1, 1)]
+        [TestCase(0, 1, 1, 0.5)]
+        [TestCase(0, 1, 1, 0.2)]
+        [TestCase(1, 0, 1, 1)]
+        [TestCase(1, 0, 1, 0.5)]
+        public void WhatWasNotReadyIsFoundBehindTheToneCurve(double r, double g, double b, double light)
+        {
+            static byte Seen(double v) => (byte)Math.Round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.Pow(v, 1 / 2.4) - 0.055));
+            var shown = ToneMap.Shown(new Point3(r * light, g * light, b * light));
+            Assert.That(PictureLook.Unready(200, 100, (_, _) => (Seen(shown.X), Seen(shown.Y), Seen(shown.Z))), Is.EqualTo(100), $"{Seen(shown.X)}, {Seen(shown.Y)}, {Seen(shown.Z)}");
         }
     }
 }

@@ -92,6 +92,7 @@ namespace HvGame.Tests
             yield return Until(() => Runner.Running, "the run does not begin");
             yield return Frames(HeadTrack.SettleFrames + 2);
             Rig = (XrRig)Runner.Rig;
+            yield return Until(() => Rig.Opened && Rig.Shade.Cover.Dark < 0.001, "the first black of the scene is over"); // as long as threads paint the sky, 3 s at most
             Ui = Runner.Panels.Panels.OfType<DesktopUi>().Single();
         }
 

@@ -388,7 +388,7 @@ namespace HvGame.Game
                 flash = PictogramView.InkOf(Palette.Token(ViolationFlash.Token), violation);
             }
             var black = Math.Max(_shock?.FadeOpacity ?? 0, dark);
-            if (_opening.Covers(Seconds, _placed, !MaterialWarmUp.Runs))
+            if (_opening.Covers(Seconds, _placed, !MaterialWarmUp.Runs && _runner.Scene?.Painted != false))
             {
                 _comfort.Blink();
             }

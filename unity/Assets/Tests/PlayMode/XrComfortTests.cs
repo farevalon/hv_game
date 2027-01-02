@@ -214,7 +214,9 @@ namespace HvGame.Tests
                     yield return null;
                 }
                 Assert.IsTrue(rig.Opened);
-                Assert.That(black, posed ? Is.InRange(XrOpening.Frames - 1, Rate) : Is.InRange((int)((XrOpening.MostSeconds - 0.2) * Rate), (int)((XrOpening.MostSeconds + 0.2) * Rate)));
+                var most = (int)((XrOpening.MostSeconds - 0.2) * Rate); // in the game's time: the threads that paint the sky may take longer than these frames
+                Assert.That(black, Is.InRange(posed ? XrOpening.Frames - 1 : most, (int)((XrOpening.MostSeconds + 0.2) * Rate)));
+                Assert.IsTrue(Runner.Scene.Painted || black >= most, $"run {run}: it opened after {black} frames without its sky");
                 yield return Frames(Rate); // the fade
                 Assert.Less(rig.Shade.Cover.Dark, 0.001);
                 Time.captureDeltaTime = 0;

@@ -58,6 +58,9 @@ namespace HvGame.Game
         /// <summary>The volcano on the horizon.</summary>
         public VolcanoView Volcano { get; private set; } = null!;
 
+        /// <summary>The pictures that threads paint are in the scene: the sky, what mirrors it, the volcano and the plants (T-570).</summary>
+        internal bool Painted => Atmosphere.Painted && Atmosphere.Mirrors && Volcano.Painted && Land.Painted;
+
         /// <summary>The thermographic camera's picture of it all.</summary>
         public HeatView Heat { get; private set; } = null!;
 
