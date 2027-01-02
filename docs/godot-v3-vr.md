@@ -227,7 +227,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Pulses.** Fade, dark edges, the electrocution's flash, the glow of a fire and the death fade share one count: at most three
   pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
   it to open. The brightness is counted at fourteen places from the middle to the edge of the view and over scenes from dark to white, with the dark edges and the fire's glow (T-487). A flash and the arc are counted as bright as they are, over a dark and a bright scene; after two quick jumps into a
-  live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486). 
+  live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486).
   A lightning in the clouds is one more pulse of the same count (T-563), as bright as a flash can be, whatever it really is: in a headset the sky fills the view, and early in the
   storm, over the half dark sky, one can be as large as a flash. It counts from its first light until 1.1 seconds after its last, also the slow fade of "Reduce flashing". None begins while two pulses are counted, so
   that one is left for a jump; its thunder waits with it.
