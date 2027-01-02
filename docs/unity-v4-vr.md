@@ -91,17 +91,17 @@ shows on the headset only; the colours themselves are compared with the desktop'
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
 them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. The sun's shadows are one picture on the ground, drawn once at the start, as in Godot's app (`GroundShadow`): one draw call in each view, and the log says how many the picture took (`[Scene] shadows on the ground`).
 
-Counted on 2027-01-01 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
+Counted on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
 
 | Run | Worst view, draw calls | Triangles in the world, at most |
 |---|---|---|
-| Seed 1, normal weather | 294 | 93,000 |
-| Seed 2, snow | 298 | 128,000 |
-| Seed 28, normal weather, thermographic camera in hand | 359 | 143,000 |
-| Seed 42, ash | 334 (404 before the film of ash was joined) | 164,000 |
+| Seed 1, normal weather | 326 | 100,000 |
+| Seed 2, snow | 294 | 128,000 |
+| Seed 28, normal weather, thermographic camera in hand | 361 | 143,000 |
+| Seed 42, ash | 372 (404 before the film of ash was joined) | 169,000 |
 | The shadows on the ground, once | about 100 | - |
 
-Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The same view differs by up to about 50 calls between two runs: the renderer's own figure sometimes holds more than our count of the visible parts, and why is not known yet. The larger one counts. Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
 
 ## What the desktop and the headset share
 
