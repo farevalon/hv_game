@@ -3,6 +3,10 @@ CHECKING THE QUEST 3 APP, UNITY VERSION (TEST BUILD 1): 10 MINUTES, AND THE COMP
 Thank you for trying it. You need no knowledge of electricity. Mistakes in the game are fine, they are part of it.
 Read "1 READ FIRST" about flashing light before you start.
 
+WATCH FOR THIS ALL THE TIME
+Did surfaces look black, red, pink or cyan, or flicker, when a run began or later? Then stop and tell us when.
+(The whole view is black for up to 3 seconds when a run begins. That is meant to be so.)
+
 PREPARE
 - 2 m x 2 m without furniture, lamps, pets or children, and a boundary around it in the headset. Pull the cable out.
 - Have a second person in the room if you can.

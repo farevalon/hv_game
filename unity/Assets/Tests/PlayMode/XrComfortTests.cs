@@ -592,7 +592,9 @@ namespace HvGame.Tests
                 yield return Frames(HeadTrack.SettleFrames + 4);
                 Time.timeScale = 0; // the rain and the clouds stand still, so that only the lightning differs
                 yield return Frames(3);
-                CameraPicture.Free(See()); // in the Editor the first picture drawn of a scene may have a wrong light (T-571), and nothing was drawn until now
+                var first = Copy(See()); // in the Editor the first picture drawn of a scene may have a wrong light (T-571), and nothing was drawn until now
+                Debug.Log(FormattableString.Invariant($"[Comfort] the picture before the measured ones of lightning {strike}: {Unready(first.GetPixels32()):0.00} % in the colours of surfaces that are not ready"));
+                Object.Destroy(first);
                 var (before, near) = (Light($"lightning-{strike}-before"), storm.Near);
                 Assert.AreEqual(0, Brighter(before, Light()).Whole, "the picture was not right yet");
                 Ui.ShowStorm("near", 0, true, s => s.Light > 0.98);
@@ -654,18 +656,25 @@ namespace HvGame.Tests
         // The relative luminance (0 to 1) of every pixel of what one eye sees now, without the board of the messages.
         private float[] Light(string name = null)
         {
-            var picture = See();
-            var copy = new Texture2D(Size, Size, TextureFormat.RGB24, false);
-            CameraPicture.Copy(picture, copy, 0);
-            CameraPicture.Free(picture);
+            var copy = Copy(See());
             var colours = copy.GetPixels32();
-            var unready = PictureLook.Unready(Size, Size, (x, y) => (colours[y * Size + x].r, colours[y * Size + x].g, colours[y * Size + x].b));
+            var unready = Unready(colours);
             var linear = Enumerable.Range(0, 256).Select(v => Mathf.GammaToLinearSpace(v / 255f)).ToArray();
             var light = Array.ConvertAll(colours, c => 0.2126f * linear[c.r] + 0.7152f * linear[c.g] + 0.0722f * linear[c.b]);
             Keep(copy, name);
             Assert.Less(unready, PictureLook.UnreadyMost, $"{name}: surfaces were not ready when the picture was drawn");
             Assert.Greater(light.Average(), 0.04f, $"{name}: the picture is nearly black"); // the storm's own are at 0.09
             return light;
+        }
+
+        private static double Unready(Color32[] colours) => PictureLook.Unready(Size, Size, (x, y) => (colours[y * Size + x].r, colours[y * Size + x].g, colours[y * Size + x].b));
+
+        private static Texture2D Copy(RenderTexture picture)
+        {
+            var copy = new Texture2D(Size, Size, TextureFormat.RGB24, false);
+            CameraPicture.Copy(picture, copy, 0);
+            CameraPicture.Free(picture);
+            return copy;
         }
 
         private RenderTexture See()
