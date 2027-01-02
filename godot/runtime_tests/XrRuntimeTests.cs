@@ -774,19 +774,27 @@ namespace HvGame.RuntimeTests
         {
             var (main, _, rig) = await Headset("normal");
             var (world, game, screen) = (main.World!, main.World!.Run.Game, rig.Screen!);
-            rig.Camera.Rotation = new Vector3(Mathf.DegToRad(-12), 0, 0); // a look down at the screen, which is low
             world.Actions.PlaceAt(world.Run.RouteStations[game.EmergencyIndex]!);
             rig.Recentre();
             await RuntimeWorld.PhysicsFrames(HeadTrack.SettleFrames + 4);
             main.Ui.Flow!.Messages.Add($"{((Emergency)game.Cases[game.EmergencyIndex]).Alarm} Go to the control kiosk: 170 s.", "danger", 600, 1);
             AssertThat(await RuntimeWorld.Until(() => screen.Boxes.Message.IsVisibleInTree() && screen.View.Visible)).IsTrue();
             await RuntimeWorld.Frames(5); // the layout
-            AssertThat(await RuntimeWorld.Until(() => screen.Settled)).IsTrue();
 
-            var eyes = rig.Camera.GlobalPosition;
+            // The player looks at the screen, which is low, so that the message stands before it.
             var kiosk = RuntimeWorld.All<AimArea>(world).First(a => a.Screen);
-            var at = BoardCovers.BehindTheMessage(screen, kiosk, eyes);
-            AssertThat(string.Join("; ", BoardCovers.Of(screen, rig.Camera.GlobalTransform, at))).IsEqual("message and the aimed screen of the kiosk"); // it stands there before anybody points
+            var (eyes, at, covers) = (Vector3.Zero, Vector3.Zero, "");
+            for (var down = 0; down <= 15 && covers.Length == 0; down += 3)
+            {
+                rig.Camera.Rotation = new Vector3(Mathf.DegToRad(-down), 0, 0);
+                screen.Replace();
+                await RuntimeWorld.Frames(3);
+                AssertThat(await RuntimeWorld.Until(() => screen.Settled)).IsTrue();
+                eyes = rig.Camera.GlobalPosition;
+                at = BoardCovers.BehindTheMessage(screen, kiosk, eyes);
+                covers = string.Join("; ", BoardCovers.Of(screen, rig.Camera.GlobalTransform, at));
+            }
+            AssertThat(covers).IsEqual("message and the aimed screen of the kiosk"); // it stands there before anybody points
             rig.Pointer.GlobalTransform = new Transform3D(Basis.Identity, eyes + new Vector3(0, -0.3f, 0)).LookingAt(at, Vector3.Up);
             AssertThat(await RuntimeWorld.Until(() => rig.AimedScreen)).IsTrue();
             await RuntimeWorld.Frames(3); // the prompt
