@@ -14,12 +14,13 @@ Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no
 - The controls are those of Godot's app: real steps, snap turn, the jump along an arc, aiming with the right hand, ladders. Every dialog, the SCADA screen and the tool belt are on boards, and the texts name the controllers' buttons instead of keys.
 - In the headset the sun's shadows are one picture on the ground, drawn once, and a glove without the suit shows the bare forearm.
 - GitHub plays four whole runs as in the headset, with pictures: all 12 cases and the 4 emergencies. They fail if a target is out of reach, a button does not work, a picture shows nothing, a board hides the message, the prompt or the target, or a view needs more than 400 draw calls or 1.3 million triangles. Head, hands and buttons reach the game as devices of Unity's Input System, as the real ones do.
-- The start board in the headset and a text next to the package warn of flashing light.
+- The start board in the headset warns of flashing light, and says so when a controller sleeps or the headset does not know the floor.
+- Next to the package lie the texts for the person who tries it: read first, install from Windows, and a check sheet with a comparison with Godot's app.
 - A second job plays with Unity's mock headset and compares both eyes, in snow, ash and a thunderstorm.
 - Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list no longer moves to and fro without end at some sizes. The frozen 4.0.1 stays as it is.
 - The plan, and what is still open: [Version 4.1](https://farevalon.github.io/hv_game/unity-v4-vr/).
 
-**Claude Code usage:** not measured separately; part of the work on 2027-01-01. **App LLM usage:** none (the game makes no LLM calls).
+**Claude Code usage:** 1 session, 307,320,373 tokens (2,668 in / 1,541,661 out / 22,205,666 cache write / 283,570,378 cache read), API-equivalent cost $201.48 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2027-01-01, read on 2027-01-02 at 07:35, subagents included, **with all other work on the project in that time**; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
 
 ### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows, test build 4 for the Quest 3 (T-547) ([#122](https://github.com/farevalon/hv_game/pull/122))
 
