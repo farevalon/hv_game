@@ -472,7 +472,10 @@ def test_the_cost_of_a_picture_in_the_headset():
 
 
 def test_what_the_pictures_in_the_headset_show():
-    line = "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, the eyes differ in {4} %\n"
+    line = (
+        "[Play] picture {0}\n[Play] look {0}: {1} eyes, {2} colours, most common {3} %, "
+        "the eyes differ in {4} %, 0.8 % not ready\n"
+    )
     free = "[Play] free: message and prompt in at-C01\n"
     both, near = (
         line.format("at-C01.png", 2, 5321, "12.3", "40.1"),
@@ -484,6 +487,7 @@ def test_what_the_pictures_in_the_headset_show():
     assert "empty" in unity.check_looks(line.format("a.png", 2, 1, "12.3", "40.1") + free)[0]
     assert "empty" in unity.check_looks(line.format("a-near.png", 1, 900, "98.0", "0.0") + free)[0]
     assert unity.check_looks(line.format("a.png", 2, 900, "9.0", "0.2") + free) == ["a.png: both eyes see the same"]
+    assert "not ready" in unity.check_looks(both.replace("0.8 %", "3.6 %") + free)[0]
     covered = "[Play] covered: target by the prompt in at-C02\n"
     assert unity.check_looks(both + free + covered) == ["covered: target by the prompt in at-C02"]
 
@@ -502,6 +506,32 @@ def test_the_pictures_for_both_eyes(tmp_path):
     assert unity.check_eyes(good.split("\n", 1)[1], tmp_path) == [f"{unity.PLAY_SHOTS[0]}: no picture"]
     command = unity.playthrough_command(["game"], tmp_path / "log", tmp_path, 1, "", headset=True, both_eyes=True)
     assert "-batchmode" not in command and "--headset" in command
+
+
+def test_a_play_through_in_a_window_of_a_usual_screen(tmp_path):
+    """T-557: the panels are laid out at the scale of that window, and a layout without an end fails the run."""
+    command = unity.playthrough_command(["game"], tmp_path / "log", None, 42, "", window=(1366, 768))
+    assert "-batchmode" not in command and "-nographics" not in command and "--quality=low" in command
+    assert (
+        command[command.index("-screen-width") + 1] == "1366" and command[command.index("-screen-height") + 1] == "768"
+    )
+    lists = (
+        "[Play] list weather on the start screen: below its field\n"
+        "[Play] list resolution on the pause screen: above its field\n"
+    )
+    line = lists + "[Display] quit: window {}, 3D 752x480 (fixed), quality low; 25.2 fps\n"
+    assert unity.check_window(line.format("1366x768"), (1366, 768)) == []
+    assert unity.check_window(line.format("752x480"), (1366, 768)) == ["the window was 752 x 480, not 1366 x 768"]
+    assert unity.check_window(line.format("1366x768").replace("above", "below"), (1366, 768)) == [
+        "no list was opened: above"
+    ]
+    assert unity.check_window(lists, (1366, 768)) == ["the window was not measured, not 1366 x 768"]
+    assert unity.check_window("", None) == []
+    assert unity.build_parser().parse_args(["playthrough", "game", "--window", "1366x768"]).window == (1366, 768)
+    with pytest.raises(SystemExit):
+        unity.build_parser().parse_args(["playthrough", "game", "--window", "large"])
+    endless = "Layout update failed to stabilize: the layout of the panel changes in every round"
+    assert unity.check_playthrough(f"{CLICKED}{endless}\n", None, 42, "v2.0") == [f"error in the log: {endless}"]
 
 
 @pytest.mark.parametrize("passed", ["[Smoke] passed", "[Shots] passed", "[Play] passed"])
@@ -579,11 +609,13 @@ def test_main_playthrough(monkeypatch, tmp_path):
     assert unity.main(["playthrough", "p", "--seed", "7", "--release=", "--shots", str(tmp_path)], {}) == unity.OK
     assert unity.main(["playthrough", "p"], {"HVGAME_UNITY_PLAY_S": "5"}) == unity.OK
     assert unity.main(["playthrough", "p", "--headset"], {}) == unity.OK
+    assert unity.main(["playthrough", "p", "--window", "1920x1080"], {}) == unity.OK
     player = [str(Path("p").resolve())]
     assert calls == [
-        (player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S, False, False),
-        (player, None, 42, "v2.0", 5, False, False),
-        (player, None, 42, "v2.0", unity.DEFAULT_HEADSET_TIMEOUT_S, True, False),
+        (player, tmp_path, 7, "", unity.DEFAULT_PLAY_TIMEOUT_S, False, False, None),
+        (player, None, 42, "v2.0", 5, False, False, None),
+        (player, None, 42, "v2.0", unity.DEFAULT_HEADSET_TIMEOUT_S, True, False, None),
+        (player, None, 42, "v2.0", unity.DEFAULT_WINDOW_TIMEOUT_S, False, False, (1920, 1080)),
     ]
 
 
@@ -614,6 +646,7 @@ def test_playthrough_waits_for_lines_the_game_logs():
     assert "Width = {}, Height = {}".format(*unity.PLAY_SHOT_SIZE) in node and '$"[Play] picture {name}.png{' in node
     limit = float(node.split("LimitSeconds = ")[1].split("f;")[0])
     assert limit < unity.DEFAULT_PLAY_TIMEOUT_S
+    assert float(node.split("WindowLimitSeconds = ")[1].split("f;")[0]) < unity.DEFAULT_WINDOW_TIMEOUT_S
     assert 'PlaythroughOption = "--playthrough"' in (scripts / "Run" / "ScriptedRun.cs").read_text(encoding="utf-8")
     pure = (scripts / "Run" / "Playthrough.cs").read_text(encoding="utf-8")
     assert "[Play] walked {" in pure and "[Play] report: {" in pure

@@ -66,7 +66,8 @@ namespace HvGame.Game
             return Math.Max(At(part.Top), At(part.Bottom));
         }
 
-        /// <summary>Goes on by one frame.</summary>
-        public void Tick(double dt, bool throwing) => _way = Math.Clamp(_way + (throwing ? 1 : -1) * Math.Max(0, dt) / Seconds, 0, 1);
+        /// <summary>Goes on by one frame. <paramref name="atOnce"/>: just after a jump of the view the board is at the end of its way, in the dark (T-566).</summary>
+        public void Tick(double dt, bool throwing, bool atOnce = false) =>
+            _way = Math.Clamp(_way + (throwing ? 1 : -1) * (atOnce ? 1 : Math.Max(0, dt) / Seconds), 0, 1);
     }
 }

@@ -36,7 +36,8 @@ namespace HvGame.World
         /// <summary>
         /// The most linear light a lightning adds to a cloud, at its peak and in its middle. It about doubles the brightness of the dark
         /// clouds, yet it is less than a tenth of the screen's full brightness and so no flash in the sense of WCAG 2.3.1: it counts
-        /// nothing beside a violation's flash or an electrocution (tests). The lines of lightning are far too thin to count.
+        /// nothing beside a violation's flash or an electrocution (tests). The lines of lightning are far too thin to count. That is calculated for the clouds alone; in a
+        /// headset, where the sky fills the view, every lightning counts as a full flash instead (<c>XrComfort</c>, T-563).
         /// </summary>
         public const double CloudLight = 0.045;
 

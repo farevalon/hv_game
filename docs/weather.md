@@ -205,7 +205,7 @@ person or the plant.
 | `passed` | half a second to black, one second black, two seconds back: clearing sky, sun, wet ground, no rain | none |
 
 - **A lightning is no flash.** A cloud gets brighter by less than a tenth of the screen's full brightness (`StormShow.CloudLight`, about twice as bright as before), below the step that WCAG 2.3.1
-  counts; the lines are too thin to count. A test adds the lightning to violation flash, alarm lamp and electrocution: at most three a second. With "Reduce flashing" there are no lines and one slow glow.
+  counts; the lines are too thin to count. A test adds the lightning to violation flash, alarm lamp and electrocution: at most three a second. With "Reduce flashing" there are no lines and one slow glow. In a headset the sky fills the view and jumps count too, so there every lightning is taken as one full flash and waits for room (T-565, `XrComfort`).
 - **Where.** The lines are painted on the sky behind everything, at least 11 degrees above the horizon, right of the volcano and beside every tower as seen from the gate.
 - **Sound.** Thunder rises for half a second and rolls (synthesised, `StormSounds`, no crack); its loudness and delay are the rules'. M mutes everything.
 - **The van** (`Van`, `VanView`) is a white service van without a name, drawn in code in the rules' box; it stops the body and is the aim target `shelter`.

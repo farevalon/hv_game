@@ -6,7 +6,7 @@ name: Unity Quest
 
 on:
   push:
-    branches: [main, feature/unity-vr] # the branch until this file is on main: only then can it be started by hand
+    branches: [main, feature/unity-vr-comfort] # the branch until this file is on main: only then can it be started by hand
     paths:
       - "unity/**"
       - "rules/**"
@@ -103,6 +103,9 @@ jobs:
           path: unity/Library
           key: library-quest-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'scripts/unity_quest.py', 'unity/ProjectSettings/**', 'rules/HvGame.Rules/**') }}
           restore-keys: library-quest-
+
+      - name: The version and the commit for the start board, after the cache, whose key holds the project's settings
+        run: uv run python scripts/unity_quest.py stamp
 
       - name: Disk space before the build
         run: df -h /

@@ -27,6 +27,9 @@ namespace HvGame.Game
 
         /// <summary>Where the extinguisher in the hand sprays from, or null without one.</summary>
         Vector3? SprayFrom { get; }
+
+        /// <summary>No lightning may begin now, as the view has pulsed enough (T-565). Only in the headset, where jumps and turns count too.</summary>
+        bool SkyWaits { get; }
     }
 
     /// <summary>The player at a screen: today's classes, unchanged.</summary>
@@ -52,5 +55,8 @@ namespace HvGame.Game
 
         /// <inheritdoc/>
         public Vector3? SprayFrom => _worker() is { } worker && worker != null ? worker.Nozzle : null;
+
+        /// <inheritdoc/>
+        public bool SkyWaits => false; // a lightning alone is one flash in ten seconds or more
     }
 }

@@ -55,7 +55,7 @@ page *Actions*, *Godot Quest*, the newest green run of `main`, at the bottom *go
 
 ```bash
 RUN=$(gh run list -R farevalon/hv_game --workflow godot-quest.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk
+mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk ~/quest/[123]" "*.txt
 gh run download "$RUN" -R farevalon/hv_game -n godot-quest-apk --dir ~/quest
 ```
 
@@ -227,7 +227,10 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Pulses.** Fade, dark edges, the electrocution's flash, the glow of a fire and the death fade share one count: at most three
   pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
   it to open. The brightness is counted at fourteen places from the middle to the edge of the view and over scenes from dark to white, with the dark edges and the fire's glow (T-487). A flash and the arc are counted as bright as they are, over a dark and a bright scene; after two quick jumps into a
-  live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486). The lightning in the world has its own schedule (at most 2.5 a second, one steady fade with "Reduce flashing").
+  live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486).
+  A lightning in the clouds is one more pulse of the same count (T-563), as bright as a flash can be, whatever it really is: in a headset the sky fills the view, and how large and
+  bright a lightning is there is still being measured, so the rule is a precaution. It counts from its first light until 1.1 seconds after its last, also the slow fade of "Reduce flashing". None begins while two pulses are counted, so
+  that one is left for a jump; its thunder waits with it.
 - **Teleport.** Losing the left controller while aiming cancels it. The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
   the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
   end point is judged, not the way there.
@@ -238,8 +241,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 - **Panels.** The desktop's `UiRoot` and `UiFlow` stay the one UI with the one pause state; `XrScreen` only puts their parts
   on four boards (`XrBoards`: sizes and distances; as fine as the display). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
-  and then glide after the view (`LazyFollow`). They are drawn in front of the boards at the hands and also make room: `FreePlace` moves them to the nearest free place beside these boards and the step's target, at 1 m/s at most, and back when their first place has been free for 1.5 seconds. No place is further than 42 degrees from where the player looks, and one that has come further out than 46 is left after half a second (T-541). The boards at the hands stand a little further out than the hands (`XrPlaces`). Task panel, status and carried tools are above the left hand. While that hand aims the
-  teleport, task and tools fade and the status glides beside the arc, with its left edge at most 40 degrees to the left of where the head points: distance and zone stay readable unless one looks steeply down (T-519, `XrAside`). The
+  and then glide after the view (`LazyFollow`). After a teleport, a turning step, a ladder or a respawn they stand in their new place at once, in the dark of the shade (T-567): a bright board that glides would pass the same places of the view once more. They are drawn in front of the boards at the hands and also make room: `FreePlace` moves them to the nearest free place beside these boards and the step's target, or the point of the kiosk's SCADA screen that the hand aims at (T-559), at 1 m/s at most, and back when their first place has been free for 1.5 seconds. No place is further than 42 degrees from where the player looks, and one that has come further out than 46 is left after half a second (T-541). The boards at the hands stand a little further out than the hands (`XrPlaces`). Task panel, status and carried tools are above the left hand. While that hand aims the
+  teleport, task and tools fade and the status glides beside the arc, with its left edge at most 40 degrees to the left of where the head points: distance and zone stay readable unless one looks steeply down (T-519, `XrAside`). After the jump the board is back in its place at once (T-567); let go without a jump, it glides back. The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
   a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
   a game over the view stays black and the report stands in it.
@@ -258,8 +261,9 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   reaches through that board.
 - **Tools in the hand** point where the ray does and lie in the hand as in the desktop's first person, but at their real size. So the insulating cover and the ladders hang below the ray, held by their upper edge, and the
   insulated screwdriver leans forwards (T-529, `XrTools`).
-- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose, and with a short sleeve while the arc suit or the fleece is worn; its end at the elbow is closed (T-534). The
+- **Hands.** Both hands are the worker's own closed hand with the glove worn (`XrGlove`), in the controller's grip pose, and with a short sleeve while the arc suit or the fleece is worn; its end at the elbow is closed (T-534). Without them, as the workwear's sleeves are short, the bare forearm is there, just as long, so that no hand and no glove is open behind (T-555). The
   tool in hand is in the right one and points where the ray does.
+- **The start board** warns of flashing light in its first lines, which do not scroll away (T-558), and says "Pick up both controllers." while the headset does not see both of them: there may be no ray then.
 - **Options.** Only what a headset has: graphics quality, sound, Guide me, "Reduce flashing", the turn angle, the dark
   edges and the vibration; no window, resolution, view or mouse. The seed is typed with buttons.
 - **A failed start.** If the case pool cannot be loaded, a board in front of the player says so (`XrFailure`).
@@ -275,6 +279,29 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 ## The build
 
 `.github/workflows/godot-quest.yml` builds the APK; Godot and the Android SDK never run on a developer's PC.
+The number of the version and of the next test build stand once, as `VERSION` in `scripts/godot_quest.py`; `prepare` writes it
+with the commit into the job's checkout, and the start board, the log and the package take it from there: "Version 3.1.0, test
+build 5 (1a2b3c4)". Raise it when a test build is added to `builds/`; a test reminds of it (T-549).
+Hand out only packages from a push or a manual run on `main`: in the run of a pull request
+the commit shown is GitHub's temporary merge commit, which nobody finds later.
+
+### The zip file for the tester (T-569)
+
+Beside every package that GitHub builds lie the texts for the person who tries it: read first, install from Windows, check sheet. Their
+sources are `godot/quest/` here and `unity/quest/` for the [Unity app](unity-v4-vr.md). A test compares the number of the test build in them with `VERSION`,
+so both change together; write "What is new" again then.
+
+`scripts/quest_zip.py` makes one zip file of package, texts and licences, with the commit and the checksums. It refuses a package of another
+app, version or commit than the one checked out. For Unity: `unity`, *Unity Quest*, `unity-quest-apk` and `HvGameVR-Unity.apk`.
+
+```bash
+git switch --detach <commit of a green run on main>
+gh run download <run> -R farevalon/hv_game -n godot-quest-apk --dir ~/quest-package
+uv run python scripts/quest_zip.py godot ~/quest-package/HvGameVR.apk ~/quest-zip
+```
+
+`~/quest-zip` then holds the zip file, `README.txt` and `SHA-256.txt`, ready for a new folder in `builds/`. Take another folder for each zip file: the script replaces nothing.
+
 `scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries
 only, the game and the rules (with a minimum size), the current pool, and a manifest for the Quest 3 (`quest3|quest3s`).
@@ -301,11 +328,11 @@ are the artifacts `godot-quest-views-<part>` (kept for 7 days).
 - **No display:** Monado's null compositor (`XRT_COMPOSITOR_NULL=1`) takes the pictures and shows none. So the run reads back what the game has drawn for the left eye. Mesa's software drivers draw it, OpenGL for the game and
   Vulkan for Monado, which share the pictures' memory (`GL_EXT_memory_object_fd`; [Mesa: features][mesa]).
 - **The script** is `godot/runtime_tests/simulated/SimulatedRun.cs`. The app does not contain it: only the Debug build of the project compiles that folder, and its scene is written in the job (`scripts/godot_quest.py prepare --simulated`).
-  It presses Start with the right hand's ray, teleports to the first station (seed 7, C01), answers the question on the board, sets up the barrier with the trigger, looks at the board above the left hand and opens the pause
+  It lets both controllers sleep once at the start board, presses Start with the right hand's ray, teleports to the first station (seed 7, C01), answers the question on the board, sets up the barrier with the trigger, looks at the board above the left hand and opens the pause
   screen with the menu button.
 - **Every station** (T-525): three more parts play a whole run each, with seeds that hold all 12 cases, the kiosk and three of the four emergencies between them. The play-through's bot does the steps with the rules' own calls. In front of each
   station, and at each step that needs a hand, the simulated headset stands where the bot's feet are and takes the view: from the approach, then with each tool that the station needs in the right hand, pointing at the target
-  (`SimulatedRun.Tour.cs`). Of C02 and C10, whose texts are the longest, it also shows the summary, and after C02 the ends of both sleeves from above. A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
+  (`SimulatedRun.Tour.cs`). Of C02 and C10, whose texts are the longest, it also shows the summary, after C02 the ends of both sleeves and of the bare forearms with every glove from above, and in the emergency the kiosk's screen with the hand on it while the alarm is said. A fifth part shows heavy rain, snow, ash and thunderstorm. "Reduce flashing" is on.
 - **The job fails** if the game runs without the headset's rig or on another runtime, on an error line (also OpenXR's own, such as a refused picture), if Start, teleport or step did not happen, if the hand's ray does not find the target of a step from four working spots, stretched out or drawn back to the body, if in a picture a board at a hand, the target or each other's box is in the way of the message or the prompt (`BoardCovers`, seen from both eyes), if one of them, or the status while the arc is thrown, is out of view, if a picture from an approach shows no prompt, and if a picture is missing, nearly of one colour
   for one of the eyes, or the same for both (`check-simulated`). Error lines after the game has closed its scene do not count, since Godot's OpenXR module reports what it leaves behind; a crash always counts.
 
@@ -486,13 +513,13 @@ On a real headset **nothing** of this has been tried.
 | All 7 weathers: sky, rain, snow, ash, wet ground, film on the equipment, volcano | yes | test: every weather in the headset's world |
 | Weather's questions, "it stops at this station" | yes | the desktop's rules and dialogs; the dialog boards have a test |
 | Thunderstorm with the van | yes; one stands in front of the van, and the jump of half an hour is a fade to black | test: all phases, the view does not move |
-| Lightning in the clouds | with "Reduce flashing", the default, one slow glow; else as on the desktop | pure tests of the schedule |
+| Lightning in the clouds | with "Reduce flashing", the default, one slow glow; else as on the desktop, but it waits while the view has pulsed twice within a second | pure tests: at most three pulses a second with a lightning as bright as a flash |
 | Choice of weather, mood and order | yes, by the ray; a button goes to the next weather or mood, because a list cannot open on a board | test |
 | Free choice of the station | yes, one teleports or walks there | test: the choice; the rules are the desktop's |
 | Thermographic camera with the heat picture of everything | yes, above the right hand, looks where the hand points | test: in every weather |
 | Sounds of weather, plant, steps | yes; steps go by the length of a step | the desktop's sound code and tests |
 | The worker's mood | voice only: the body is out of sight, so no gestures | the desktop's tests of the voice |
-| Dust mask, goggles and other PPE on the body | not seen, only gloves and the sleeves of the arc suit and the fleece; the voice in ash sounds through the mask | test: gloves, sleeves |
+| Dust mask, goggles and other PPE on the body | not seen, only gloves, the bare forearms and the sleeves of the arc suit and the fleece; the voice in ash sounds through the mask | test: gloves, sleeves |
 | Shimmering air in extreme heat | no, on purpose: it needs the finished picture and may cause nausea | test |
 | Electrocution | a gentle flash, arc, vibration and fade; no fall and no camera movement | test: the view stands still, both hands vibrate, the way back is in the dark |
 | Burning clothes | glow at the edge of the view, flames around the body, vibration and fade; no fall, the gloves do not burn | test: the same as for the electrocution |

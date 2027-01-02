@@ -35,6 +35,17 @@ namespace HvGame.UnityXr.Tests
             return all.Distinct().ToList();
         }
 
+        [TestCase("4.0.1", "Version 4.0.1")]
+        [TestCase("4.1.0-test2+1a2b3c4", "Version 4.1.0, test build 2 (1a2b3c4)")]
+        [TestCase("3.1.0-test6", "Version 3.1.0, test build 6")]
+        [TestCase("4.1.0+1a2b3c4", "Version 4.1.0 (1a2b3c4)")]
+        [TestCase("something else", "Version something else")]
+        public void BothStartScreensSayTheVersionAlike(string version, string line)
+        {
+            Assert.That(Mine.StartModel.VersionLine(version), Is.EqualTo(line));
+            Assert.That(Three.StartModel.VersionLine(version), Is.EqualTo(line));
+        }
+
         [Test]
         public void EveryTextNamesTheSameButtons()
         {
@@ -74,7 +85,7 @@ namespace HvGame.UnityXr.Tests
                 Assert.That(typeof(Mine.HeadsetText).GetField(field.Name)!.GetValue(null), Is.EqualTo(field.GetValue(null)), field.Name);
             }
             var onlyHere = typeof(Mine.HeadsetText).GetFields().Select(f => f.Name).Except(typeof(Three.HeadsetText).GetFields().Select(f => f.Name));
-            Assert.That(onlyHere, Is.EquivalentTo(new[] { "FlashingLight", "NoFloor", "NoHands" }), "version 3's start board has none of them");
+            Assert.That(onlyHere, Is.EquivalentTo(new[] { "NoFloor" }), "version 3's start board does not know the floor");
         }
 
         [Test]

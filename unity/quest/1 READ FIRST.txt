@@ -12,7 +12,7 @@ BEFORE ANYTHING ELSE: FLASHING LIGHT
 
 WHAT THIS IS
 - The same game as "HV Safety Trainer VR", made with another engine: Unity instead of Godot. Controls, stations and texts are the same.
-- Both apps can be in the headset at the same time. This one is called "HV Safety Trainer VR (Unity)".
+- Both apps can be in the headset at the same time. This one is called "HV Safety Trainer VR (Unity)", the other one "HV Safety Trainer VR". If you have started one and are not sure which: the version at the bottom of the start board is 4.1.0 in this one and 3.1.0 in the other.
 - We would like to know which of the two you like better: see "3 Check sheet Quest 3".
 
 IN SHORT
@@ -23,6 +23,11 @@ IN SHORT
 4. After you press Start the run loads, and the view may freeze for a moment. Stand still until the picture moves with your head again.
 5. To stop: Menu button, Quit, or Quit on the start board. If nothing reacts: the Meta button on the right controller, and close the app there. You can take the headset off at any time; the run waits.
 Nobody knows yet how fast the app runs in a headset. If the picture judders, choose "Graphics: low" on the start board, or stop.
+
+WHAT IS INTENDED, AND NO FAULT
+- The edge of the picture can be blurred, more so when the headset has much to do. Turn your head to what you want to read. If a text stays hard to read when you look straight at it, tell us.
+- Both controllers vibrate in an accident, and shortly for tools, warnings and mistakes. To switch it off, untick "Controllers vibrate for tools, warnings, mistakes and accidents" on the start board or in the pause (scroll down with the right stick).
+- "Pick up both controllers." on the start board also appears when only one controller is asleep or out of the headset's sight, for example behind your back. Hold both in front of you, and it goes away.
 
 WHAT IS IN THE ZIP FILE
   1 READ FIRST.txt

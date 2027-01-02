@@ -80,7 +80,7 @@ namespace HvGame.Game
             private float _yaw, _pitch; // where the head looks, in the scene, degrees
             private Vector3? _at; // what the right hand points at, in the scene; null: where the head looks
             private Vector2 _body; // where the person stands in the play space
-            private bool _walks, _turned, _draws;
+            private bool _walks, _turned, _draws, _asleep;
             private Camera? _masked; // the camera whose own layers are in _mask
             private int _mask;
 
@@ -124,6 +124,10 @@ namespace HvGame.Game
                 var head = new Vector3(_body.x, EyeHeightM, _body.y);
                 _devices.Head = new Pose(head, look);
                 _devices.Hold(_at is { } at ? room.transform.InverseTransformPoint(at) : head + look * Vector3.forward * 2);
+                if (_asleep)
+                {
+                    (_devices.Left, _devices.Right) = (null, null);
+                }
                 HeadsetRun.Say();
                 room.Follow();
             }
@@ -253,6 +257,14 @@ namespace HvGame.Game
                 }
                 await Settle();
                 await Draw(name);
+                if (name == "01-start" && !Device) // the board asks for controllers that sleep
+                {
+                    _asleep = true;
+                    await Frames(12); // the panels are drawn in one of four frames
+                    await Draw("01-start-no-hands");
+                    _asleep = false;
+                    await Frames(4);
+                }
                 (_yaw, _pitch, _turned) = looked;
                 _devices.LeftM = 0.2f;
                 if (name == "02-walk" && CameraPicture.CanDraw && FindAnyObjectByType<GroundShadow>() is { } shadow && shadow != null)
@@ -316,6 +328,10 @@ namespace HvGame.Game
 
             private async Task Settle()
             {
+                while (Rig is { } rig ? !rig.Opened : FindAnyObjectByType<XrLobby>() is { } lobby && lobby != null && !lobby.Opened)
+                {
+                    await Frames(1); // it opens after some seconds in any case (XrOpening)
+                }
                 for (var i = 0; i < 90 && (i < 3 || Rig?.Screen is { Settled: false }); i++) // the boards glide
                 {
                     await Frames(1);
@@ -544,13 +560,18 @@ namespace HvGame.Game
                 head.ResetAspect();
                 CameraPicture.Free(one);
                 var pixels = all.GetPixels32();
-                var look = PictureLook.Of(all.width, all.height, eyes.Count, (x, y) => (pixels[y * size * eyes.Count + x].r, pixels[y * size * eyes.Count + x].g, pixels[y * size * eyes.Count + x].b));
+                (byte R, byte G, byte B) Colour(int x, int y)
+                {
+                    var c = pixels[y * size * eyes.Count + x];
+                    return (c.r, c.g, c.b);
+                }
+                var (look, unready) = (PictureLook.Of(all.width, all.height, eyes.Count, Colour), PictureLook.Unready(all.width, all.height, Colour));
                 var problem = CameraPicture.Save(all, Path.Combine(_play._folder, name));
                 problem = drawn ? problem : "the renderer cannot draw into a picture";
                 if (problem == null)
                 {
                     Debug.Log($"[Play] picture {name}");
-                    Debug.Log(FormattableString.Invariant($"[Play] look {name}: {eyes.Count} eyes, {look.Colours} colours, most common {look.Most:0.0} %, the eyes differ in {look.Differ:0.0} %"));
+                    Debug.Log(FormattableString.Invariant($"[Play] look {name}: {eyes.Count} eyes, {look.Colours} colours, most common {look.Most:0.0} %, the eyes differ in {look.Differ:0.0} %, {unready:0.0} % not ready"));
                 }
                 return problem;
             }

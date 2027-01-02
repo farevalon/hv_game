@@ -6,6 +6,49 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567, T-569 to T-571) ([#124](https://github.com/farevalon/hv_game/pull/124))
+
+#### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566, T-570)
+
+Still **never tried on a headset**.
+
+- The picture is less sharp at the edge of the view while the graphics chip has too much to do, as in Godot's app. Until now Unity left that off.
+- Every rule of comfort has a test that plays the app's own scene: nothing but the player moves the view, at most three pulses a second over the whole view, jumps happen in the dark, accidents are felt in both hands, the head's height never counts, and a jump into a live working zone is an electrocution.
+- **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump, so that there are never more than three flashes a second. The desktop game stays as it is.
+- After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there; so does the left hand's board when the arc ends (T-566).
+- Each scene begins in the dark in the headset and opens when it is finished, after 3 seconds at most (T-570).
+- In the Editor's test the first picture of a thunderstorm had a wrong light. The built game had none in 12 starts with software renderers, and the test now measures only pictures that are right (T-571).
+- The pictures of each run also show the start board while the controllers sleep.
+- The tone curve inside the graphics chip waits for the first try on a headset (T-561): only there one sees whether it works.
+- In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.
+- A list that just fits below its field can no longer change between below and above without end. This was found by calculation, not seen in the game.
+- GitHub now also plays two whole desktop games in a window of 1920 × 1080, opens the lists of the start and pause screens there, and fails if a panel finds no place to rest.
+
+#### Godot: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567)
+
+In the VR app only; the desktop game is unchanged:
+
+- The start board begins with a warning: "Flashing light: do not play if it has ever made you unwell or you have ever had a seizure." It stays in sight while the board scrolls.
+- While the headset does not see both controllers, the start board says "Pick up both controllers."
+- While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
+- In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
+- After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head. The board at the left hand is back in its place at once after a teleport.
+- Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
+
+#### All games: they say which version they are (T-549)
+
+- The start screen of both desktop games shows the version, small, beside the buttons: "Version 4.0.1". The log's first lines name it too. This comes with the next frozen versions; the frozen builds stay as they are.
+- The start boards of both headset apps also name the test build and its code: "Version 4.1.0, test build 1 (1a2b3c4)". So whoever tries an app can say which one it was. The check sheet of the Unity app asks for it.
+- The number stands in one place for each game, and GitHub's check of each app fails if the package has another one.
+
+#### One zip file for the person who tries a headset app (T-569)
+
+- The texts for the tester of Godot's app are in the repository now, as Unity's are: read first with the warning about flashing light, install from Windows, check sheet. They are for test build 5, ask which version the start board shows, and lie beside every package that GitHub builds.
+- The texts of both apps say that the two can be in the headset at the same time and how to tell them apart: by name, and by the version on the start board.
+- A script packs package, texts and licences into one zip file. It refuses a package of another app, version or commit, so that the sheet and the app always belong together.
+
+**Claude Code usage:** 1 session, 315,541,523 tokens (3,208 in / 1,347,772 out / 18,943,358 cache write / 295,247,185 cache read), API-equivalent cost $184.14 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2027-01-02, read at 14:30, subagents included, **with all other work on the project in that time, and with the hours before 07:35 that #123 counts too**; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 
 Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no download yet.

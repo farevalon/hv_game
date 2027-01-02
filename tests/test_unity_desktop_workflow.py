@@ -27,7 +27,7 @@ def flow() -> dict:
 
 @pytest.fixture(scope="module")
 def steps(flow) -> list[dict]:
-    assert list(flow["jobs"]) == ["unity-desktop", "unity-smoke-windows", "unity-headset-pictures"]
+    assert set(flow["jobs"]) == {"unity-desktop", "unity-smoke-windows", "unity-window-linux", "unity-headset-pictures"}
     return flow["jobs"]["unity-desktop"]["steps"]
 
 
@@ -129,6 +129,19 @@ def test_the_linux_player_plays_every_case_to_its_report(steps):
     assert {emergency.id for _, emergency in drawn} == {emergency.id for emergency in pool.emergencies}
     limit = int(re.search(r"^DEFAULT_PLAY_TIMEOUT_S = (\d+)", (ROOT / "scripts/unity.py").read_text("utf-8"), re.M)[1])
     assert len(plays) * limit < steps[at]["timeout-minutes"] * 60 <= 25 * 60  # a run that hangs is named, not cut off
+
+
+def test_the_linux_player_is_played_in_a_window_at_full_hd(flow):
+    # T-557, T-560: only a window lays the panels out at a fractional scale, where a panel can fail to come to rest.
+    job = flow["jobs"]["unity-window-linux"]
+    assert job["needs"] == "unity-desktop" and "secrets." not in str(job)
+    run = next(step["run"] for step in job["steps"] if "scripts/unity.py playthrough" in step.get("run", ""))
+    assert "-screen 0 1920x1080x24" in run and "--window 1920x1080" in run
+    assert {play["weather"] for play in job["strategy"]["matrix"]["include"]} <= {
+        w.id for w in load_pool(POOL_PATH).weather
+    }
+    limit = re.search(r"^DEFAULT_WINDOW_TIMEOUT_S = (\d+)", (ROOT / "scripts/unity.py").read_text("utf-8"), re.M)[1]
+    assert int(limit) < job["timeout-minutes"] * 60  # a run that hangs is named, not cut off
 
 
 def test_every_station_is_shown_as_in_the_headset(flow, steps):

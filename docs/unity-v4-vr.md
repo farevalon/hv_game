@@ -15,7 +15,7 @@ The game shows flashing light: an electric arc after an accident, and lightning 
 - Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
 - Read [Meta's own warnings](https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/) for the headset.
 
-The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds, with the steps for installing and a check sheet, which also asks for a comparison with Godot's app. Their source is `unity/quest/`, and they go into the zip for the tester.
+The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds, with the steps for installing and a check sheet, which also asks for a comparison with Godot's app. Their source is `unity/quest/`, and [a script puts them into the zip for the tester](godot-v3-vr.md#the-zip-file-for-the-tester-t-569).
 
 ## Packages
 
@@ -55,6 +55,8 @@ the headset. The committed manifest, its lock file, `ProjectSettings/` and the q
 | Key | Unity's debug key, which it makes new in each job: no secret. A new build is installed after removing the old one, as with Godot's | known from Godot's app |
 | Time | WebGL, also IL2CPP, takes 6 to 8 minutes with a warm cache. Android without a cache: 23 minutes for the build, 25 for the job (the first one, 2027-01-01); the app has 70 MB | measured |
 
+**Version.** The number of the version and of the next test build stand once, as `VERSION` in `scripts/unity_quest.py`. `unity_quest.py stamp` writes it with the commit into the job's checkout, so that the start board, the log and the headset's settings say the same: "Version 4.1.0, test build 1 (1a2b3c4)". Raise it when a test build is added to `builds/`; a test reminds of it, and of the texts in `unity/quest/` (T-549). Hand out only packages from a push or a manual run on `main`: in the run of a pull request the commit shown is GitHub's temporary merge commit, which nobody finds later.
+
 `scripts/unity_quest.py check-apk` fails the job unless the package has only arm64 libraries, among them the OpenXR loader and Unity's OpenXR part; the pool and `scene.json` equal to this checkout's; a manifest with our package name, the
 start category that [Meta asks for][manifest] (`com.oculus.intent.category.VR`) and **only the Quest 3** as device; no permission that we did not ask for (internet is taken out; the OpenXR loader brings two of its own, which let it ask the headset for its runtime and ask the player nothing); no mock headset; a valid signature; and at most
 250 MB, as Godot's. Unity's package would write the Quest 3 under its old name `eureka`; the build writes Meta's own, `quest3`.
@@ -84,24 +86,56 @@ The script's head, hands and buttons go through the Input System as devices of t
 
 Godot's values: 72 pictures a second, up to 2016 x 2112 pixels for each eye, 4 samples at edges, medium quality with the sun's shadows drawn once, *Reduce flashing* on, no shimmering air.
 
-**The colours need care.** The desktop game sends the finished picture through a curve (`SceneCurve`), and a second pass over the picture is expensive on the Quest and costs foveation. Unity's answer is
+**The colours need care.** The desktop game sends the finished picture through a curve (`SceneCurve`). The headset's app does the same for now: one more pass over the picture, which costs graphics time. Unity's answer is
 [on-tile post-processing][ontile]: the curve is applied inside the chip before the picture leaves it. Its source for 6000.7 takes our kind of curve (`ColorLookup`) and 4 samples. Whether it stays on the chip with our picture format
-shows on the headset only; the colours themselves are compared with the desktop's pictures. If it fails, the curve goes into the surfaces' shaders, which is more work.
+shows on the headset only, and set up wrongly it can leave the picture black, so it is not switched on before the first try: T-561, and only if the graphics chip is too slow. If it fails, the curve goes into the surfaces' shaders, which is more work.
+
+**Less sharp at the edge of the view** (foveation), as in Godot's app: up to the strongest level, and only while the graphics chip needs it. Unity begins without any, so `XrDisplay` sets the level when the headset's display starts and writes it to
+the log (`[Display] foveation`). **Pictures a second:** the OpenXR package cannot ask for a rate, so the headset's own setting counts; the log names it and how many pictures came late (`[Speed]`).
+
+**What proves the foveation:** not the line `[Display] foveation`. It only repeats what the app asked for and what Unity believes that the headset can do. The proof is `Fov` in the headset's own lines `VrApi`, one a second ([meaning][logcat]), together with `App`, the graphics chip's time for one picture:
+
+| In the log | Meaning |
+|---|---|
+| `Fov` above 0 in some lines | the headset took it. It may rise and fall, as the headset sets the level itself up to ours |
+| `Fov=0` in all lines, `App` well below 13.9 ms | nothing is shown either way: the chip did not need it. Play a stretch with graphics *High* in rain or ash and look again |
+| `Fov=0` in all lines, `App` near or above 13.9 ms, or `Stale` above 0 for many seconds | the headset did not take it: a fault of the app, which gets a card |
+
+The tester needs none of this: the log that `2 Install from Windows.txt` describes holds the lines, and whoever gets it runs `grep -o 'Fov=[0-9A-Z]*' quest-unity.log | sort | uniq -c`.
 
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
 them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. The sun's shadows are one picture on the ground, drawn once at the start, as in Godot's app (`GroundShadow`): one draw call in each view, and the log says how many the picture took (`[Scene] shadows on the ground`).
 
-Counted on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
+Measured on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
 
 | Run | Worst view, draw calls | Triangles in the world, at most |
 |---|---|---|
-| Seed 1, normal weather | 273 | 93,000 |
-| Seed 2, snow | 298 | 128,000 |
-| Seed 28, normal weather, thermographic camera in hand | 302 | 136,000 |
-| Seed 42, ash | 333 | 164,000 |
+| Seed 1, normal weather | 274 | 93,000 |
+| Seed 2, snow | 302 | 128,000 |
+| Seed 28, normal weather, thermographic camera in hand | 301 | 136,000 |
+| Seed 42, ash | 334 | 164,000 |
 | The shadows on the ground, once | about 100 | - |
 
-Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The table holds our own count of the visible parts, the 4 calls that the renderer adds in every view, and the boards' picture once. The jobs of that day printed up to 372: they took the renderer's figure from two frames, and when the boards' picture, which is drawn in one of four frames, fell into the first of them, it was counted twice. Now four frames are compared with four (`HeadsetPlaythrough.Drawn`). Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The boards' picture is drawn in one of four frames, so the count compares four frames with four (`HeadsetPlaythrough.Drawn`). Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+
+## Comfort: each rule has a test
+
+The rules are those of the [guidelines](desktop-guidelines.md), "Only in VR". The tests play the app's own scene in the Editor on GitHub, with a stand-in for the headset (`XrComfortTests` unless named otherwise); how it feels, only a person can say.
+
+| Rule | Test |
+|---|---|
+| Only the player moves the view; a turn has dark edges, a jump, the ladder and the way back after an accident happen in the dark | `ATurnHasDarkEdges...`, `AnElectrocution...`, `BurningClothes...`, `EveryWeather...` |
+| At most 3 pulses a second over everything that covers the view | `TheViewPulsesAtMostThreeTimesASecond`: turning and jumping without a stop, with an electrocution in the middle |
+| Every lightning is one full pulse of the three, however bright it is, from its first light until one second after its last. A new one begins only if a pulse is left beside it for a jump; until then it waits, and the storm's thunder with it. The one slow fade with *Reduce flashing* counts the same way (T-565) | `XrFlashTests`: jumps, turns, mistakes, heat and accidents at every moment of a lightning that brightens the view to full white, at most six opposite changes in any second ([WCAG 2.3.1][wcag]); `ALightningWaits...`; `ALightningCounts...` measures the finished picture and writes it to the log |
+| After a jump, a turning step, an accident or a ladder the message and the prompt stand at their new place at once, in the dark; only a turn of the head lets them glide (T-566) | `XrFollowTests`, `TheMessageStandsAtItsNewPlaceAtOnce` |
+| The first pictures of every scene are black until the head has a pose and the finished scene, with the painted sky, volcano and plants, was drawn for 8 frames, 3 seconds at most; the start board stays visible before the black. With the fade it is one pulse (T-570). A picture on GitHub with more than 1.5 % of pure red, cyan or magenta fails: that is a surface which was not ready. Only in the Editor's tests the first picture drawn of a thunderstorm had such a wrong light; the built game had none in 12 starts, every frame from the first on with the black off (T-571). Tried with software renderers (OpenGL, Direct3D), not with the headset's Vulkan | `XrOpeningTests`, `ASceneBeginsInTheDarkAndAlwaysOpens`, `WhatWasNotReadyIsFound`, `check_looks` |
+| *Reduce flashing*, dark edges and medium quality from the start; the shadows are drawn once | `AHeadsetBeginsGently` (`XrParityTests`), `TheSunDrawsItsShadowsOnTheGroundOnce` (`XrSceneTests`) |
+| No shimmering air | `EveryWeatherIsThereAndLeavesTheView` |
+| A jump into a live working zone is an electrocution, and the ring does not warn | `AJumpIntoALiveWorkingZoneIsAnElectrocution` |
+| The head's height never counts | `TheHeightOfTheHeadNeverCounts` |
+| Texts of about one degree or more, with the controllers' buttons | `XrPanelTests` |
+| A head away from the body sees dark and its hand reaches nothing; who takes the headset off gets the pause | `AHeadThroughTheFence...`, `TakingTheHeadsetOff...` |
+| An accident is felt in both hands; switched off, nothing is | `AnElectrocution...`, `WithoutVibration...` |
 
 ## What the desktop and the headset share
 
@@ -135,14 +169,14 @@ Each step is one commit or more on `feature/unity-vr`, and each ends with someth
 | 4 | T-550, T-551 | the rig: head, hands, controllers; walk, snap turn, teleport, aim, climb | L | a whole run played by the stand-in, by the hands alone |
 | 5 | T-552 | boards at the hands and in the room, pointer, messages, start, questions, summary, SCADA, controller names | L | every dialog opened, read and closed by the controllers; letters about one degree |
 | 6 | T-553 | comfort, accidents, tools, sleeves, vibration, sounds at the head, heat picture, weather | L | the rules of the guidelines, each with a test |
-| 7 | T-553 | quality levels, on-tile curve, foveation, draw calls | M | at most 400 draw calls from every approach and on a grid |
+| 7 | T-553 | quality levels, foveation, draw calls (the on-tile curve is T-561, after the first try) | M | at most 400 draw calls from every approach and on a grid |
 | 8 | T-553 | pictures of every station looked at, install guide, zip for the tester | S | the package can be handed over |
 
 Step 1 comes first because most of what can stop the whole plan is in it. Steps 2 and 3 can run side by side with it while GitHub builds.
 
 ## Risks
 
-- **On-tile curve, foveation, 72 pictures a second:** only the headset shows them. Until then everything heavy has a switch that the settings can turn off.
+- **On-tile curve, foveation, 72 pictures a second:** only the headset shows them. Until then everything heavy has a switch that the settings can turn off, except the foveation, which has none yet (T-564).
 - **Mock HMD is experimental** and draws for Direct3D, not for the Quest's Vulkan (multiview). That both eyes are complete there does not prove it here, but the shaders use the same macros for both.
 - **Godot's first try finds something big** (scale, comfort, controls). The pure parts make values cheap to change; a new way of moving would cost steps 4 and 5.
 - **Unity version:** the package is the one Unity names for our Editor. No newer Editor during 4.1.
@@ -150,4 +184,6 @@ Step 1 comes first because most of what can stop the whole plan is in it. Steps 
 [p-openxr]: https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/packages-all/pack-safe/com-unity-xr-openxr
 [l-openxr]: https://docs.unity3d.com/Packages/com.unity.xr.openxr@1.19/license/LICENSE.html
 [manifest]: https://developers.meta.com/horizon/resources/publish-mobile-manifest/
+[logcat]: https://developers.meta.com/horizon/documentation/native/android/ts-logcat-stats/
+[wcag]: https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html
 [ontile]: https://docs.unity.com/en-us/engine/6000.7/manual/post-processing-and-full-screen-effects/urp/on-tile-post-processing

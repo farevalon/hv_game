@@ -428,6 +428,7 @@ namespace HvGame.Game
                 return;
             }
             var goes = !_stormHeld && (phase != "near" || !flow.BlocksPlay || _stormShown != null);
+            busy |= storm.Light <= 0 && GameRunner.Current?.Rig?.SkyWaits == true; // never one that is lit: it would hold itself
             storm.Tick(goes ? dt : 0, phase, reduced, busy);
             if (_audio != null)
             {

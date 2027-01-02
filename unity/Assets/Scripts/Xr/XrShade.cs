@@ -55,6 +55,9 @@ namespace HvGame.Game
             material.SetColor(Glow, _glow);
         }
 
+        /// <summary>Black, before anything has been counted: for the first picture of a scene (<see cref="XrOpening"/>).</summary>
+        public void Close() => Show(new XrCover(1, XrComfort.OpenDeg, 0, 0), Color.clear);
+
         // Half a metre: well behind the near plane and before everything else in the order of drawing.
         private static Mesh Ball()
         {

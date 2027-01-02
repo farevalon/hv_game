@@ -85,6 +85,7 @@ namespace HvGame.Tests
             yield return Until(() => GameRunner.Current.Running, "the run does not begin");
             yield return Frames(HeadTrack.SettleFrames + 2);
             _rig = (XrRig)GameRunner.Current.Rig;
+            yield return Until(() => _rig.Opened && _rig.Shade.Cover.Dark < 0.001, "the first black of the scene is over");
             _ui = GameRunner.Current.Panels.Panels.OfType<DesktopUi>().Single();
         }
 

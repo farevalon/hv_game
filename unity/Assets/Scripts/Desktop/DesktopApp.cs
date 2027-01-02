@@ -58,6 +58,10 @@ namespace HvGame.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Create()
         {
+            if (Headset.WholeGame)
+            {
+                Debug.Log($"[Boot] {StartModel.VersionLine(Application.version)}");
+            }
             if (!IsDesktop)
             {
                 return;

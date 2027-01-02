@@ -8,6 +8,7 @@ using Godot;
 using HvGame.Player;
 using HvGame.Rules;
 using HvGame.Run;
+using HvGame.RuntimeTests;
 using HvGame.Ui;
 using HvGame.World;
 using HvGame.Xr;
@@ -18,7 +19,7 @@ namespace HvGame.Simulated
     /// The pictures of every station (T-525): <c>--tour=stations</c>. The play-through's bot (<see cref="PlaythroughBot"/>) plays the run with the
     /// rules' own calls and without drawing. In front of each station and at each step that needs a hand, the simulated headset
     /// stands where the bot's feet are and takes the view: from the approach, then once with every tool, the right hand pointing at the
-    /// step's target; of two stations also the summary, and once both sleeves from above. Every such step also asks whether the hand's ray finds the target from the working spot.
+    /// step's target; of two stations also the summary, once both sleeves from above, and the kiosk's screen with the hand on it while the alarm is said. Every such step also asks whether the hand's ray finds the target from the working spot.
     /// <c>--tour=weather</c> stops after the first station's pictures, in a thunderstorm after those of the storm.
     /// "Reduce flashing" is on.
     /// </summary>
@@ -30,7 +31,7 @@ namespace HvGame.Simulated
         /// <summary>Stations whose summary is kept (T-536): C10's has the longest texts and the longest last step, C02's says that the earths stay on.</summary>
         private static readonly string[] Summaries = { "C02", "C10" };
 
-        /// <summary>After this station the arc suit is still worn: then the ends of both sleeves are kept (T-534).</summary>
+        /// <summary>After this station the arc suit is still worn: then the ends of both sleeves are kept (T-534), and of the bare forearms with every glove (T-555).</summary>
         private const string Sleeved = "C02";
 
         /// <summary>The tour has all its pictures.</summary>
@@ -79,7 +80,28 @@ namespace HvGame.Simulated
             await Keep(name);
         }
 
-        /// <summary>Both hands held low, seen along the arms from above, without the boards: the ends of the sleeves at the elbow (T-534).</summary>
+        /// <summary>The hand points at the kiosk's screen, just where the alarm's message stood: that makes room (T-559).</summary>
+        private async Task KeepAlarm()
+        {
+            var messages = Flow.Messages;
+            var alarm = messages.Log.FirstOrDefault(m => m.Kind == "danger") ?? throw new SimulationFailed("no alarm was said");
+            var again = messages.Add(alarm.Text, alarm.Kind, 600, alarm.Station); // it may be over by now: this driver is slow
+            _rightAt = RightAt;
+            var slot = _main.World!.Run.RouteStations[Flow.Game.CaseIndex]!.Slot;
+            await Stand(new Vector3((float)slot.X, 1.2f, (float)slot.Z), point: false); // the picture of the approach
+            await Settle();
+            var kiosk = _main.World.FindChildren("*", "", true, false).OfType<AimArea>().First(a => a.Screen);
+            _point = BoardCovers.BehindTheMessage(Rig.Screen!, kiosk, Rig.Camera.GlobalPosition);
+            Require(await Until(() => Rig.AimedScreen), "the hand does not find the kiosk's screen");
+            await Keep("scada-aimed");
+            messages.Drop(m => m == again);
+            _point = null;
+        }
+
+        /// <summary>
+        /// Both hands held low, seen along the arms from above, without the boards: the ends of the sleeves at the elbow (T-534). Then the
+        /// hands alone take off the suit, and the gloves change; the game's equipment stays.
+        /// </summary>
         private async Task KeepSleeves()
         {
             Require(Flow.Game.Equipped.Contains("arc_suit"), "no arc suit is worn for the picture of the sleeves");
@@ -90,13 +112,29 @@ namespace HvGame.Simulated
             await Frames(10);
             await Settle();
             PictureSize(small: false);
-            await Frames(3);
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            Save("sleeves", false);
+            await Look("sleeves");
+            var (left, right) = (Rig.Hands.Left, Rig.Hands.Right);
+            var worn = right.Look!;
+            WorkerLook Work(WorkerGloves gloves) => worn with { Suit = WorkerSuit.Work, Gloves = gloves };
+            left.Dress(Work(WorkerGloves.Bare));
+            right.Dress(Work(WorkerGloves.Insulating));
+            await Look("forearms");
+            left.Dress(Work(WorkerGloves.Leather));
+            right.Dress(Work(WorkerGloves.Bare));
+            await Look("forearms-leather");
+            left.Dress(worn);
+            right.Dress(worn);
             PictureSize(small: true);
             boards.ForEach(b => b.Board.Layers = b.Layers);
             (_leftAt, _rightAt, _both, _look) = (LeftAt, RightAt, null, null);
             await Frames(5);
+
+            async Task Look(string name)
+            {
+                await Frames(3);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                Save(name, false);
+            }
         }
 
         /// <summary>The head over the feet, looking at <paramref name="goal"/>, after the short fade.</summary>
@@ -280,6 +318,9 @@ namespace HvGame.Simulated
                 _busy = true;
                 switch (name)
                 {
+                    case "05-emergency":
+                        await run.KeepAlarm();
+                        break;
                     case "06-scada":
                     case "11-in-the-van":
                         await run.KeepBoard(name[3..]);

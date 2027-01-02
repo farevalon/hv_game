@@ -166,10 +166,12 @@ namespace HvGame.Ui
         }
 
         /// <summary>A quiet line in the footer: how to go on.</summary>
-        protected void InFooter(string text)
+        protected Label InFooter(string text)
         {
             Footer.Visible = true;
-            Footer.AddChild(UiTheme.Label(text, UiTheme.FontSmall, "text-muted", false));
+            var label = UiTheme.Label(text, UiTheme.FontSmall, "text-muted", false);
+            Footer.AddChild(label);
+            return label;
         }
 
         /// <summary>The buttons of the footer.</summary>
@@ -247,6 +249,9 @@ namespace HvGame.Ui
         /// <summary>Quit was pressed.</summary>
         public event Action? Quit;
 
+        /// <summary>The version of the game, from the project's settings; for the headset <c>scripts/godot_quest.py</c> writes them (T-549).</summary>
+        public static string Version => StartModel.VersionLine(ProjectSettings.GetSetting("application/config/version").AsString());
+
         /// <summary>A large card: stations and options fit beside the controls at 1280 x 720.</summary>
         public StartScreen() : base(0.86f, 0.97f) { }
 
@@ -259,6 +264,19 @@ namespace HvGame.Ui
         /// <summary>The seed field.</summary>
         public LineEdit Seed { get; private set; } = null!;
 
+        private Label? _noHands;
+        private bool _bothHands = true;
+
+        /// <summary>A headset tells whether it sees both controllers; while not, the board says what to do.</summary>
+        public void ShowHands(bool both)
+        {
+            _bothHands = both;
+            if (_noHands != null)
+            {
+                _noHands.Visible = !both;
+            }
+        }
+
         /// <summary>The seed in the field, also if it was typed but not applied; null if it is none.</summary>
         public long? TypedSeed => StartModel.ParseSeed(Seed.Text);
 
@@ -266,7 +284,18 @@ namespace HvGame.Ui
         public void Show(StartModel model, UserSettings settings, XrSettings? comfort = null)
         {
             Clear();
-            Title(StartModel.Title, UiTheme.FontTitle);
+            _noHands = null;
+            if (comfort == null)
+            {
+                Title(StartModel.Title, UiTheme.FontTitle);
+            }
+            else // what must be read stays in sight while the board scrolls
+            {
+                InHeader(UiTheme.Bold(UiTheme.Label(StartModel.Title, UiTheme.FontTitle)));
+                InHeader(UiTheme.Bold(UiTheme.Label(HeadsetText.FlashingLight)));
+                InHeader(_noHands = UiTheme.Bold(UiTheme.Label(HeadsetText.NoHands, UiTheme.FontRead)));
+                _noHands.Visible = !_bothHands;
+            }
             Line(Wording.Of(StartModel.Intro));
             // The stations with the options and the controls side by side, or one above the other in a narrow card.
             var columns = new HFlowContainer { Name = "Columns" };
@@ -364,6 +393,7 @@ namespace HvGame.Ui
             var quit = UiTheme.Button("Quit");
             quit.Pressed += () => Quit?.Invoke();
             Actions(Start, quit);
+            InFooter(Version).VerticalAlignment = VerticalAlignment.Center; // never scrolls away
             Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             UiTheme.FocusSoon(Start);

@@ -38,6 +38,12 @@ namespace HvGame.Game
         public static double PictureScale(QualityLevel level) => level == QualityLevel.Low ? 1 : 1.2;
 
         /// <summary>
+        /// How much less sharp the picture may be at the edge of the view, 0 to 1. The headset takes less while its graphics chip has time
+        /// (dynamic foveation). 1 is version 3's <c>foveation_level=3</c>; the OpenXR package begins with 0, which is none.
+        /// </summary>
+        public const float Foveation = 1;
+
+        /// <summary>
         /// The sun's live shadows, only on high. They draw every surface twice. In version 3 they also need a pass over the
         /// finished picture, which loses the foveation there; URP needs none for them, so here they may prove affordable on medium: measure before changing it.
         /// </summary>

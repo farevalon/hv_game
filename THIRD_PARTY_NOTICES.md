@@ -58,7 +58,9 @@ Python packages for the tools and the version 1.1 server are fetched from PyPI (
 | Godot 4.8, © Godot Engine contributors, Juan Linietsky, Ariel Manzur | version 3 (`builds/v3.*` and CI artifacts) | [MIT](https://github.com/godotengine/godot/blob/master/LICENSE.txt); parts of others: Godot's [COPYRIGHT.txt](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt) |
 | .NET runtime, © .NET Foundation and contributors | version 3 | [MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) |
 | [Godot OpenXR vendors plugin](https://github.com/GodotVR/godot_openxr_vendors), © Godot XR contributors | version 3.1 (VR app, CI artifacts, `builds/v3.1.0-test1/` and `builds/v3.1.0-test4/`) | [MIT](https://github.com/GodotVR/godot_openxr_vendors/blob/master/LICENSE) |
-| [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK), © The Khronos Group Inc. | version 3.1 (VR app) | [Apache-2.0](https://github.com/KhronosGroup/OpenXR-SDK/blob/main/LICENSE) |
+| [OpenXR loader](https://github.com/KhronosGroup/OpenXR-SDK), © The Khronos Group Inc. | versions 3.1 and 4.1 (VR apps) | [Apache-2.0](https://github.com/KhronosGroup/OpenXR-SDK/blob/main/LICENSE) |
+| [AndroidX](https://github.com/androidx/androidx), [Kotlin](https://github.com/JetBrains/kotlin), [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines) | versions 3.1 and 4.1 (VR apps), brought by the engines | Apache-2.0 (read on 2027-01-02) |
+| [libc++](https://github.com/llvm/llvm-project/tree/main/libcxx) (`libc++_shared.so`), © the LLVM Project's contributors | versions 3.1 and 4.1 (VR apps), from the Android NDK | [Apache-2.0 with LLVM Exceptions](godot/quest/licences/libcxx-LICENSE.txt) (read on 2027-01-02) |
 
 The versions made with Unity: *HV Safety Trainer was made with Unity®. Unity is a trademark or registered trademark of Unity Technologies.
 Copyright © 2005-2026 Unity Technologies. All rights reserved.*

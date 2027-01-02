@@ -285,6 +285,9 @@ namespace HvGame.Ui
         /// </summary>
         public StormShow? Storm { get; private set; }
 
+        /// <summary>No lightning may begin now, as the headset's view has pulsed enough (T-563); null on the desktop, where no jump or turn darkens the view.</summary>
+        public Func<bool>? SkyWaits { get; set; }
+
         /// <summary>True while the kiosk's lamp blinks: only then a violation flash waits for it.</summary>
         public Func<bool>? AlarmRuns { get; set; }
 
@@ -300,6 +303,9 @@ namespace HvGame.Ui
             _scada.Reword();
             _scada.Enlarge(XrBoards.ScadaText);
         }
+
+        /// <summary>The headset sees both controllers, or not: the start board says so.</summary>
+        public void ShowHands(bool both) => _start.ShowHands(both);
 
         private string? _stormShown;
 
@@ -357,7 +363,9 @@ namespace HvGame.Ui
             {
                 // In the van the question is open and the storm moves away; else a dialog stops it like the rest of the play.
                 var goes = phase != "near" || !flow.BlocksPlay || _stormShown != null;
-                storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm));
+                var waits = StormShow.Waits(violated, heat, frame.Elapsed >= 0 || game.Dying, alarm)
+                    || storm.Light <= 0 && SkyWaits?.Invoke() == true; // never one that is lit: it would hold itself
+                storm.Tick(goes ? delta : 0, phase, Settings.ReduceFlash, waits);
                 Audio.Storm(storm, flow.WeatherHushed || phase == "near" && flow.BlocksPlay, delta);
             }
             Audio.Ash(game.Weather?.Id == World.WeatherLook.AshId && !flow.WeatherHushed, !game.WeatherStopped, delta);
