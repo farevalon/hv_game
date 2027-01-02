@@ -40,6 +40,9 @@ namespace HvGame.Game
 
         private readonly List<Object> _made = new List<Object>();
         private Mesh _rims = null!;
+        private GroundShadow? _ground; // in the headset
+        private Transform? _world;
+        private SceneLooks? _looks;
         private readonly Dictionary<string, Texture2D> _skies = new Dictionary<string, Texture2D>();
         private readonly Dictionary<string, Cubemap> _mirrors = new Dictionary<string, Cubemap>();
         private Material? _sky;
@@ -175,8 +178,8 @@ namespace HvGame.Game
             _camera = camera;
             camera.clearFlags = Painted ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             camera.backgroundColor = RenderSettings.fogColor;
-            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
-            Shader.SetGlobalFloat(ToneMapped, 1);
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = Headset.ColourCurve;
+            Shader.SetGlobalFloat(ToneMapped, Headset.ColourCurve ? 1 : 0);
         }
 
         /// <summary>Waits for the pictures of the sky and shows them; the game waits in <see cref="Update"/>.</summary>
@@ -376,6 +379,10 @@ namespace HvGame.Game
             var there = near > 0 ? _near! : Air;
             _sun.color = Color.Lerp(Of(Air.Sun).linear, Of(there.Sun).linear, near).gamma;
             _sun.intensity = Between(Air.SunStrength, there.SunStrength) * share;
+            if (_ground != null)
+            {
+                _ground.Strength = Between(Air.SunStrength, there.SunStrength) / Air.SunStrength;
+            }
             RenderSettings.ambientProbe = (near > 0 ? _ambient * (1 - near) + _nearAmbient * near : _ambient) * (share * (1 + AmbientLift * light));
             ShowMirror(false);
             RenderSettings.reflectionIntensity = Mathf.Min(share * (float)StormMirror.Of(near, _nearShare).Strength * (1 + MirrorLift * light), 1);
@@ -431,11 +438,34 @@ namespace HvGame.Game
             }
         }
 
+        /// <summary>Everything below <paramref name="world"/> is there: in the headset the sun draws its shadows on the ground once (<see cref="GroundShadow"/>).</summary>
+        internal void Cast(Transform world, SceneLooks looks)
+        {
+            (_world, _looks) = (world, looks);
+            Ground();
+        }
+
+        private void Ground()
+        {
+            var on = _world != null && Headset.Is && SceneQuality.Current.Shadows && Air.Shadows && XrHeadset.GroundShadow(DesktopSettings.Current.Quality);
+            if (!on && _ground != null)
+            {
+                SiteBuilder.DestroyNow(_ground.gameObject);
+                _ground = null;
+            }
+            else if (on && _ground == null)
+            {
+                _ground = GroundShadow.Of(_world!, _sun.transform, _looks!, transform);
+                Lighten();
+            }
+        }
+
         private void Follow()
         {
             if (_sun != null)
             {
-                _sun.shadows = SceneQuality.Current.Shadows && Air.Shadows ? LightShadows.Soft : LightShadows.None;
+                Ground();
+                _sun.shadows = SceneQuality.Current.Shadows && Air.Shadows && (!Headset.Is || XrHeadset.LiveShadows(DesktopSettings.Current.Quality)) ? LightShadows.Soft : LightShadows.None;
                 foreach (var air in Awaited)
                 {
                     _ = For(air);

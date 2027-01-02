@@ -63,6 +63,9 @@ namespace HvGame.Game
         /// <summary>What an emergency shows.</summary>
         public EmergencyView Emergency { get; private set; } = null!;
 
+        /// <summary>Where the extinguisher in the player's hand sprays from (<see cref="IPlayerRig.SprayFrom"/>); null, or null from it: in front of the body.</summary>
+        public System.Func<Vector3?>? SprayFrom { get; set; }
+
         /// <summary>The player whose falls are shown.</summary>
         public void Follow(PlayerView player)
         {
@@ -80,7 +83,7 @@ namespace HvGame.Game
             _fires[station]?.Done(target);
             if (burnt && !_fires[station]!.Burns && _player != null)
             {
-                var hand = (_player.TryGetComponent<WorkerView>(out var worker) ? worker.Nozzle : null)
+                var hand = SprayFrom?.Invoke()
                     ?? _player.transform.TransformPoint(new Vector3(0.2f, 1.1f, 0.3f));
                 _horn.position = hand;
                 _horn.rotation = Quaternion.LookRotation(SceneView.ToUnity(SceneAxes.Point(_run.Stations[station].TargetPoint(target))) - hand);

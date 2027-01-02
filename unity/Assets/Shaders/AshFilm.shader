@@ -68,6 +68,7 @@ Shader "HvGame/AshFilm"
 
             half4 Fragment(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 normal = normalize(input.normalWS);
                 float place = SAMPLE_TEXTURE2D(_Patches, sampler_Patches, input.positionWS.xz / 1.7).r;
                 float alpha = saturate(_Amount * smoothstep(0.42, 0.88, normal.y) * (0.92 + 0.12 * place) * step(_Low, input.positionWS.y));

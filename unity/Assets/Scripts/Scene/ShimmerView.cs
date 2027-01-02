@@ -63,7 +63,7 @@ namespace HvGame.Game
         /// <summary>Moves it on by <paramref name="dt"/> seconds before <paramref name="eye"/>.</summary>
         internal void Show(float dt, Camera? eye, bool reduced)
         {
-            var on = Shown && eye != null && _material != null && HeatShimmer.On(_air, SceneQuality.Current.Shimmer, reduced);
+            var on = Shown && eye != null && _material != null && HeatShimmer.On(_air, SceneQuality.Current.Shimmer && !Headset.Is, reduced);
             var data = on ? _eye != null && _eye.gameObject == eye!.gameObject ? _eye : eye!.GetUniversalAdditionalCameraData() : null;
             if (data != _eye)
             {

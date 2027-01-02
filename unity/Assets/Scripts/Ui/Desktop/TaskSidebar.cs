@@ -22,6 +22,7 @@ namespace HvGame.Game
         private readonly TaskRoom _room = new TaskRoom();
         private string _key = "", _route = "";
         private int _current = -1;
+        private double _place;
 
         /// <summary>The panel, empty.</summary>
         public TaskSidebar()
@@ -94,7 +95,7 @@ namespace HvGame.Game
             Dt.Show(_card, view.Now.Length > 0);
             Dt.Set(_progress, view.Alarm ? $"⚠ {view.Progress}" : view.Progress, view.Alarm ? "now--emergency" : "now--task");
             Dt.Set(_countdown, view.EmergencyClock == null ? "" : $"{view.EmergencyClock.Text}  {view.EmergencyClock.Caption}");
-            Dt.Set(_now, view.Now);
+            Dt.Set(_now, Wording.Of(view.Now));
             _help.Show(TaskHelp.Of(view));
             if (_room.See(view, flow))
             {
@@ -102,8 +103,8 @@ namespace HvGame.Game
             }
             Dt.Set(_title, view.Title);
             Dt.Set(_voltage, view.Voltage);
-            Dt.Set(_briefing, view.Briefing);
-            Dt.Set(_weather, view.Weather?.PanelText ?? "");
+            Dt.Set(_briefing, Wording.Of(view.Briefing));
+            Dt.Set(_weather, Wording.Of(view.Weather?.PanelText ?? ""));
             Dt.Set(_free, view.FreeText);
             ShowSteps(view);
             ShowRoute(view);
@@ -173,22 +174,22 @@ namespace HvGame.Game
 
         private void Follow()
         {
-            var offset = 0.0;
+            var (offset, place) = (0.0, 0.0);
             if (_current > 0 && _current < _steps.childCount) // at the first step the briefing has the place; the card shows the step
             {
                 var step = _steps[_current].layout;
                 var shown = _steps[System.Math.Min(_current + 1, _steps.childCount - 1)].layout;
                 var top = _steps.layout.y;
                 offset = TaskScroll.Offset(_view.layout.height, _body.layout.height, top + step.y, top + shown.yMax);
+                place = TaskScroll.Place(offset, _place);
             }
             if (double.IsNaN(offset)) // not laid out yet
             {
                 return;
             }
-            var place = -(float)System.Math.Ceiling(offset);
-            if (_body.style.top != place)
+            if (place != _place)
             {
-                _body.style.top = place;
+                _body.style.top = (float)(_place = place);
             }
         }
     }

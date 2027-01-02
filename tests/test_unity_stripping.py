@@ -289,6 +289,7 @@ OWN_MATERIALS = {
     "SnowFilm": "SnowFilm",
     "LandCover": "LandCover",
     "Shimmer": "Shimmer",
+    "GroundShadow": "GroundShadow",
     "Heat": "Heat",
     "HeatSeeThrough": "HeatSeeThrough",
 }
@@ -307,7 +308,8 @@ SCENE = ASSETS / "Resources" / "Scene"
 def test_scene_materials_have_their_keywords() -> None:
     folder = ASSETS / "Scripts" / "Scene"
     code = "".join(
-        (folder / f"{n}.cs").read_text(encoding="utf-8") for n in ("SceneLooks", "SceneSurfaces", "SceneAtmosphere")
+        (folder / f"{n}.cs").read_text(encoding="utf-8")
+        for n in ("SceneLooks", "SceneSurfaces", "SceneAtmosphere", "GroundShadow")
     )
     both = SCENE_MATERIALS | LIT_MATERIALS
     assert (
@@ -419,6 +421,28 @@ def test_own_shaders_are_assets_with_materials() -> None:
         and _float(letters, "_DstBlend") == 10
         and "m_CustomRenderQueue: 3000" in letters
     )
+
+
+PER_EYE = (
+    r"GetWorldSpace|GetCameraPositionWS|TransformWorldTo|SampleScene|GetNormalizedScreenSpaceUV|MixFog|UNITY_MATRIX_"
+)
+
+
+def test_own_shaders_draw_for_both_eyes_in_one_pass() -> None:
+    # T-550: as the headset does it. Without the first four the right eye sees nothing of it, without the last
+    # it gets the left eye's values.
+    vertex = ("UNITY_VERTEX_INPUT_INSTANCE_ID", "UNITY_VERTEX_OUTPUT_STEREO")
+    vertex += ("UNITY_SETUP_INSTANCE_ID(", "UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(")
+    for file in sorted((ASSETS / "Shaders").glob("*.shader")):
+        if file.name == "GroundShadow.shader":  # drawn into a picture from above, which belongs to no eye
+            continue
+        text = file.read_text(encoding="utf-8")
+        missing = [macro for macro in vertex if macro not in text]
+        assert not missing, f"{file.name}: {missing}"
+        name = re.search(r"#pragma fragment (\w+)", text)[1]
+        body = text[re.search(rf"\b(half4|float4)\s+{name}\s*\(", text).start() :].split("ENDHLSL")[0]
+        if re.search(PER_EYE, body) and file.name != "Display.shader":  # MixFog there has the vertex part's fog
+            assert "UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(" in body, file.name
 
 
 def test_desktop_textures_are_version_3s_and_tiny_in_the_browser() -> None:

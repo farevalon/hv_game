@@ -33,6 +33,7 @@ namespace HvGame.Game
         private Button? _quit;
         private Label? _unbuilt;
         private DesktopStart? _desktop;
+        private XrLobby? _lobby;
 
         /// <summary>The screen's root, for tests (null until the panel is ready).</summary>
         public VisualElement? Root { get; private set; }
@@ -69,9 +70,13 @@ namespace HvGame.Game
             boot ??= GetComponent<Boot>();
             _panel = GetComponent<PanelRenderer>();
             _panel.RegisterUIReloadCallback(OnUIReload);
-            if (DesktopApp.IsDesktop)
+            if (Headset.WholeGame)
             {
                 CursorLock.Release(); // a run that ended with the pointer captured (restart, new route)
+            }
+            if (Headset.Is)
+            {
+                _lobby = XrLobby.Open(_panel);
             }
             if (boot != null)
             {
@@ -105,7 +110,8 @@ namespace HvGame.Game
             _quit = root.Q<Button>("quit");
             _unbuilt = root.Q<Label>("unbuilt");
             _quit.clicked += OnQuit;
-            _desktop = DesktopApp.IsDesktop ? DesktopStart.Over(this, _panel, root) : null;
+            _desktop = Headset.WholeGame ? DesktopStart.Over(this, _panel, root) : null;
+            _lobby?.Show(root);
             Refresh();
         }
 
@@ -130,7 +136,7 @@ namespace HvGame.Game
             _clock!.text = "";
             _unbuilt!.text = "";
             Show(_unbuilt, false);
-            Show(_quit!, DesktopApp.IsDesktop);
+            Show(_quit!, Headset.WholeGame);
             Show(_error!, status == BootStatus.UnknownRelease || status == BootStatus.LoadError);
             _error!.text = result?.Message ?? "";
             Show(_reload!, status == BootStatus.LoadError);
@@ -164,7 +170,7 @@ namespace HvGame.Game
                     ? $"+ one emergency ({result.Emergency.Id}) after station {game.EmergencyIndex}"
                     : "";
             }
-            _unbuilt.text = StartModel.UnbuiltLine(result.Unbuilt, DesktopApp.IsDesktop);
+            _unbuilt.text = StartModel.UnbuiltLine(result.Unbuilt, Headset.WholeGame);
             Show(_unbuilt, _unbuilt.text.Length > 0);
             var seconds = (int)System.Math.Round(game.RouteTimeTotal);
             _clock.text = $"Route clock: {seconds / 60} min {seconds % 60} s";

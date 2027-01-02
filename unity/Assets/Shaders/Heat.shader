@@ -74,6 +74,7 @@ Shader "HvGame/Heat"
 
             half4 Fragment(Varyings input) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float4 own = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 float spot = HeatSpot(input.at.xz * 0.6 + input.at.y * float2(0.43, 0.71));
                 float leaf = HeatSpot(input.uv * 7.0);

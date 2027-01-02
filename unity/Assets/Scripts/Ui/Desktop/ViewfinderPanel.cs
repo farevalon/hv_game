@@ -95,7 +95,7 @@ namespace HvGame.Game
             {
                 var line = Lines[i];
                 var label = i < _texts.childCount ? (Label)_texts[i] : Text();
-                label.text = line.Text;
+                label.text = Wording.Of(line.Text);
                 label.style.fontSize = Mathf.Max(SmallestPx, line.Px * Unit);
                 // The scale's words stand in the column of its numbers: larger than in Godot, "cold" would touch the hint.
                 label.style.left = (float)(line.X >= ViewfinderModel.ImageWidth ? ViewfinderModel.ImageWidth + 30 : line.X) * Unit;

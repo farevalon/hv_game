@@ -148,13 +148,56 @@ namespace HvGame.SceneData.Tests
             Assert.That(arm.Select(p => p.Name), Is.EqualTo(new[] { WorkerShape.Skin, WorkerHands.GloveMaterial }), "the sleeve, then the hand");
             arm.Add(WorkerKit.Cuff(arm, ours.ViewWrist, ours.ViewBack));
             theirArm.Add(Three.WorkerKit.Cuff(theirArm, theirs.ViewWrist, theirs.ViewBack));
+            // The headset's hands (T-551): the sleeve cut behind the wrist and closed, and each part for a right and a left hand of its own.
+            Assert.That(WorkerHold.SleeveM, Is.EqualTo(Three.WorkerHold.SleeveM));
+            arm.Add(ours.ShortSleeve(arm[0]));
+            theirArm.Add(theirs.ShortSleeve(theirArm[0]));
+            Assert.That(WorkerHold.OpenEdges(arm[3].Points, arm[3].Index), Is.EqualTo(Three.WorkerHold.OpenEdges(theirArm[3].Points, theirArm[3].Index)));
+            Assert.That(arm[3].Points, Has.Length.Not.EqualTo(arm[0].Points.Length), "it is cut");
+            foreach (var left in new[] { false, true })
+            {
+                arm.AddRange(arm.Take(4).Select(p => WorkerHold.HandOf(p, left)).ToList());
+                theirArm.AddRange(theirArm.Take(4).Select(p => Three.WorkerHold.HandOf(p, left)).ToList());
+            }
             foreach (var (a, b) in arm.Zip(theirArm))
             {
                 Assert.That(a.Points, Is.EqualTo(b.Points), a.Name);
                 Assert.That(a.Normals, Is.EqualTo(b.Normals), a.Name);
                 Assert.That(a.Uv, Is.EqualTo(b.Uv), a.Name);
+                Assert.That((a.Right, a.Shade), Is.EqualTo((b.Right, b.Shade)), a.Name);
                 Assert.That(a.Index, Is.EqualTo(b.Index), a.Name);
             }
+        }
+
+        /// <summary>The headset's sleeve (T-551) also ends closed behind the wrist of a hand that is bent for its tool, which version 3 does not have.</summary>
+        [TestCase("co2_extinguisher")]
+        [TestCase("hv_detector")]
+        [TestCase("voltage_pen")]
+        [TestCase("thermal_camera")]
+        public void TheShortSleeveFitsABentWrist(string tool)
+        {
+            var hold = new WorkerHold(Ours(Glb.Pose("Idle", 0)), true, HandTools.ViewGrip(tool)!);
+            var sleeve = hold.ShortSleeve(hold.ViewArm(OurBody, Glb.ToModel, Ours(Glb.Bones), j => j)[0]);
+            float Behind(Vector3 p) => Vector3.Dot(p - hold.ViewWrist, hold.ViewBack);
+            Assert.That(sleeve.Points.Max(Behind), Is.EqualTo(WorkerHold.SleeveM).Within(1e-4));
+            Assert.That(WorkerHold.OpenEdges(sleeve.Points, sleeve.Index).SelectMany(l => l).Max(i => Behind(sleeve.Points[i])), Is.LessThan(0.03), "open only under the cuff");
+        }
+
+        /// <summary>The bare forearm in a headset (T-550) goes on from the hand without a gap or a step, is no thicker than the sleeve, and ends closed.</summary>
+        [Test]
+        public void TheBareForearmGoesOnFromTheHand()
+        {
+            var hold = new WorkerHold(Ours(Glb.Pose("Idle", 0)), true);
+            var bare = hold.ViewArm(OurBody, Glb.ToModel, Ours(Glb.Bones), j => j, bare: true);
+            var (arm, hand) = (hold.ShortSleeve(bare[0]), bare[1]);
+            float Behind(Vector3 p) => Vector3.Dot(p - hold.ViewWrist, hold.ViewBack);
+            float Far(Vector3 p) => (p - hold.ViewWrist - hold.ViewBack * Behind(p)).Length();
+            Assert.That(arm.Points.Max(Behind), Is.EqualTo(WorkerHold.SleeveM).Within(1e-4));
+            foreach (var i in WorkerHold.OpenEdges(arm.Points, arm.Index).SelectMany(l => l))
+            {
+                Assert.That(hand.Points.Min(p => Vector3.Distance(p, arm.Points[i])), Is.LessThan(1e-4), "open only where the hand begins");
+            }
+            Assert.That(arm.Points.Max(Far), Is.LessThan(hold.ShortSleeve(hold.ViewArm(OurBody, Glb.ToModel, Ours(Glb.Bones), j => j)[0]).Points.Max(Far)));
         }
 
         /// <summary>

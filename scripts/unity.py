@@ -89,6 +89,7 @@ DEFAULT_MAX_MB = 40.0
 MB = 1_000_000
 DEFAULT_SMOKE_TIMEOUT_S = 240
 DEFAULT_PLAY_TIMEOUT_S = 300  # above DesktopPlaythrough.LimitSeconds, so that the player says what failed
+DEFAULT_HEADSET_TIMEOUT_S, DEFAULT_MOCK_TIMEOUT_S = 1600, 2800  # above its HeadsetLimitSeconds
 
 OK, FAILED, USAGE, NO_EDITOR, LOCKED, TIMEOUT, UNITY_ERROR, BUILD_FAILED, TOO_LARGE = range(9)
 
@@ -598,17 +599,122 @@ REPORT_CLEAN = re.compile(r"^\[Play\] report: .*\blives (?P<lives>\d+)/(?P<of>\d
 """The lines of ``PlaythroughBot.Play`` and ``DesktopPlaythrough`` that say how the run was played."""
 PLAY_SHOTS = tuple(name for name in REQUIRED_SHOTS if name != "07-task-panel.png")
 """Version 3's pictures that every run has: the task panel is only drawn at a station with a seventh step (C07)."""
+HEADSET_SHOT_SIZE, NEAR_SHOT_SIZE = (2048, 1024), (1280, 1280)
+"""``--headset``: both eyes side by side, and as ``<name>-near.png`` the middle of the view, as sharp as there."""
 
 
-def playthrough_command(player: Sequence[str], log: Path, shots: Path | None, seed: int, release: str) -> list[str]:
-    """The play-through; without ``shots`` it needs no graphics card."""
+EYES_LINE = re.compile(
+    r"^\[Play\] eyes (?P<name>\S+\.png) (?P<w>\d+)x(?P<h>\d+) (?P<mode>\w+): "
+    r"(?P<apart>\d\.\d+) apart at .*, mean (?P<mean>\d\.\d+)$",
+    re.M,
+)
+EYES_APART_MAX, EYES_MEAN_MIN = 0.06, 0.02
+"""``--both-eyes``: how much brighter than its best twin a block of one eye may be (0 to 1), and the darkest picture.
+The first 50 pictures had 0.026 at most; without the sky or the ground in one eye it was 0.13 and more."""
+
+
+COST_LINE = re.compile(
+    r"^\[Play\] cost (?P<name>\S+): (?P<draws>\d+) draw calls, (?P<triangles>\d+) triangles; "
+    r"counted (?P<counted>\d+) and (?P<counted_triangles>\d+); panels (?P<panels>\d+) and (?P<panel_triangles>\d+);",
+    re.M,
+)
+SHADOWS_LINE = re.compile(
+    r"^\[Play\] shadows: (?P<share>[\d.]+) % of the ground, (?P<draws>\d+) draw calls, once$", re.M
+)
+SHADOWS_MIN, SHADOWS_MAX = 0.5, 35.0
+"""Percent of the ground in the sun's shadow: nothing was drawn, or the ground itself was (T-550)."""
+DRAWS_MAX, TRIANGLES_MAX = 400, 1_300_000
+"""The budget of a picture in the headset, as Godot's app has it (docs/unity-v4-vr.md)."""
+
+
+def check_cost(output: str) -> list[str]:
+    """Views that need more than the headset's budget: the larger of both counts, and the panels' picture with it."""
+    views = list(COST_LINE.finditer(output))
+    problems = [] if views else ["no '[Play] cost' line: nothing was counted"]
+    for view in views:
+        draws = max(int(view["draws"]), int(view["counted"])) + int(view["panels"])
+        triangles = max(int(view["triangles"]), int(view["counted_triangles"])) + int(view["panel_triangles"])
+        if draws > DRAWS_MAX or triangles > TRIANGLES_MAX:
+            problems.append(f"{view['name']}: {draws} draw calls and {triangles} triangles in one picture")
+    for shadows in SHADOWS_LINE.finditer(output):  # none below clouds
+        if not SHADOWS_MIN <= float(shadows["share"]) <= SHADOWS_MAX:
+            problems.append(f"{shadows['share']} % of the ground lies in shadow")
+    return problems
+
+
+LOOK_LINE = re.compile(
+    r"^\[Play\] look (?P<name>\S+\.png): (?P<eyes>\d) eyes, (?P<colours>\d+) colours, most common (?P<most>[\d.]+) %, "
+    r"the eyes differ in (?P<differ>[\d.]+) %",
+    re.M,
+)
+COVERED_LINE = re.compile(r"^\[Play\] covered: (.*?)\s*$", re.M)
+LOOK_COLOURS_MIN, LOOK_MOST_MAX, LOOK_DIFFER_MIN = 500, 60.0, 1.0
+"""Godot's limits (``godot_quest.py``). The worst of the first 68 pictures: 734 colours, 37 % (near: 47 %), 7.4 %."""
+
+
+def check_looks(output: str) -> list[str]:
+    """Pictures of the stand-in headset that show nothing or the same to both eyes, and boards that hide something."""
+    looks = {look["name"]: look for look in LOOK_LINE.finditer(output)}
+    drawn = [name for name in PLAY_SHOT_LINE.findall(output) if not name.startswith("sleeves-")]
+    problems = [f"{name}: nobody looked at it" for name in drawn if name not in looks]
+    for name, look in looks.items():
+        if int(look["colours"]) < LOOK_COLOURS_MIN or float(look["most"]) > LOOK_MOST_MAX:
+            problems.append(f"{name}: (nearly) empty, {look['colours']} colours, one on {look['most']} %")
+        if look["eyes"] == "2" and float(look["differ"]) < LOOK_DIFFER_MIN:
+            problems.append(f"{name}: both eyes see the same")
+    problems += [f"covered: {what}" for what in COVERED_LINE.findall(output)]
+    if "[Play] free: " not in output:
+        problems.append("no '[Play] free' line: no message and no prompt was looked at")
+    return problems
+
+
+def check_eyes(output: str, folder: Path) -> list[str]:
+    """What is wrong with the pictures of a mock headset that draws both eyes in one pass."""
+    eyes = list(EYES_LINE.finditer(output))
+    problems = [] if eyes else ["no '[Play] eyes' line: the player had no headset to draw for"]
+    missing = set(PLAY_SHOTS) - {eye["name"] for eye in eyes}
+    problems += [f"{name}: no picture" for name in sorted(missing) if eyes]
+    for eye in eyes:
+        file = folder / eye["name"]
+        if not file.is_file() or png_size(file) != (int(eye["w"]), int(eye["h"])):
+            problems.append(f"{eye['name']}: missing or not {eye['w']} x {eye['h']}")
+        if not eye["mode"].startswith("SinglePass"):
+            problems.append(f"{eye['name']}: drawn with {eye['mode']}, not both eyes in one pass")
+        if float(eye["apart"]) > EYES_APART_MAX or float(eye["mean"]) < EYES_MEAN_MIN:
+            problems.append(f"{eye[0]}: the eyes differ too much, or the picture is black")
+    return problems
+
+
+def play_shot_size(name: str, headset: bool) -> tuple[int, int]:
+    """Pixels of one picture of a play-through."""
+    if not headset:
+        return PLAY_SHOT_SIZE
+    return NEAR_SHOT_SIZE if name.endswith("-near.png") else HEADSET_SHOT_SIZE
+
+
+def playthrough_command(
+    player: Sequence[str],
+    log: Path,
+    shots: Path | None,
+    seed: int,
+    release: str,
+    headset: bool = False,
+    both_eyes: bool = False,
+) -> list[str]:
+    """The play-through; without ``shots`` it needs no graphics card, with ``both_eyes`` a window."""
     how = ["-batchmode"] if shots else ["-batchmode", "-nographics"]
+    if both_eyes:
+        how = ["-screen-fullscreen", "0", "-screen-width", "1600", "-screen-height", "800"]
     folder = shots or log.parent
     options = [f"--playthrough={folder}", f"--seed={seed}", f"--release={release}"]
+    if headset:
+        options.append("--headset")
     return [*player, *how, "-logFile", str(log), *options]
 
 
-def check_playthrough(output: str, shots: Path | None, seed: int, release: str) -> list[str]:
+def check_playthrough(
+    output: str, shots: Path | None, seed: int, release: str, headset: bool = False, both_eyes: bool = False
+) -> list[str]:
     """What is wrong with a ``--playthrough`` run: its log and, with ``shots``, its pictures."""
     problems = check_smoke(output, seed, release, passed="[Play] passed")
     walked = WALK_LINE.search(output)
@@ -616,6 +722,8 @@ def check_playthrough(output: str, shots: Path | None, seed: int, release: str) 
         problems.append("no '[Play] walked' line (the run did not get to the walk)")
     elif float(walked["m"]) < MIN_WALK_M:
         problems.append(f"walked {walked['m']} m with W held, less than {MIN_WALK_M} m")
+    if headset and "[Play] in the headset" not in output:
+        problems.append("no '[Play] in the headset' line: the game at a screen was played")
     problems += check_report(output)
     clean = REPORT_CLEAN.search(output)
     if clean is None or clean["lives"] != clean["of"] or clean["outages"] != "0":
@@ -629,29 +737,41 @@ def check_playthrough(output: str, shots: Path | None, seed: int, release: str) 
             problems.append(f"no '[Play]' line that counts the {what}")
         elif wanted and count[1] != "0":
             problems.append(f"{count[1]} {what}: the player's own input did not do it")
-    if shots is not None:
+    if both_eyes:
+        problems += check_eyes(output, shots or Path())
+    elif shots is not None:
         logged = PLAY_SHOT_LINE.findall(output)
         for name in dict.fromkeys([*PLAY_SHOTS, *logged]):
             file = shots / name
             size = png_size(file) if file.is_file() else None
-            if size != PLAY_SHOT_SIZE:
+            if size != play_shot_size(name, headset):
                 problems.append(f"{name}: {'missing or no PNG' if size is None else f'{size[0]} x {size[1]}'}")
+        if headset:
+            problems += check_cost(output) + check_looks(output)
     return problems
 
 
-def command_playthrough(player: Sequence[str], shots: Path | None, seed: int, release: str, timeout: float) -> int:
+def command_playthrough(
+    player: Sequence[str],
+    shots: Path | None,
+    seed: int,
+    release: str,
+    timeout: float,
+    headset: bool = False,
+    both_eyes: bool = False,
+) -> int:
     """``playthrough``: play a run to its report (T-419)."""
     if shots is not None:
         shots.mkdir(parents=True, exist_ok=True)
         for name in (*REQUIRED_SHOTS, "04-summary.png", "zz-failed.png"):
             (shots / name).unlink(missing_ok=True)  # an old picture must not pass for this run's
-    result = f"seed {seed}, {f'release {release}' if release else 'whole pool'}"
+    result = f"seed {seed}, {f'release {release}' if release else 'whole pool'}{', in the headset' if headset else ''}"
     return run_player(
         "playthrough",
         player,
-        lambda log: playthrough_command(player, log, shots, seed, release),
+        lambda log: playthrough_command(player, log, shots, seed, release, headset, both_eyes),
         timeout,
-        lambda output: check_playthrough(output, shots, seed, release),
+        lambda output: check_playthrough(output, shots, seed, release, headset, both_eyes),
         result,
     )
 
@@ -749,6 +869,14 @@ def build_parser() -> argparse.ArgumentParser:
     play.add_argument("--shots", type=Path, help="folder for pictures of the run (needs a GPU)")
     play.add_argument("--seed", type=int, default=42)
     play.add_argument("--release", default=DEFAULT_RELEASE, help="empty: the whole pool")
+    play.add_argument(
+        "--headset", action="store_true", help="as the headset's app, without a headset (docs/unity-v4-vr.md)"
+    )
+    play.add_argument(
+        "--both-eyes",
+        action="store_true",
+        help="the player has Mock HMD (unity-mock-hmd.yml): its pictures, in a window",
+    )
     for scripted in (smoke, shots, play):
         scripted.add_argument("--weather", help="the run's weather (pool id); empty: the one the seed draws")
         scripted.add_argument("--order", choices=["guided", "free"], help="the order of the stations")
@@ -772,9 +900,14 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             seed, release = (1, "") if args.pool_views else (args.seed, args.release)
             return command_shots(player_of(args), args.folder.resolve(), seed, release, args.window, limit)
         if args.command == "playthrough":
-            limit = timeout_seconds(env, DEFAULT_PLAY_TIMEOUT_S, "HVGAME_UNITY_PLAY_S")
+            headset = args.headset or args.both_eyes
+            if args.both_eyes and args.shots is None:
+                raise RunnerError("--both-eyes needs --shots: it is there for the pictures", USAGE)
+            default = DEFAULT_HEADSET_TIMEOUT_S if args.headset else DEFAULT_PLAY_TIMEOUT_S
+            default = DEFAULT_MOCK_TIMEOUT_S if args.both_eyes else default
+            limit = timeout_seconds(env, default, "HVGAME_UNITY_PLAY_S")
             shots = args.shots.resolve() if args.shots else None
-            return command_playthrough(player_of(args), shots, args.seed, args.release, limit)
+            return command_playthrough(player_of(args), shots, args.seed, args.release, limit, headset, args.both_eyes)
         building = args.command == "build"
         timeout = timeout_seconds(env, DEFAULT_BUILD_TIMEOUT_S if building else DEFAULT_TIMEOUT_S)
         max_mb = max_megabytes(env) if building else DEFAULT_MAX_MB

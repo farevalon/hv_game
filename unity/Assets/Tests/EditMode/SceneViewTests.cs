@@ -265,6 +265,38 @@ namespace HvGame.Tests
             Assert.AreEqual(1, film.On(5), "the rest of the site stays gray");
         }
 
+        /// <summary>T-550: in the headset each drawing has one film for all its parts, and none is drawn where it is wiped off, as each draw call counts there.</summary>
+        [Test]
+        public void InTheHeadsetTheAshTakesFewDrawCalls()
+        {
+            Headset.Override = true;
+            try
+            {
+                var (plan, view) = Build(0, Atmosphere.AshId);
+                var film = view.Film!;
+                var drawn = Enumerable.Range(0, plan.Scene!.Stations.Count).SelectMany(i => view.Drawn(i)).Concat(view.Drawn(null)).ToList();
+                List<MeshRenderer> Ash() => _root!.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == "HvGame/AshFilm")).ToList();
+                // Nothing of the weather keeps anybody from the run's first station, so that one is clean from the start.
+                var clean = Enumerable.Range(0, plan.Scene.Stations.Count).Where(i => AshPlan.Clean(plan.Game, i))
+                    .SelectMany(i => view.Drawn(i)).Count(d => d.Object.transform.Cast<Transform>().Any(t => t.name == "Ash"));
+                var all = Ash();
+                Assert.AreEqual(film.Count - clean, all.Count);
+                Assert.That(all.Count, Is.InRange(20, drawn.Count + 60), "one for each drawing, and those of the props");
+                Assert.IsTrue(all.All(r => r.sharedMaterials.Distinct().Count() == 1), "no second material on anything");
+                var asked = AshPlan.FirstAsked(plan.Game)!.Value;
+                plan.Game.WeatherStoppedAt.Add(asked);
+                film.Step((float)AshPlan.WipeS / 2);
+                Assert.AreEqual(all.Count, Ash().Count, "half wiped off it is still seen");
+                film.Step((float)AshPlan.WipeS);
+                Assert.Less(Ash().Count, all.Count);
+                Assert.IsFalse(view.Drawn(asked).Any(d => d.Object.transform.Cast<Transform>().Any(t => t.name == "Ash" && t.GetComponent<MeshRenderer>().enabled)));
+            }
+            finally
+            {
+                Headset.Override = null;
+            }
+        }
+
         /// <summary>T-471: the snow lies on meshes of its own, moves with what carries it and is wiped off where people work; the plants carry it by their picture.</summary>
         [Test]
         public void SnowLiesOnTheEquipmentAndIsWipedOff()
