@@ -15,7 +15,7 @@ The game shows flashing light: an electric arc after an accident, and lightning 
 - Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
 - Read [Meta's own warnings](https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/) for the headset.
 
-The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds (source: `unity/quest/`), and they go into the zip for the tester.
+The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds, with the steps for installing and a check sheet, which also asks for a comparison with Godot's app. Their source is `unity/quest/`, and they go into the zip for the tester.
 
 ## Packages
 
@@ -91,17 +91,17 @@ shows on the headset only; the colours themselves are compared with the desktop'
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
 them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. The sun's shadows are one picture on the ground, drawn once at the start, as in Godot's app (`GroundShadow`): one draw call in each view, and the log says how many the picture took (`[Scene] shadows on the ground`).
 
-Counted on 2027-01-01 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
+Counted on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
 
 | Run | Worst view, draw calls | Triangles in the world, at most |
 |---|---|---|
-| Seed 1, normal weather | 294 | 93,000 |
+| Seed 1, normal weather | 273 | 93,000 |
 | Seed 2, snow | 298 | 128,000 |
-| Seed 28, normal weather, thermographic camera in hand | 359 | 143,000 |
-| Seed 42, ash | 334 (404 before the film of ash was joined) | 164,000 |
+| Seed 28, normal weather, thermographic camera in hand | 302 | 136,000 |
+| Seed 42, ash | 333 | 164,000 |
 | The shadows on the ground, once | about 100 | - |
 
-Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The table holds our own count of the visible parts, the 4 calls that the renderer adds in every view, and the boards' picture once. The jobs of that day printed up to 372: they took the renderer's figure from two frames, and when the boards' picture, which is drawn in one of four frames, fell into the first of them, it was counted twice. Now four frames are compared with four (`HeadsetPlaythrough.Drawn`). Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
 
 ## What the desktop and the headset share
 

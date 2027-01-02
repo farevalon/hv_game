@@ -74,7 +74,7 @@ namespace HvGame.UnityXr.Tests
                 Assert.That(typeof(Mine.HeadsetText).GetField(field.Name)!.GetValue(null), Is.EqualTo(field.GetValue(null)), field.Name);
             }
             var onlyHere = typeof(Mine.HeadsetText).GetFields().Select(f => f.Name).Except(typeof(Three.HeadsetText).GetFields().Select(f => f.Name));
-            Assert.That(onlyHere, Is.EquivalentTo(new[] { "FlashingLight", "NoFloor" }), "version 3 warns in the file beside its app");
+            Assert.That(onlyHere, Is.EquivalentTo(new[] { "FlashingLight", "NoFloor", "NoHands" }), "version 3's start board has none of them");
         }
 
         [Test]

@@ -491,17 +491,25 @@ namespace HvGame.Game
                     $"[Play] cost {name}: {drawn.Draws} draw calls, {drawn.Triangles} triangles; counted {most.Draws} and {triangles}; panels {panels.Draws} and {panels.Triangles}; the worst of {places.Count * HeadsetCost.Directions} views, at ({seen.At.x:0.0}, {seen.At.z:0.0}) turned {seen.Turn.eulerAngles.y:0}, {SceneQuality.Current.Name}"));
             }
 
-            // The renderer's number for one eye's picture: the frame with it less the next one without it.
+            // The renderer's number for one eye's picture: some frames with it less as many without it. The panels' picture and the thermographic camera's are drawn once in
+            // PlayFrames (XrPictureTurns), so each of both groups has them once; with one frame each, either was counted with the view or taken off it (T-550).
             private async Task<(long Draws, long Triangles)> Drawn(DrawCount count, Camera head, Vector3 at, Quaternion turn)
             {
+                var (draws, triangles) = (0L, 0L);
                 var one = CameraPicture.New(EyePixels, EyePixels);
-                head.transform.SetPositionAndRotation(at, turn);
-                Sized(head, () => CameraPicture.Draw(head, one));
+                for (var i = 0; i < 2 * XrBoards.PlayFrames; i++)
+                {
+                    var with = i < XrBoards.PlayFrames;
+                    if (with)
+                    {
+                        head.transform.SetPositionAndRotation(at, turn);
+                        Sized(head, () => CameraPicture.Draw(head, one));
+                    }
+                    await Frames(1);
+                    (draws, triangles) = (draws + (with ? 1 : -1) * count.Last.Draws, triangles + (with ? 1 : -1) * count.Last.Triangles);
+                }
                 CameraPicture.Free(one);
-                await Frames(1);
-                var with = count.Last;
-                await Frames(1);
-                return (with.Draws - count.Last.Draws, with.Triangles - count.Last.Triangles);
+                return (draws / XrBoards.PlayFrames, triangles / XrBoards.PlayFrames);
             }
 
             // Every 4 m inside the fence, at the height of the eyes.

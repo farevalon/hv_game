@@ -241,3 +241,14 @@ def test_workflow_prepares_builds_and_checks(flow):
     }
     for job in flow["jobs"].values():
         assert all(step["uses"] == pins[step["uses"].split("@")[0]] for step in job["steps"] if "uses" in step)
+
+
+def test_the_texts_for_the_tester_warn_and_name_this_app():
+    texts = {file.name: file.read_text(encoding="utf-8") for file in (ROOT / "unity" / "quest").glob("*.txt")}
+    assert sorted(texts) == ["1 READ FIRST.txt", "2 Install from Windows.txt", "3 Check sheet Quest 3.txt"]
+    first, install, sheet = (texts[name] for name in sorted(texts))
+    assert "FLASHING LIGHT HAS EVER MADE YOU UNWELL, DO NOT TRY THE APP" in first
+    assert "HvGameVR-Unity.apk" in first and "adb install HvGameVR-Unity.apk" in install
+    assert f"adb shell pm uninstall {quest.PACKAGE}\n" in install
+    assert "HvGameVR.apk" not in install and "WHICH ONE DO YOU LIKE BETTER" in sheet
+    assert "unity/quest/*.txt" in WORKFLOW.read_text(encoding="utf-8")
