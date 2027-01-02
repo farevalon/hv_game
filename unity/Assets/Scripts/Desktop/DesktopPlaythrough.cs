@@ -77,6 +77,7 @@ namespace HvGame.Game
             try
             {
                 Debug.Log(CameraPicture.CanDraw ? $"[Play] pictures: {_folder}" : "[Play] no pictures (no graphics card)");
+                await driver.OpenListsAtStart();
                 var report = await new PlaythroughBot().Play(driver);
                 Debug.Log($"[Play] click fallbacks: {driver.ClickFallbacks}");
                 if (!PlaythroughBot.IsComplete(report, driver.Flow!.Game.Cases.Count))
@@ -137,6 +138,7 @@ namespace HvGame.Game
             private readonly Mouse _mouse = InputSystem.AddDevice<Mouse>("Playthrough mouse");
             private readonly HashSet<Key> _down = new HashSet<Key>();
             private StartScreen? _start;
+            private bool _paused; // the pause screen's lists were opened
 
             public Driver(DesktopPlaythrough owner) => _owner = owner;
 
@@ -385,6 +387,86 @@ namespace HvGame.Game
                 }
                 Debug.Log($"[Play] picture {name}.png{(problem != null ? $": {problem}" : "")}");
                 await Frames(3); // the window's layout again, before the next click
+                if (OpensLists && !_paused && name == "03-station") // the bot stands still at the first station
+                {
+                    await OpenListsOfThePause();
+                }
+            }
+
+            // In a window the panels have that window's scale, at which a list must come to rest too (T-560). Not in version 3's bot, so not in ours.
+            private bool OpensLists => !InHeadset && !Application.isBatchMode;
+
+            /// <summary>In a window: opens the lists of the start screen, one after the other.</summary>
+            public async Task OpenListsAtStart()
+            {
+                if (OpensLists)
+                {
+                    while (StartScreen == null) // the time limit of the whole run ends it
+                    {
+                        await Frames(1);
+                    }
+                    await OpenLists(_start!.Root, "start");
+                }
+            }
+
+            private async Task OpenListsOfThePause()
+            {
+                _paused = true;
+                await Escape();
+                if (Flow?.Dialog != Dialog.Pause)
+                {
+                    throw new PlaythroughFailed($"Esc did not open the pause screen (open: {Flow?.Dialog})");
+                }
+                await OpenLists(Ui!.PanelOf(Dialog.Pause)!, "pause");
+                await Escape();
+                if (Flow?.Dialog != Dialog.None)
+                {
+                    throw new PlaythroughFailed($"Esc did not close the pause screen (open: {Flow?.Dialog})");
+                }
+            }
+
+            // Each list with its field as far up and as far down as the screen scrolls, so that it opens below and above it.
+            private async Task OpenLists(VisualElement root, string where)
+            {
+                await Frames(5);
+                foreach (var field in root.Query<DropList>().ToList().Where(l => l.worldBound.height > 1))
+                {
+                    var scroll = field.GetFirstAncestorOfType<ScrollView>();
+                    var y = scroll.contentContainer.WorldToLocal(field.worldBound).yMin;
+                    var (view, last) = (scroll.contentViewport.layout.height, -1f);
+                    foreach (var to in new[] { y, y + field.layout.height - view })
+                    {
+                        scroll.scrollOffset = new Vector2(0, to); // as a player with the wheel
+                        await Frames(3);
+                        if (scroll.scrollOffset.y == last)
+                        {
+                            continue; // all of it is in view
+                        }
+                        last = scroll.scrollOffset.y;
+                        await Point(field.worldBound.center, field.panel.visualTree.worldBound);
+                        await Frames(5);
+                        var list = root.panel.visualTree.Q(field.name + "-list");
+                        if (!field.IsOpen || list == null)
+                        {
+                            throw new PlaythroughFailed($"a click did not open the list {field.name} on the {where} screen");
+                        }
+                        var place = list.worldBound.yMin >= field.worldBound.yMax ? "below" : list.worldBound.yMax <= field.worldBound.yMin ? "above" : "over";
+                        Debug.Log($"[Play] list {field.name} on the {where} screen: {place} its field");
+                        await Escape();
+                        if (field.IsOpen)
+                        {
+                            throw new PlaythroughFailed($"Esc did not close the list {field.name} on the {where} screen");
+                        }
+                    }
+                }
+            }
+
+            private async Task Escape()
+            {
+                InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.Escape));
+                await Frames(2);
+                InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+                await Frames(5);
             }
 
             private PanelRenderer? Panel() =>

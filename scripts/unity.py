@@ -801,14 +801,24 @@ def window_size(text: str) -> tuple[int, int]:
     return int(size[1]), int(size[2])
 
 
+LIST_LINE = re.compile(r"^\[Play\] list \S+ on the (start|pause) screen: (below|above|over) its field", re.M)
+
+
 def check_window(output: str, window: tuple[int, int] | None) -> list[str]:
-    """A window that is not as large as asked for, e.g. because the screen is smaller."""
+    """What is wrong with a run in a window: another size, e.g. because the screen is smaller, or lists that were not
+    opened (T-560)."""
     if window is None:
         return []
     size = WINDOW_LINE.search(output)
-    if size is not None and (int(size[1]), int(size[2])) == window:
-        return []
-    return [f"the window was {f'{size[1]} x {size[2]}' if size else 'not measured'}, not {window[0]} x {window[1]}"]
+    problems = []
+    if size is None or (int(size[1]), int(size[2])) != window:
+        was = f"{size[1]} x {size[2]}" if size else "not measured"
+        problems.append(f"the window was {was}, not {window[0]} x {window[1]}")
+    seen = {word for line in LIST_LINE.findall(output) for word in line}
+    missing = [word for word in ("start", "pause", "below", "above") if word not in seen]
+    if missing:
+        problems.append(f"no list was opened: {', '.join(missing)}")
+    return problems
 
 
 PRODUCT = "HV Safety Trainer"

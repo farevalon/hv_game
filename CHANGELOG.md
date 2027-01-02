@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Unity: the task panel and the lists come to rest (T-557, T-560)
+
+- In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.
+- A list that just fits below its field can no longer change between below and above without end. This was found by calculation, not seen in the game.
+- GitHub now also plays two whole desktop games in a window of 1920 × 1080, opens the lists of the start and pause screens there, and fails if a panel finds no place to rest.
+
+**Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 
 Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no download yet.
@@ -17,8 +25,7 @@ Version 4.1.0 is in work. **Nobody has tried it on a headset yet**, and it is no
 - The start board in the headset warns of flashing light, and says so when a controller sleeps or the headset does not know the floor.
 - Next to the package lie the texts for the person who tries it: read first, install from Windows, and a check sheet with a comparison with Godot's app.
 - A second job plays with Unity's mock headset and compares both eyes, in snow, ash and a thunderstorm.
-- Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list also comes to rest at 1920 × 1080 (T-557). In 4.0.1 it can look for its place without end, seen at 1920 × 1080 in 2 of 5 games played by GitHub: the game goes on, but the list trembles by one pixel and the log file grows with every picture. The frozen 4.0.1 stays as it is.
-- GitHub also plays two whole desktop games in a window of 1920 × 1080 and fails if a panel finds no place to rest (T-557).
+- Also in the desktop game, for a later 4.0.2: the transformer tells its alarm when aimed at in the overheat emergency (T-554), and the task panel's list no longer moves to and fro without end at some sizes. The frozen 4.0.1 stays as it is.
 - The plan, and what is still open: [Version 4.1](https://farevalon.github.io/hv_game/unity-v4-vr/).
 
 **Claude Code usage:** 1 session, 307,320,373 tokens (2,668 in / 1,541,661 out / 22,205,666 cache write / 283,570,378 cache read), API-equivalent cost $201.48 (estimate at Anthropic API list prices, not a bill; covered by a Claude Pro subscription; models: claude-opus-5-6; source: ccusage@20.1.4 over the local Claude Code logs of this project since 2027-01-01, read on 2027-01-02 at 07:35, subagents included, **with all other work on the project in that time**; excludes sessions on other machines). **App LLM usage:** none (the game makes no LLM calls).

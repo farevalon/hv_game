@@ -511,10 +511,17 @@ def test_a_play_through_in_a_window_of_a_usual_screen(tmp_path):
     assert (
         command[command.index("-screen-width") + 1] == "1366" and command[command.index("-screen-height") + 1] == "768"
     )
-    line = "[Display] quit: window {}, 3D 752x480 (fixed), quality low; 25.2 fps\n"
+    lists = (
+        "[Play] list weather on the start screen: below its field\n"
+        "[Play] list resolution on the pause screen: above its field\n"
+    )
+    line = lists + "[Display] quit: window {}, 3D 752x480 (fixed), quality low; 25.2 fps\n"
     assert unity.check_window(line.format("1366x768"), (1366, 768)) == []
     assert unity.check_window(line.format("752x480"), (1366, 768)) == ["the window was 752 x 480, not 1366 x 768"]
-    assert unity.check_window("", (1366, 768)) == ["the window was not measured, not 1366 x 768"]
+    assert unity.check_window(line.format("1366x768").replace("above", "below"), (1366, 768)) == [
+        "no list was opened: above"
+    ]
+    assert unity.check_window(lists, (1366, 768)) == ["the window was not measured, not 1366 x 768"]
     assert unity.check_window("", None) == []
     assert unity.build_parser().parse_args(["playthrough", "game", "--window", "1366x768"]).window == (1366, 768)
     with pytest.raises(SystemExit):

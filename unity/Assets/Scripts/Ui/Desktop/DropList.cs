@@ -101,14 +101,17 @@ namespace HvGame.Game
                 _rows.Add(new OptionsBox.Option(_choices[i].Text, round: true, () => Pick(index)) { name = $"{name}-{_choices[i].Name}", On = i == _chosen }
                     .In(list, "dt-list-row"));
             }
+            ListHold? down = null, across = null;
             void Place()
             {
                 var (field, window) = (over.WorldToLocal(worldBound), layer.contentRect);
                 var height = list.layout.height > 0 ? list.layout.height : _rows.Count * RowHeight + 2 * Padding;
                 var width = Mathf.Max(field.width, list.layout.width > 0 ? list.layout.width : 0);
+                var (y, x) = (ListPlace.Down(field.yMin, field.yMax, height, window.height, down), ListPlace.Across(field.xMin, width, window.width, across));
+                (down, across) = (y.Hold, x.Hold);
                 list.style.minWidth = field.width;
-                list.style.top = ListPlace.Top(field.yMin, field.yMax, height, window.height);
-                list.style.left = ListPlace.Left(field.xMin, width, window.width);
+                (list.style.top, list.style.bottom) = Edges(y);
+                (list.style.left, list.style.right) = Edges(x);
             }
             Place();
             list.RegisterCallback<GeometryChangedEvent>(_ => Place());
@@ -121,6 +124,10 @@ namespace HvGame.Game
                 }
             });
         }
+
+        // The edge that holds the list, and the other one free.
+        private static (StyleLength First, StyleLength Last) Edges(ListPlace place) =>
+            place.AtEnd ? (StyleKeyword.Auto, place.Distance) : (place.Distance, StyleKeyword.Auto);
 
         private void Pick(int index)
         {
