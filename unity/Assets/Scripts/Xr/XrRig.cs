@@ -379,10 +379,11 @@ namespace HvGame.Game
             _arc = XrArc.At(elapsed, ElectrocutionPanel.ReduceFlash, cover.Flash / (XrComfort.FlashShare * full));
         }
 
-        /// <summary>Where the current step's target is, at its station: where the hand aims at it, or its middle.</summary>
+        /// <summary>What the message and the prompt leave free: where the hand aims at the current step's target or at the kiosk's screen, else that target's middle, at its
+        /// station. Version 3's app forgets the screen (T-550): an alarm's message then stands before it.</summary>
         private Vector3? Target()
         {
-            if (_aim?.Aimed is { } aimed && Pointer is { } ray && Aiming.IsStepTarget(_game, aimed))
+            if (_aim?.Aimed is { } aimed && Pointer is { } ray && (aimed.Kind == AimKind.Screen || Aiming.IsStepTarget(_game, aimed)))
             {
                 return ray.GetPoint((float)aimed.Distance);
             }
