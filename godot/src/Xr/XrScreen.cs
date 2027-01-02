@@ -93,6 +93,17 @@ namespace HvGame.Xr
             return screen;
         }
 
+        /// <summary>So long after a jump of the view the message and the prompt are put to their place at once, seconds: what the hand aims at is known a little later.</summary>
+        public const double AtOnceS = 0.1;
+
+        private double _atOnce;
+
+        /// <summary>
+        /// The view has jumped (teleport, turning step, ladder, respawn): the message and the prompt stand at their new place at once, in the dark of the shade (T-567). If they
+        /// glided after it, the bright board would pass the same places of the view once more, and with the shade that were more flashes than <see cref="XrComfort"/> counts.
+        /// </summary>
+        public void Jumped() => _atOnce = AtOnceS;
+
         /// <summary>The boards stand before the eyes anew (the player was put somewhere else).</summary>
         public void Replace()
         {
@@ -118,6 +129,12 @@ namespace HvGame.Xr
             }
             _open = open;
 
+            if (_atOnce > 0)
+            {
+                _atOnce -= dt;
+                _follow.Reset();
+                _place.Reset();
+            }
             _follow.Tick(dt, yaw, Mathf.Asin(Mathf.Clamp(ahead.Y, -1, 1)), (eyes.X, eyes.Y, eyes.Z));
             var at = new Vector3((float)_follow.At.X, (float)_follow.At.Y, (float)_follow.At.Z);
             var way = new Basis(Vector3.Up, (float)_follow.Yaw) * new Basis(Vector3.Right, (float)_follow.Pitch) * Vector3.Forward;

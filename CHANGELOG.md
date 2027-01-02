@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: small corrections for the next test build (T-555, T-558, T-559, T-563)
+### Godot VR: small corrections for the next test build (T-555, T-558, T-559, T-563, T-567)
 
 In the VR app only; the desktop game is unchanged:
 
@@ -14,6 +14,7 @@ In the VR app only; the desktop game is unchanged:
 - While the headset does not see both controllers, the start board says "Pick up both controllers."
 - While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
 - In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
+- After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head.
 - Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
 
 **Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).

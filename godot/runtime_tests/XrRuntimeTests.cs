@@ -404,6 +404,40 @@ namespace HvGame.RuntimeTests
             AssertThat(System.Math.IEEERemainder(yaw - world.Actions.Yaw, 2 * System.Math.PI)).IsEqualApprox(System.Math.PI / 6, 1e-3);
         }
 
+        /// <summary>T-567: after a turning step and a short jump the message stands before the eyes at once; after a turn of the head it glides.</summary>
+        [TestCase]
+        public async Task TheMessageStandsInItsPlaceAtOnceAfterAJumpOfTheView()
+        {
+            var (main, _, rig) = await Headset("normal");
+            var (world, screen) = (main.World!, rig.Screen!);
+            main.Ui.Flow!.Messages.Add("A message that stays.", "info", 600, 1);
+            AssertThat(await RuntimeWorld.Until(() => screen.Boxes.Message.IsVisibleInTree() && screen.View.Visible)).IsTrue();
+            await RuntimeWorld.Frames(10);
+            Vector3 Seen() => rig.Camera.GlobalTransform.AffineInverse() * screen.View.GlobalPosition; // where the eyes have it
+            var place = Seen();
+
+            rig.Input = () => new XrInput { RightStick = (1, 0) };
+            var yaw = rig.Camera.GlobalRotation.Y;
+            AssertThat(await RuntimeWorld.Until(() => Mathf.Abs(Mathf.AngleDifference(yaw, rig.Camera.GlobalRotation.Y)) > 0.3f, 20)).IsTrue();
+            await RuntimeWorld.Drawn(2);
+            AssertThat(Seen().DistanceTo(place)).IsLess(0.01f);
+            rig.Input = () => default;
+            await RuntimeWorld.Frames(15);
+
+            var feet = world.Actions.Z;
+            world.Actions.Mover.Z -= 0.5; // shorter than LazyFollow.JumpM
+            rig.Recentre();
+            AssertThat(await RuntimeWorld.Until(() => Mathf.Abs(rig.Camera.GlobalPosition.Z - feet) > 0.4, 20)).IsTrue();
+            await RuntimeWorld.Drawn(2);
+            AssertThat(Seen().DistanceTo(place)).IsLess(0.01f);
+
+            await RuntimeWorld.Frames(HeadTrack.SettleFrames + 15);
+            rig.Camera.RotateY(0.6f); // the head itself
+            await RuntimeWorld.Drawn(2);
+            AssertThat(Seen().DistanceTo(place)).IsGreater(0.1f);
+            AssertThat(await RuntimeWorld.Until(() => Seen().DistanceTo(place) < 0.1f)).IsTrue();
+        }
+
         [TestCase]
         public async Task TheLeftStickTeleportsToTheEndOfTheArc()
         {

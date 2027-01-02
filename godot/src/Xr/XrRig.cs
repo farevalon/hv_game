@@ -354,6 +354,7 @@ namespace HvGame.Xr
             _origin.Position = new Vector3((float)x, (float)_actions.Elevation, (float)z);
             _origin.Rotation = new Vector3(0, (float)yaw, 0);
             _comfort.Blink();
+            Screen?.Jumped();
         }
 
         /// <summary>The snap turn about the head, and the two comfort choices.</summary>
@@ -369,6 +370,7 @@ namespace HvGame.Xr
                 _origin.Rotation = new Vector3(0, yaw, 0);
                 _origin.Position = new Vector3((float)(at.X - dx), _origin.Position.Y, (float)(at.Z - dz));
                 _comfort.Turned();
+                Screen?.Jumped();
             }
             if (commands.ChangeAngle)
             {
