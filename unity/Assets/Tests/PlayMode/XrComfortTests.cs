@@ -9,7 +9,9 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
+using Box = HvGame.Rules.Box;
 using Object = UnityEngine.Object;
+using StormStrike = HvGame.SceneData.StormStrike;
 
 namespace HvGame.Tests
 {
@@ -477,6 +479,62 @@ namespace HvGame.Tests
                 yield return Watch(6);
             }
             Assert.IsFalse(_seen.Any(s => s.MovedFrom(_seen[0])), "the weather moves nobody");
+        }
+
+        /// <summary>
+        /// The counter of the pulses does not know the lightning, because its clouds add less light than the tenth from which on a change counts (<c>StormShow.CloudLight</c>).
+        /// Here the eye looks straight at it, and the brightest and the darkest moment are compared in the finished picture, field by field.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ALightningIsTooFaintToCountAsAFlash()
+        {
+            yield return Play("thunderstorm");
+            if (!CameraPicture.CanDraw)
+            {
+                Assert.Ignore("nothing is drawn without a graphics card");
+            }
+            Ui.ShowStorm("near", 60, true, s => s.Light > 0.99);
+            var storm = Runner.Scene.Storm.Show;
+            Assert.Greater(storm.Light, 0.99);
+            var place = StormStrike.Of(storm.Strike);
+            var way = StormStrike.Towards(place.AzimuthDeg, place.UpDeg);
+            var look = Rig.Room.transform.InverseTransformDirection(new Vector3((float)way.X, (float)way.Y, -(float)way.Z));
+            Devices.Head = new Pose(Devices.Head.Value.position, Quaternion.LookRotation(look));
+            yield return Frames(HeadTrack.SettleFrames + 4);
+            var bright = Fields();
+            Ui.ShowStorm("near", 0, true, s => s.Light <= 0);
+            Assert.AreEqual(0, storm.Light);
+            yield return Frames(4);
+            var dark = Fields();
+            var most = bright.Zip(dark, (b, d) => b - d).Max();
+            Debug.Log(FormattableString.Invariant($"[Comfort] a lightning brightens a field of 8 degrees by {most:0.000} at most, the whole view by {bright.Average() - dark.Average():0.000}, from {dark.Average():0.000}"));
+            Assert.Greater(most, 0.005, "the lightning is in the picture");
+            Assert.Less(most, 0.1, "as bright as a flash");
+        }
+
+        // The brightness (linear, 0 to 1) of 12 x 12 fields of what one eye sees now, without the board of the messages.
+        private double[] Fields()
+        {
+            const int size = 384, across = 12, side = size / across;
+            Rig.Screen.View.Show(false);
+            var (head, picture) = (Rig.Eye, CameraPicture.New(size, size));
+            var angle = head.fieldOfView;
+            (head.fieldOfView, head.aspect) = (96, 1);
+            Assert.IsTrue(CameraPicture.Draw(head, picture), "the renderer cannot draw into a picture");
+            head.fieldOfView = angle;
+            head.ResetAspect();
+            var copy = new Texture2D(size, size, TextureFormat.RGB24, false);
+            CameraPicture.Copy(picture, copy, 0);
+            CameraPicture.Free(picture);
+            var fields = new double[across * across];
+            var pixels = copy.GetPixels();
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var c = pixels[i].linear;
+                fields[i / size / side * across + i % size / side] += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / (side * side);
+            }
+            Object.Destroy(copy);
+            return fields;
         }
 
         [UnityTest]
