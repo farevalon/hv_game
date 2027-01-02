@@ -318,6 +318,26 @@ namespace HvGame.RuntimeTests
             AssertThat((double)rig.Camera.GlobalBasis.Z.Dot(view.Basis.Z)).IsGreater(0.9999);
         }
 
+        /// <summary>T-563: the storm's light reaches the count of pulses, and the storm asks that count before the next lightning.</summary>
+        [TestCase]
+        public async Task ALightningCountsAmongThePulsesOfTheHeadset()
+        {
+            var (main, _, rig) = await Headset("thunderstorm");
+            var ui = main.Ui;
+            AssertThat(rig.SkyCounts).IsFalse();
+            AssertThat(await RuntimeWorld.Until(() => !rig.SkyWaits)).IsTrue();
+            AssertThat(ui.SkyWaits!()).IsFalse();
+            ui.ShowStorm("near", 0, s => s.Light > 0);
+            AssertThat(await RuntimeWorld.Until(() => rig.SkyCounts, 5)).IsTrue();
+
+            ui.ShowStorm("near", 0, s => s.Light <= 0);
+            var (strike, asked) = (ui.Storm!.Strike, 0);
+            ui.SkyWaits = () => ++asked > 0; // always full
+            await RuntimeWorld.Frames(5);
+            AssertThat(asked).IsGreater(0);
+            AssertThat(ui.Storm.Strike).IsEqual(strike);
+        }
+
         [TestCase]
         public async Task TheHandsRayChoosesWeatherMoodAndOrder()
         {

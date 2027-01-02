@@ -6,13 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Godot VR: small corrections for the next test build (T-555, T-558, T-559)
+### Godot VR: small corrections for the next test build (T-555, T-558, T-559, T-563)
 
 In the VR app only; the desktop game is unchanged:
 
 - The start board begins with a warning: "Flashing light: do not play if it has ever made you unwell or you have ever had a seizure." It stays in sight while the board scrolls.
 - While the headset does not see both controllers, the start board says "Pick up both controllers."
 - While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
+- In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
 - Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
 
 **Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).

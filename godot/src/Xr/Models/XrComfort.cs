@@ -21,7 +21,8 @@ namespace HvGame.Xr
     /// light that is left, in the middle and at the edge of the view. While the count is full nothing gets brighter, so
     /// no new pulse can begin; getting darker is always allowed. A flash does not take the last pulse: it would stand still in
     /// the whole view until it may end. A flash is also counted as what it is, brighter than the scene (T-486): it ends with a dip of its own, also when it
-    /// began in the black of a jump. Pure.
+    /// began in the black of a jump. A lightning (T-563) is one full pulse too, however bright it is, as long as it is lit and one second longer; a new one waits until
+    /// there is room for it beside the pulse that is kept for a jump (<see cref="SkyWaits"/>). Pure.
     /// </summary>
     public sealed class XrComfort
     {
@@ -68,6 +69,13 @@ namespace HvGame.Xr
         private readonly Pulses[] _bright = Angles.SelectMany(_ => Scenes).Select(_ => new Pulses(0.05)).ToArray(); // between two of these places it may be a little more
         private double _dark, _edges, _flash, _glow;
         private bool _jumped, _turned;
+        private double _sky = double.PositiveInfinity; // seconds since a lightning was lit
+
+        /// <summary>No lightning may begin now: with it there would be no pulse left for a jump. One that is lit goes on.</summary>
+        public bool SkyWaits { get; private set; }
+
+        /// <summary>A lightning is one of the pulses that count now.</summary>
+        public bool SkyCounts => _sky <= Pulses.Seconds;
 
         /// <summary>The view jumped: black now.</summary>
         public void Blink() => _jumped = true;
@@ -79,9 +87,9 @@ namespace HvGame.Xr
         /// The cover <paramref name="dt"/> seconds on. <paramref name="awayM"/>: distance of the head from the body;
         /// <paramref name="black"/>, <paramref name="flash"/> and <paramref name="glow"/>: what the electrocution's and the fire's
         /// overlay ask for (<c>FlashOverlay</c>). <paramref name="still"/>: the player cannot jump now (the sequence of an accident runs), so
-        /// that no pulse has to be kept for a jump.
+        /// that no pulse has to be kept for a jump. <paramref name="sky"/>: the lightning's brightness (<c>StormShow.Light</c>), 0 without one.
         /// </summary>
-        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0, bool still = false)
+        public XrCover Tick(double dt, double awayM, bool vignette, double black = 0, double flash = 0, double glow = 0, bool still = false, double sky = 0)
         {
             dt = Math.Max(0, dt);
             _middle.Pass(dt);
@@ -92,7 +100,10 @@ namespace HvGame.Xr
                 p.Pass(dt);
                 bright = Math.Max(bright, p.Count);
             }
-            var count = Math.Max(_middle.Count, _edge.Count);
+            _sky = sky > 0 ? 0 : _sky + dt;
+            var lightning = SkyCounts ? 1 : 0;
+            bright += lightning;
+            var count = Math.Max(_middle.Count, _edge.Count) + lightning;
             var kept = still ? 0 : 1; // a jump must always find a pulse left
             var brighter = Math.Max(count, bright) < MostPulses;
             var mayFlash = (count < MostPulses - kept || _middle.Falling) // one that has begun may go on
@@ -116,11 +127,14 @@ namespace HvGame.Xr
             _middle.See(middle);
             _edge.See(middle * (1 - narrow) * (1 - _glow));
             var cover = new XrCover(_dark, _edges > 0 ? OpenDeg + (NarrowDeg - OpenDeg) * narrow : OpenDeg, _flash, _glow);
+            var most = Math.Max(_middle.Count, _edge.Count);
             for (var i = 0; i < _bright.Length; i++)
             {
                 var scene = Math.Min(1, Scenes[i % Scenes.Length] + (still ? ArcShare * _flash : 0));
                 _bright[i].See(Light(cover, scene, Angles[i / Scenes.Length] * Math.PI / 180));
+                most = Math.Max(most, _bright[i].Count);
             }
+            SkyWaits = most + lightning >= MostPulses - 1;
             return cover;
         }
 
@@ -146,7 +160,7 @@ namespace HvGame.Xr
         private sealed class Pulses
         {
             /// <summary>WCAG counts changes from a tenth on and looks at one second; a little stricter, to be sure.</summary>
-            private const double Seconds = 1.1;
+            public const double Seconds = 1.1;
 
             private readonly double _change;
 

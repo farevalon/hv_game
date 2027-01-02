@@ -97,6 +97,15 @@ namespace HvGame.Xr
         /// <inheritdoc/>
         public Hit? AimedHit { get; private set; }
 
+        /// <summary>The brightness of the lightning in the clouds, 0 without one (set by the world).</summary>
+        public Func<double>? Sky { get; set; }
+
+        /// <inheritdoc cref="XrComfort.SkyWaits"/>
+        public bool SkyWaits => _comfort.SkyWaits;
+
+        /// <inheritdoc cref="XrComfort.SkyCounts"/>
+        public bool SkyCounts => _comfort.SkyCounts;
+
         /// <inheritdoc/>
         public bool AimedScreen => (Aimed as IAimTarget)?.Screen ?? false;
 
@@ -288,7 +297,7 @@ namespace HvGame.Xr
             var game = _actions.Game;
             var walks = _actions.Running && !game.Dying && !game.Paused;
             var over = Screen?.Flash;
-            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying);
+            var cover = _comfort.Tick(delta, walks ? Length(Away) : 0, Settings.Vignette, over?.Black ?? 0, XrComfort.FlashShare * (over?.Colour.A ?? 0), over?.Edge ?? 0, game.Dying, Sky?.Invoke() ?? 0);
             _shade.Show(cover, over);
             var (elapsed, reduced) = Struck;
             // Without boards (tests) there is no flash to follow.
