@@ -22,6 +22,7 @@ namespace HvGame.Game
         private readonly VisualElement _lists = Dt.Box("dt-flow", "start-lists");
         private readonly VisualElement _weather = Dt.Box("dt-gap", "start-weather");
         private readonly Label _problem;
+        private readonly Label _floor;
         private readonly Button _start;
         private readonly TextField _seed;
         private readonly OptionsBox _options;
@@ -40,6 +41,13 @@ namespace HvGame.Game
             var head = Dt.Box("dt-dialog-head").In(card);
             Dt.Text(StartModel.Title, Dt.Title, bold: true).In(head);
             Dt.Text(Wording.Of(StartModel.Intro), Dt.Read).In(head);
+            _floor = Dt.Text(HeadsetText.NoFloor, Dt.Read, bold: true);
+            if (Headset.Is) // in the head, which never scrolls away
+            {
+                Dt.Text(HeadsetText.FlashingLight, Dt.Read, bold: true).In(head).name = "start-flashing";
+                _floor.In(head).name = "start-no-floor";
+                ShowFloor(true);
+            }
             var scroll = new ScrollView(ScrollViewMode.Vertical) { name = "start-scroll" }.In(card, "dt-dialog-scroll");
             var columns = Dt.Box("dt-columns").In(scroll);
             var left = Dt.Box("dt-grow dt-grow--wide dt-space").In(columns);
@@ -102,6 +110,9 @@ namespace HvGame.Game
 
         /// <summary>Another number whenever it shows something else (<see cref="XrControls.Read"/>).</summary>
         public int Page { get; private set; }
+
+        /// <summary>Whether the headset knows the floor; if not, the board says what is used instead.</summary>
+        public void ShowFloor(bool known) => Dt.Show(_floor, !known);
 
         /// <summary>The start button.</summary>
         public Button StartButton => _start;

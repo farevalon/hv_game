@@ -74,6 +74,7 @@ namespace HvGame.Game
                 _placed = Room.Tracked;
                 screen.Replace();
             }
+            _start?.ShowFloor(Room.Devices.FloorKnown);
             screen.Place(Time.deltaTime, Room, true);
             var commands = _controls.Read(Room.Devices.Read(), true, Time.deltaTime, _start?.Page ?? 0);
             if (commands.Frame.Pause)

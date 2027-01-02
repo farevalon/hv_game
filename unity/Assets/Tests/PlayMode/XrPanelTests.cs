@@ -325,6 +325,31 @@ namespace HvGame.Tests
             Assert.AreEqual("71", start.Seed.value);
         }
 
+        /// <summary>The start board warns about flashing light at all times, and says it when the headset gives no height of the floor.</summary>
+        [UnityTest]
+        public IEnumerator TheStartBoardWarnsOfFlashingLightAndOfAMissingFloor()
+        {
+            yield return LoadBoot();
+            var start = Object.FindAnyObjectByType<StartScreen>().Root.Q<DesktopStart>();
+            var (flashing, floor) = (start.Q<Label>("start-flashing"), start.Q<Label>("start-no-floor"));
+            StringAssert.Contains("seizure", flashing.text);
+            Assert.IsTrue(Seen(flashing));
+            Assert.IsNull(flashing.GetFirstAncestorOfType<ScrollView>(), "it never scrolls away");
+            Assert.IsFalse(Seen(floor), "the floor is known");
+            _devices.FloorKnown = false;
+            yield return Frames(3);
+            Assert.IsTrue(Seen(floor));
+            NoKeys(start, "the start board");
+            Readable(start, "the start board");
+            foreach (var line in new[] { flashing, floor })
+            {
+                Assert.LessOrEqual(line.worldBound.yMax, start.Q("start-scroll").worldBound.yMin + 1, $"{line.name} is not covered");
+            }
+            _devices.FloorKnown = true;
+            yield return Frames(3);
+            Assert.IsFalse(Seen(floor), "found again");
+        }
+
         /// <summary>The two lists of the start screen: opened, chosen from and closed with the ray.</summary>
         [UnityTest]
         public IEnumerator TheWeatherAndTheMoodAreChosenWithTheHand()

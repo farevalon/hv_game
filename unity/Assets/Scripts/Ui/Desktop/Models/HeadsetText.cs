@@ -23,6 +23,12 @@ namespace HvGame.Game
         /// <summary>The seed's buttons beside the digits.</summary>
         public const string Delete = "Delete", Random = "Random";
 
+        /// <summary>On the start board, before anything is played. Only here: version 3 says it in the file beside its app.</summary>
+        public const string FlashingLight = "Flashing light: do not play if it has ever made you unwell or you have ever had a seizure.";
+
+        /// <summary>On the start board while the headset gives no height of the floor. Only here.</summary>
+        public const string NoFloor = "The headset does not know where the floor is: a usual standing height is used.";
+
         /// <summary>The game cannot start.</summary>
         public const string Failed = "The game cannot start", FailedHelp = "Quit the app and start it again. If this comes back, install it again.";
     }
