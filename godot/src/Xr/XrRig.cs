@@ -300,14 +300,16 @@ namespace HvGame.Xr
         /// <summary>The point that the right hand aims at, on <see cref="Aimed"/>, or null.</summary>
         public Vector3? AimedAt => Aimed == null ? null : _rightAim.GlobalPosition - _rightAim.GlobalBasis.Z.Normalized() * _aimedM;
 
-        /// <summary>Where the current step's target is, at its station: where the hand aims at it, or its middle.</summary>
+        /// <summary>
+        /// What the message and the prompt leave free: where the hand aims at the current step's target or at the kiosk's SCADA screen (T-559), else
+        /// that target's middle, at its station.
+        /// </summary>
         private Vector3? Target()
         {
             var game = _actions.Game;
-            if (Aiming.IsStepTarget(game, AimedHit))
+            if (AimedScreen || Aiming.IsStepTarget(game, AimedHit))
             {
-                var ray = _rightAim.GlobalTransform;
-                return ray.Origin - ray.Basis.Z.Normalized() * _aimedM;
+                return AimedAt;
             }
             return Aiming.TargetOf(game.Step) is { } name && game.AtStation(_actions.X, _actions.Z)
                 && game.Station is { } station && station.Targets.TryGetValue(name, out var at)
