@@ -228,8 +228,8 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   pulses in any second (`XrComfort`). When jumps come faster, the view stays dark, or the edges narrow, until the count allows
   it to open. The brightness is counted at fourteen places from the middle to the edge of the view and over scenes from dark to white, with the dark edges and the fire's glow (T-487). A flash and the arc are counted as bright as they are, over a dark and a bright scene; after two quick jumps into a
   live zone the flash may stay away, and arc, sound, vibration and message remain (`XrArc`, T-486).
-  A lightning in the clouds is one more pulse of the same count (T-563), as bright as a flash can be, whatever it really is: in a headset the sky fills the view, and early in the
-  storm, over the half dark sky, one can be as large as a flash. It counts from its first light until 1.1 seconds after its last, also the slow fade of "Reduce flashing". None begins while two pulses are counted, so
+  A lightning in the clouds is one more pulse of the same count (T-563), as bright as a flash can be, whatever it really is: in a headset the sky fills the view, and how large and
+  bright a lightning is there is still being measured, so the rule is a precaution. It counts from its first light until 1.1 seconds after its last, also the slow fade of "Reduce flashing". None begins while two pulses are counted, so
   that one is left for a jump; its thunder waits with it.
 - **Teleport.** Losing the left controller while aiming cancels it. The arc stops at solid things. The ring is grey where nobody can stand; it does **not** warn of zones:
   the rules judge the new spot in the same frame, so a teleport into a live working zone is an electrocution. Only the
@@ -242,7 +242,7 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
   on four boards (`XrBoards`: sizes and distances; as fine as the display). Dialogs stand 1.5 m in front of the player and come round when the player
   turns away. The message line and the prompt float below the line of sight; they stay while the player looks around a little
   and then glide after the view (`LazyFollow`). After a teleport, a turning step, a ladder or a respawn they stand in their new place at once, in the dark of the shade (T-567): a bright board that glides would pass the same places of the view once more. They are drawn in front of the boards at the hands and also make room: `FreePlace` moves them to the nearest free place beside these boards and the step's target, or the point of the kiosk's SCADA screen that the hand aims at (T-559), at 1 m/s at most, and back when their first place has been free for 1.5 seconds. No place is further than 42 degrees from where the player looks, and one that has come further out than 46 is left after half a second (T-541). The boards at the hands stand a little further out than the hands (`XrPlaces`). Task panel, status and carried tools are above the left hand. While that hand aims the
-  teleport, task and tools fade and the status glides beside the arc, with its left edge at most 40 degrees to the left of where the head points: distance and zone stay readable unless one looks steeply down (T-519, `XrAside`). The
+  teleport, task and tools fade and the status glides beside the arc, with its left edge at most 40 degrees to the left of where the head points: distance and zone stay readable unless one looks steeply down (T-519, `XrAside`). After the jump the board is back in its place at once (T-567); let go without a jump, it glides back. The
   thermographic camera's picture is above the right hand. The smallest text is about one degree high. The flash, the glow of
   a fire and the death fade fill the whole view. They cover the boards of play, but never an open dialog and its pointer: after
   a game over the view stays black and the report stands in it.

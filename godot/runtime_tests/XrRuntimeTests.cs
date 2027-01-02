@@ -424,10 +424,16 @@ namespace HvGame.RuntimeTests
             rig.Input = () => default;
             await RuntimeWorld.Frames(15);
 
-            var feet = world.Actions.Z;
-            world.Actions.Mover.Z -= 0.5; // shorter than LazyFollow.JumpM
-            rig.Recentre();
-            AssertThat(await RuntimeWorld.Until(() => Mathf.Abs(rig.Camera.GlobalPosition.Z - feet) > 0.4, 20)).IsTrue();
+            // A teleport to a spot close by: shorter than LazyFollow.JumpM, which the board knows by itself.
+            var from = rig.Camera.GlobalPosition;
+            float Gone() => new Vector2(rig.Camera.GlobalPosition.X - from.X, rig.Camera.GlobalPosition.Z - from.Z).Length();
+            rig.Thrower.GlobalTransform = new Transform3D(new Basis(Vector3.Up, rig.Camera.GlobalRotation.Y) * new Basis(Vector3.Right, Mathf.DegToRad(-62)), new Vector3(from.X, 1.1f, from.Z));
+            rig.Input = () => new XrInput { LeftStick = (0, 1) };
+            await RuntimeWorld.PhysicsFrames(3);
+            AssertThat(rig.Spot != null).IsTrue();
+            rig.Input = () => default;
+            AssertThat(await RuntimeWorld.Until(() => Gone() > 0.2f, 20)).IsTrue();
+            AssertThat((double)Gone()).IsLess(LazyFollow.JumpM);
             await RuntimeWorld.Drawn(2);
             AssertThat(Seen().DistanceTo(place)).IsLess(0.01f);
 
@@ -765,6 +771,18 @@ namespace HvGame.RuntimeTests
             {
                 Place(0.014);
             }
+            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
+            AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
+
+            screen.Throwing = true;
+            for (var i = 0; i < 30; i++)
+            {
+                Place(0.014);
+            }
+            AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsGreater(0.05f);
+            screen.Throwing = false;
+            screen.Jumped(); // T-567: the teleport has taken the player away
+            Place(0.014);
             AssertThat(screen.Hand.GlobalPosition.DistanceTo(at)).IsLess(0.001f);
             AssertThat(ui.Tasks.Modulate.A).IsEqual(1f);
         }

@@ -129,6 +129,47 @@ namespace HvGame.GodotTests
             Assert.That(place.Offset, Is.EqualTo((0.0, 0.0)), "nothing in the way: the first place");
         }
 
+        /// <summary>T-567: nobody holds the hands and the head still after a turning step. They take one place, and at most one other: a board that jumps about is a flash.</summary>
+        [Test]
+        public void AfterATurningStepSmallMovesOfTheHandsMakeThemJumpOnceMoreAtMost()
+        {
+            var (kept, forgot) = (Jumps(false), Jumps(true));
+            TestContext.Out.WriteLine($"steps by extra jumps: {string.Join(" ", kept)}; looked for anew in every frame: {string.Join(" ", forgot)}");
+            Assert.That(kept.Skip(2).Sum(), Is.Zero);
+            Assert.That(forgot.Skip(2).Sum(), Is.GreaterThan(0), "looked for anew in every frame they jump about");
+        }
+
+        /// <summary>How many of 2000 turning steps had 0, 1, 2 ... jumps after the first place, in the time in which they are put there at once. After it they glide as ever.</summary>
+        private static int[] Jumps(bool anew)
+        {
+            var random = new Random(567);
+            double Near(double m) => (random.NextDouble() * 2 - 1) * m;
+            Vector3 Move(Vector3 v, double m) => v + new Vector3((float)Near(m), (float)Near(m), (float)Near(m));
+            var steps = new int[16];
+            for (var i = 0; i < 2000; i++)
+            {
+                var hands = Hands[random.Next(Hands.Length)];
+                var (left, right, pitch) = (Move(hands.Left, 0.12), Move(hands.Right, 0.12), Near(0.6) - 0.1);
+                var (camera, aims, boxes) = (random.Next(2) == 0, random.Next(2) == 0, Boxes(300 + 100 * random.Next(4), 1 + random.Next(3), 300));
+                var (place, jumps) = (new FreePlace(), 0);
+                for (var t = 0.0; t < 0.1; t += Frame) // XrScreen.AtOnceS
+                {
+                    (left, right, pitch) = (Move(left, 0.004), Move(right, 0.004), pitch + Near(0.004));
+                    var (sight, blocked) = Scene(pitch, 0, left, right, camera, aims);
+                    var goal = place.Goal;
+                    if (anew)
+                    {
+                        place.Reset();
+                    }
+                    place.Tick(Frame, boxes, blocked.ToArray(), sight, true);
+                    jumps += t > 0 && place.Goal != goal ? 1 : 0;
+                    Assert.That(place.Settled, "at once");
+                }
+                steps[Math.Min(jumps, steps.Length - 1)]++;
+            }
+            return steps;
+        }
+
         [Test]
         public void TheyGlideAndStayWhereTheyAreWhileTheHandMovesALittle()
         {
