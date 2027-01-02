@@ -41,7 +41,10 @@ namespace HvGame.RuntimeTests
             AssertThat(flow.Dialog).IsEqual(Dialog.Start);
             AssertThat(actions.Paused).IsTrue();
             var version = ProjectSettings.GetSetting("application/config/version").AsString();
-            AssertThat(RuntimeWorld.All<Label>(main.Ui).Exists(l => l.Text.EndsWith($" Version {version}") && l.IsVisibleInTree())).IsTrue();
+            var start = (StartScreen)main.Ui.PanelOf(Dialog.Start);
+            var shown = RuntimeWorld.All<Label>(start.Footer).Single(); // beside the buttons: it never scrolls away
+            AssertThat(shown.Text).IsEqual($"Version {version}");
+            AssertThat(shown.IsVisibleInTree()).IsTrue();
             var time = game.RouteTime;
             await RuntimeWorld.PhysicsFrames(5);
             AssertThat(game.RouteTime).IsEqual(time); // the start screen blocks play

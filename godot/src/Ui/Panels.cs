@@ -166,10 +166,12 @@ namespace HvGame.Ui
         }
 
         /// <summary>A quiet line in the footer: how to go on.</summary>
-        protected void InFooter(string text)
+        protected Label InFooter(string text)
         {
             Footer.Visible = true;
-            Footer.AddChild(UiTheme.Label(text, UiTheme.FontSmall, "text-muted", false));
+            var label = UiTheme.Label(text, UiTheme.FontSmall, "text-muted", false);
+            Footer.AddChild(label);
+            return label;
         }
 
         /// <summary>The buttons of the footer.</summary>
@@ -367,8 +369,8 @@ namespace HvGame.Ui
             var quit = UiTheme.Button("Quit");
             quit.Pressed += () => Quit?.Invoke();
             Actions(Start, quit);
-            // In the disclaimer's line: no row is left at 1280 x 720.
-            Line($"{StartModel.Disclaimer} {Version}", UiTheme.FontSmall, "text-muted");
+            InFooter(Version).VerticalAlignment = VerticalAlignment.Center; // never scrolls away
+            Line(StartModel.Disclaimer, UiTheme.FontSmall, "text-muted");
             Visible = true;
             UiTheme.FocusSoon(Start);
         }
