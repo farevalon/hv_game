@@ -189,6 +189,37 @@ namespace HvGame.Tests
             }
         }
 
+        /// <summary>The bright board of the message stands at its new place in the first frame after a step of the view: gliding after it, it would be one change of the light more (T-566).</summary>
+        [UnityTest]
+        public IEnumerator TheMessageStandsAtItsNewPlaceAtOnce()
+        {
+            yield return Play();
+            var (x, z) = (Player.FeetX, Player.FeetZ);
+            foreach (var (what, act) in new (string, Action)[]
+            {
+                ("turn", () => Devices.Input = new XrInput { RightStick = (1, 0) }),
+                ("jump", () => Player.Teleport(x, z - 0.5f, Player.Yaw)),
+                ("turned around", () => Player.Teleport(x, z, Player.Yaw + 2)),
+            })
+            {
+                Ui.Flow.Say("A message before the eyes.");
+                yield return Frames(Rate / 2);
+                Assert.IsTrue(Rig.Screen.View.Visible);
+                var (eye, before) = (Rig.Eye.transform, Rig.Eye.transform.localToWorldMatrix);
+                act();
+                for (var i = 0; i < 5 && eye.localToWorldMatrix == before; i++)
+                {
+                    yield return null;
+                }
+                yield return null; // the boards come at the end of a frame
+                var at = eye.InverseTransformPoint(Rig.Screen.View.Place.position);
+                yield return Frames(20);
+                Assert.Less(Vector3.Distance(at, eye.InverseTransformPoint(Rig.Screen.View.Place.position)), 0.05f, $"{what}: the board glides");
+                Devices.Input = default;
+                yield return Frames(3);
+            }
+        }
+
         /// <summary>The worst that a player can do: turning and jumping without a stop, an electrocution in the middle of it, and the strong flashes chosen.</summary>
         [UnityTest]
         public IEnumerator TheViewPulsesAtMostThreeTimesASecond()

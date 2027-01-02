@@ -255,6 +255,9 @@ namespace HvGame.Game
         /// <summary>They are where they belong.</summary>
         public bool Settled => Offset == Goal;
 
+        /// <summary>The next frame puts them into their place at once, as when they appear: the view itself has jumped or turned by a step (T-566).</summary>
+        public void Reset() => (_shown, _count, Goal, Offset, _speed, _free, _wait, _lost) = (false, 0, (0, 0), (0, 0), (0, 0), 0, 0, 0);
+
         /// <summary>
         /// One frame. <paramref name="boxes"/>: the message and the prompt in their first place; <paramref name="blocked"/>: what must
         /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board.
@@ -263,7 +266,7 @@ namespace HvGame.Game
         {
             if (boxes.Length == 0)
             {
-                (_shown, _count, Goal, Offset, _speed, _free, _wait, _lost) = (false, 0, (0, 0), (0, 0), (0, 0), 0, 0, 0);
+                Reset();
                 return;
             }
             _wait -= dt;

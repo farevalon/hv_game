@@ -15,6 +15,9 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class XrScreen : IDisposable
     {
+        /// <summary>So long after a jump they do not glide, seconds: what the hand aims at may be one frame old.</summary>
+        public const double AtOnceS = 0.1;
+
         private readonly LazyFollow _follow = new LazyFollow();
         private readonly XrAside _aside = new XrAside();
         private readonly FreePlace _place = new FreePlace();
@@ -26,6 +29,7 @@ namespace HvGame.Game
         private readonly XrPictureTurns _turns = new XrPictureTurns();
         private (int Parts, bool Hand, bool View, bool Finder, int? Slot) _news;
         private bool _open, _placed;
+        private double _atOnce = AtOnceS;
         private int? _slot;
 
         /// <summary>The boards for <paramref name="panel"/>, whose tree is <paramref name="root"/>. Without <paramref name="ui"/> (the start screen) only the one for dialogs is used.</summary>
@@ -74,8 +78,14 @@ namespace HvGame.Game
         public void Replace()
         {
             _placed = false;
-            _follow.Reset();
+            Jumped();
         }
+
+        /// <summary>
+        /// The view jumped or turned by a step: the message and the prompt stand at their new place at once, while the view is dark. Gliding after it, their bright board would
+        /// change the light of the view once more (T-566). They glide only after a head that turns.
+        /// </summary>
+        public void Jumped() => _atOnce = AtOnceS;
 
         /// <summary>Puts every board where it belongs for this frame. <paramref name="open"/>: a dialog, or the start screen, is open.</summary>
         public void Place(double dt, XrRoom room, bool open)
@@ -94,6 +104,12 @@ namespace HvGame.Game
                 return;
             }
 
+            if (_atOnce > 0)
+            {
+                _atOnce -= dt;
+                _follow.Reset();
+                _place.Reset();
+            }
             _follow.Tick(dt, XrRoom.YawOf(head.rotation), Math.Asin(Mathf.Clamp(ahead.y, -1, 1)), (eyes.x, eyes.y, -eyes.z));
             var at = new Vector3((float)_follow.At.X, (float)_follow.At.Y, -(float)_follow.At.Z);
             var way = Quaternion.Euler(-(float)_follow.Pitch * Mathf.Rad2Deg, -(float)_follow.Yaw * Mathf.Rad2Deg, 0) * Vector3.forward;

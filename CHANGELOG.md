@@ -6,13 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Unity VR for the Meta Quest 3, second part: comfort, accidents, tools in the hand and speed (T-553, T-565)
+### Unity VR for the Meta Quest 3, second part: comfort, accidents, tools in the hand and speed (T-553, T-565, T-566)
 
 Still **never tried on a headset**.
 
 - The picture is less sharp at the edge of the view while the graphics chip has too much to do, as in Godot's app. Until now Unity left that off.
 - Every rule of comfort has a test that plays the app's own scene: nothing but the player moves the view, at most three pulses a second over the whole view, jumps happen in the dark, accidents are felt in both hands, the head's height never counts, and a jump into a live working zone is an electrocution.
 - **Every lightning counts as a full flash in the headset** (T-565), however bright it is: a new one waits while the view has pulsed too often for it and a jump, so that there are never more than three flashes a second. The desktop game stays as it is.
+- After a jump or a turning step the message stands at its new place at once, in the dark, instead of gliding there (T-566).
 - The pictures of each run also show the start board while the controllers sleep.
 - The tone curve inside the graphics chip waits for the first try on a headset (T-561): only there one sees whether it works.
 

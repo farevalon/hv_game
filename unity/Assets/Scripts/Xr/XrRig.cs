@@ -293,6 +293,7 @@ namespace HvGame.Game
                 _player.Yaw - Math.PI);
             _room.transform.SetPositionAndRotation(new Vector3((float)x, _player.Elevation, -(float)z), Quaternion.Euler(0, -(float)yaw * Mathf.Rad2Deg, 0));
             _comfort.Blink();
+            Screen?.Jumped();
         }
 
         /// <summary>The snap turn about the head, and the two comfort choices.</summary>
@@ -302,6 +303,7 @@ namespace HvGame.Game
             {
                 _room.transform.RotateAround(_room.Head.transform.position, Vector3.up, commands.Snap * Settings.SnapDegrees); // Unity turns to the right
                 _comfort.Turned();
+                Screen?.Jumped();
             }
             if (commands.ChangeAngle)
             {
