@@ -87,7 +87,7 @@ namespace HvGame.Game
     public static class GamePanelRegistry
     {
         /// <summary>The panels of this player: version 2's, or the desktop version's (T-418).</summary>
-        public static IReadOnlyList<GamePanelEntry> Current => DesktopApp.IsDesktop ? Desktop : Panels;
+        public static IReadOnlyList<GamePanelEntry> Current => Headset.WholeGame ? Desktop : Panels;
 
         /// <summary>The desktop version's panels: aim and flash as in version 2, all others in <see cref="DesktopUi"/>.</summary>
         public static readonly IReadOnlyList<GamePanelEntry> Desktop = new GamePanelEntry[]

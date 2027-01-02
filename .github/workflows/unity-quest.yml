@@ -1,0 +1,162 @@
+name: Unity Quest
+
+# Version 4.1 (Unity on the Meta Quest 3; T-550, docs/unity-v4-vr.md): the arm64 APK as the artifact unity-quest-apk (7 days), installed over USB
+# with adb. Its own workflow, so that the other builds of the project stay as they are: the XR packages come in here (scripts/unity_quest.py prepare).
+# The app is signed with Unity's debug key, which each job makes new: uninstall the old app before installing a new build.
+
+on:
+  push:
+    branches: [main, feature/unity-vr-comfort] # the branch until this file is on main: only then can it be started by hand
+    paths:
+      - "unity/**"
+      - "rules/**"
+      - "cases/**"
+      - "src/hv_game/**"
+      - "tests/parity/scene.json"
+      - "scripts/unity_quest.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/unity-quest.yml"
+  pull_request: # only the headset's part, the build and the packages: an Android build is the longest of all
+    paths:
+      - "unity/Assets/Scripts/Xr/**"
+      - "unity/Assets/Editor/**"
+      - "unity/Assets/Settings/**"
+      - "unity/Packages/**"
+      - "unity/ProjectSettings/**"
+      - "scripts/unity_quest.py"
+      - ".github/workflows/unity-quest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-quest-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Linux Editor for 6000.7.1f1 with Android support (SDK, NDK and Java inside). Generation 4, as the other workflows.
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.7.1f1-android-4.0.0
+
+jobs:
+  unity-quest:
+    name: unity-quest
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Fork pull requests get no secrets, so they cannot activate Unity: skip them (never pull_request_target).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Free disk space (the editor image is about 9 GB packed)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: LFS object list
+        run: git lfs ls-files -l | cut -d' ' -f1 | sort > .lfs-assets-id
+
+      - name: Restore the LFS cache
+        uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-assets-id') }}
+
+      - name: Fetch LFS objects
+        run: git lfs pull
+
+      - name: Check the Unity secrets are set (never prints them)
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Unity secrets not set:$missing (see docs/unity-ci.md)"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - name: Export the pool to StreamingAssets/cases.json
+        run: uv run hv-game export --unity
+
+      - name: XR packages and quality levels, in this checkout only
+        run: uv run python scripts/unity_quest.py prepare
+
+      - name: Restore the Library cache
+        uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: library-quest-${{ hashFiles('unity/Assets/**', 'unity/Packages/**', 'scripts/unity_quest.py', 'unity/ProjectSettings/**', 'rules/HvGame.Rules/**') }}
+          restore-keys: library-quest-
+
+      - name: Disk space before the build
+        run: df -h /
+
+      - name: Quest build (HvGame.Editor.Quest.QuestBuild.Apk)
+        uses: game-ci/unity-builder@v6.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          cliVersion: v0.1.85 # pinned game-ci/cli release, so runs are reproducible
+          targetPlatform: Android
+          projectPath: unity
+          customImage: ${{ env.UNITY_IMAGE }}
+          buildMethod: HvGame.Editor.Quest.QuestBuild.Apk # writes unity/Builds/Quest, exits 1 on a failed build
+          versioning: None # no git-derived version: the semantic default refuses the CI checkout as 'dirty'
+
+      - name: Disk space after the build
+        if: always()
+        run: df -h / && sudo du -sh unity/Library unity/Builds || true
+
+      - name: Put the texts for the tester, with the warning about flashing light, next to the package
+        run: sudo cp unity/quest/*.txt unity/Builds/Quest/ # the build's container owns the folder
+      - name: Upload the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-quest-apk
+          path: |
+            unity/Builds/Quest/HvGameVR-Unity.apk
+            unity/Builds/Quest/*.txt
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  # A job of its own: the build's machine has given away its Android tools for the space.
+  check-apk:
+    name: check-apk
+    needs: unity-quest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run hv-game export --unity
+      - uses: actions/download-artifact@v4
+        with:
+          name: unity-quest-apk
+          path: quest
+      - name: Check the APK (arm64, OpenXR, pool, scene, manifest, signature)
+        run: |
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          uv run python scripts/unity_quest.py check-apk --aapt2 "$tools/aapt2" quest/HvGameVR-Unity.apk
+          "$tools/apksigner" verify --verbose quest/HvGameVR-Unity.apk

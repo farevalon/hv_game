@@ -14,8 +14,13 @@ namespace HvGame.Game
         /// <summary>The hidden view. Close stays while the view changes, so a click on it is never lost.</summary>
         public DesktopScada(Action closed) : base("desktop-scada", 84, 94)
         {
+            if (Headset.Is) // its board is farther away than a screen: the card fills it, and no letters are smaller than a degree (T-531)
+            {
+                Diagram.LeastText = XrBoards.ScadaText;
+                (Card.style.width, Card.style.height) = (Length.Percent(98), Length.Percent(98));
+            }
             Fill(Diagram);
-            _close = Dt.Button("scada-close", "Close (E or Esc)", closed).In(Footer);
+            _close = Dt.Button("scada-close", Wording.Of("Close (E or Esc)"), closed).In(Footer);
         }
 
         /// <summary>The single-line diagram.</summary>

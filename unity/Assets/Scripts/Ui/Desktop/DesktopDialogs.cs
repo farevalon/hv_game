@@ -127,7 +127,7 @@ namespace HvGame.Game
         {
             ClearCard();
             _cards.Clear();
-            FocusLine($"{InventoryModel.Title}  ·  {InventoryModel.Hint}", Dt.Body, "accent-held");
+            FocusLine($"{InventoryModel.Title}  ·  {Wording.Of(InventoryModel.Hint)}", Dt.Body, "accent-held");
             foreach (var kind in new[] { InventoryModel.Ppe, InventoryModel.Tool })
             {
                 _captions[kind] = Dt.Text("", Dt.Body, "text", bold: true).In(Scroll, "dt-gap");
@@ -138,7 +138,7 @@ namespace HvGame.Game
                     _cards[id] = new ItemCard(card, () => _picked(id)).In(row);
                 }
             }
-            Dt.Button("inventory-close", "Close (I)", _closed).In(Footer);
+            Dt.Button("inventory-close", Wording.Of("Close (I)"), _closed).In(Footer);
         }
 
         private sealed class ItemCard : Button
@@ -188,7 +188,7 @@ namespace HvGame.Game
         public void Show(QuestionModel model)
         {
             ClearCard();
-            Dt.Text("Question", Dt.Small, "accent-held", bold: true).In(Header);
+            Dt.Text(model.Heading, Dt.Small, "accent-held", bold: true).In(Header);
             // The question takes the focus, not an answer: Enter, still held from play, must not answer.
             FocusLine(model.Question, Dt.Lead);
             foreach (var option in model.Options)
@@ -216,7 +216,7 @@ namespace HvGame.Game
             }
             else
             {
-                Dt.Text("Press 1-4 or click an answer.", Dt.Small, "text-muted").In(Footer);
+                Dt.Text(Wording.Of("Press 1-4 or click an answer."), Dt.Small, "text-muted").In(Footer);
             }
             Dt.Show(this, true);
         }
@@ -244,6 +244,10 @@ namespace HvGame.Game
             else
             {
                 Dt.Section("Mistakes", model.Events, "zone-vicinity").In(Scroll);
+            }
+            if (model.Last.Length > 0) // in a headset only: there a step's words are hidden by this dialog
+            {
+                Dt.Section("Your last step", new[] { model.Last }).In(Scroll).name = "summary-last";
             }
             Dt.Section("Recommendation", new[] { model.Recommendation }).In(Scroll);
             Dt.Section("Common mistake", new[] { model.CommonMistake }).In(Scroll);
@@ -283,7 +287,8 @@ namespace HvGame.Game
             Dt.Text($"Run: {model.Run}{(model.Conditions.Length > 0 ? " · " + model.Conditions : "")}", Dt.Small, "text-muted").In(Scroll);
             Dt.Button("report-restart", "Restart this route", _restart, primary: true).In(Footer);
             Dt.Button("report-new", "New random route", _newRoute).In(Footer);
-            Dt.Button("report-copy", "Copy seed", () => UnityEngine.GUIUtility.systemCopyBuffer = model.CopyText(null)).In(Footer);
+            var copy = Dt.Button("report-copy", "Copy seed", () => UnityEngine.GUIUtility.systemCopyBuffer = model.CopyText(null)).In(Footer);
+            Dt.Show(copy, !Wording.InHeadset); // nothing there to paste it into; the seed stands above
             Dt.Button("report-quit", "Quit", _quit).In(Footer);
             Dt.Show(this, true);
         }
@@ -386,7 +391,7 @@ namespace HvGame.Game
         {
             if (text.Length > 0)
             {
-                Dt.Text(text, size, token, bold).In(into);
+                Dt.Text(Wording.Of(text), size, token, bold).In(into);
             }
         }
     }

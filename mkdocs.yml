@@ -45,6 +45,7 @@ nav:
   - "Specification: from Godot to Unity and Unreal": desktop-spec.md
   - "Versions 4 and 5: scene data": scene-data.md
   - "Version 4 (Unity): desktop": unity-desktop.md
+  - "Version 4.1 (Unity): plan of the VR app for Quest 3": unity-v4-vr.md
   - "Version 5 (Unreal): research": unreal-v5-research.md
   - Development: development.md
   - Unity license for CI: unity-ci.md

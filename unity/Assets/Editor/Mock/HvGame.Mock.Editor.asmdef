@@ -1,0 +1,29 @@
+{
+    "name": "HvGame.Mock.Editor",
+    "rootNamespace": "HvGame.Editor.Mock",
+    "references": [
+        "HvGame.Editor",
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.MockHMD"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "HVGAME_MOCK_HMD"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.mock-hmd",
+            "expression": "1.5.0-exp.3",
+            "define": "HVGAME_MOCK_HMD"
+        }
+    ],
+    "noEngineReferences": false
+}

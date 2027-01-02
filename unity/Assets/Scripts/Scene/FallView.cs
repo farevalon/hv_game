@@ -70,6 +70,12 @@ namespace HvGame.Game
             _flames = Places.Select((_, i) => cards.MakeFlame($"Flame {i + 1}", _root, flames, i * 0.37 + 2)).ToList();
         }
 
+        /// <summary>
+        /// How bright the arc's light and its bolts are now, for a view that shows fewer flashes than a screen (<see cref="XrArc"/>); null: as
+        /// <see cref="ElectrocutionLook"/> has them.
+        /// </summary>
+        public Func<(double Light, double Bolts)>? Seen { get; set; }
+
         /// <summary>The arc is seen.</summary>
         public bool Arc => _bolts.enabled;
 
@@ -121,6 +127,11 @@ namespace HvGame.Game
         {
             var level = seconds >= 0 ? (float)ElectrocutionLook.ArcLevel(seconds, reduced) : 0;
             var bolts = (float)ElectrocutionLook.BoltLevel(seconds, reduced);
+            if (Seen != null && seconds >= 0)
+            {
+                var (light, lines) = Seen();
+                (level, bolts) = ((float)light, (float)lines);
+            }
             Lit(level > 0, SceneLooks.Colour("#b3d9ff"), (float)ElectrocutionLook.LightEnergy * level,
                 Of((_from + _to) / 2) + Vector3.up * 0.6f);
             _bolts.enabled = bolts > 0;
@@ -197,7 +208,13 @@ namespace HvGame.Game
                 var at = Vector3.Lerp(worker.BoneAt(from, 0.3f + 0.12f * i), worker.BoneAt(to, 0.3f + 0.12f * i), share);
                 middle += at / _flames.Count;
                 var height = FlameHeight * level * (float)FlameLook.Sway(seconds, i, reduced);
-                if (worker.View == ViewMode.First)
+                if (Headset.Is)
+                {
+                    var (x, y, z) = BurnLook.AroundTheEyes(i, _flames.Count);
+                    at = eye.position + new Vector3((float)x, (float)y, -(float)z);
+                    height *= 0.6f;
+                }
+                else if (worker.View == ViewMode.First)
                 {
                     // Along the lower edge of the view.
                     at = eye.position + eye.rotation * new Vector3((i - (_flames.Count - 1) / 2f) * 0.15f, -0.46f, 0.5f + i % 2 * 0.06f);

@@ -26,6 +26,7 @@ namespace HvGame.Game
         private SceneView _view = null!;
         private float _thick;
         private readonly List<(MeshRenderer Renderer, Material?[] With)> _covered = new List<(MeshRenderer, Material?[])>();
+        private readonly List<(MeshRenderer Renderer, int Station)> _joined = new List<(MeshRenderer, int)>(); // in the headset
         private bool _shown = true;
 
         /// <summary>It is snow, not ash.</summary>
@@ -84,7 +85,7 @@ namespace HvGame.Game
             }
             for (var i = 0; i < film._amounts.Length; i++)
             {
-                film.Cover(view.Drawn(i).Select(d => d.Object), film.Make($"Ash on station {i + 1}", looks));
+                film.Cover(view.Drawn(i).Select(d => d.Object), film.Make($"Ash on station {i + 1}", looks), i);
             }
             film.Step(1000);
             return film;
@@ -100,6 +101,10 @@ namespace HvGame.Game
             {
                 _amounts[i] = Mathf.MoveTowards(_amounts[i], AshPlan.Clean(_view.Run.Game, i) ? 0 : 1, dt / (float)AshPlan.WipeS);
                 _materials[i + 1]?.SetFloat(AmountId, _thick * _amounts[i]);
+            }
+            foreach (var (renderer, station) in _joined)
+            {
+                renderer.enabled = _shown && (station < 0 || _amounts[station] > 0); // nothing is drawn where nothing of it can be seen (version 3's app too)
             }
         }
 
@@ -135,6 +140,10 @@ namespace HvGame.Game
                     over.sharedMaterial = material;
                     _covered.Add((over, new Material?[0]));
                     Count++;
+                    if (Headset.Is)
+                    {
+                        _joined.Add((over, i));
+                    }
                 }
             }
         }
@@ -170,9 +179,18 @@ namespace HvGame.Game
             return material;
         }
 
-        // A renderer with one more material than its mesh has parts draws the last part once more with it.
-        private void Cover(IEnumerable<GameObject> drawn, Material? film)
+        // A renderer with one more material than its mesh has parts draws the last part once more with it. In the headset (T-550) all parts of a drawing have one film
+        // together, as each draw call counts there.
+        private void Cover(IEnumerable<GameObject> drawn, Material? film, int station = -1)
         {
+            if (Headset.Is && film != null)
+            {
+                foreach (var one in drawn)
+                {
+                    Join(one, film, station);
+                }
+                return;
+            }
             var looks = _view.Run.File.Looks;
             foreach (var renderer in drawn.SelectMany(d => d.GetComponentsInChildren<MeshRenderer>(true)))
             {
@@ -184,6 +202,28 @@ namespace HvGame.Game
                 _covered.Add((renderer, new[] { film }));
                 Count++;
             }
+        }
+
+        private void Join(GameObject drawing, Material film, int station)
+        {
+            var looks = _view.Run.File.Looks;
+            var back = drawing.transform.worldToLocalMatrix;
+            var parts = drawing.GetComponentsInChildren<MeshRenderer>(true)
+                .Where(r => r.gameObject.layer != HeatView.Layer && looks.TryGetValue(r.name, out var look) && Carries(look))
+                .Select(r => new CombineInstance { mesh = r.GetComponent<MeshFilter>().sharedMesh, transform = back * r.transform.localToWorldMatrix }).ToArray();
+            if (parts.Length == 0)
+            {
+                return;
+            }
+            var mesh = new Mesh { name = "Ash", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.CombineMeshes(parts, true, true);
+            _made.Add(mesh);
+            var over = SceneView.Renderer("Ash", drawing.transform, mesh);
+            over.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            over.sharedMaterial = film;
+            _covered.Add((over, new Material?[0]));
+            _joined.Add((over, station));
+            Count++;
         }
 
         // What light falls on and nobody looks through; the ground has pictures of its own.

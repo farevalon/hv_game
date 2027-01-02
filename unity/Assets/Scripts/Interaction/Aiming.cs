@@ -138,6 +138,12 @@ namespace HvGame.Game
                 ? "control kiosk"
                 : $"{level.Label} {(Equipment.TryGetValue(kase.Station, out var name) ? name : Humanize(kase.Station))}";
 
+        // main.js: the alarm shows from the emergency's start until it is solved, times out or the run ends.
+        private static string TankInfo(RulesGame game) =>
+            game.InEmergency && !game.Finished && game.Kase is Emergency { Effect: "overheat" }
+                ? "ALARM: top-oil temperature at the alarm level. Check it from the control kiosk, never at the transformer."
+                : $"oil-immersed, energised. The bushings on the cover are {LiveInfo(game.Pool.Voltages[SiteDimensions.BackgroundVoltage])}";
+
         /// <summary>main.js <c>liveInfo</c>: the zones of a voltage level.</summary>
         public static string LiveInfo(VoltageLevel level) =>
             $"live at {level.Label}. Vicinity zone {RulesGame.Num(level.DvM)} m (only with the PPE), live working zone "
@@ -227,12 +233,7 @@ namespace HvGame.Game
                 case AimKind.Mast:
                     return new Hit(null, null, "5 m portal mast", MastInfo);
                 case AimKind.Tank:
-                {
-                    // The overheat alarm's text (main.js transformerAlarm) comes with the overheat emergencies (v2.1).
-                    var level = game.Pool.Voltages[SiteDimensions.BackgroundVoltage];
-                    return new Hit(null, null, "24 kV transformer T1",
-                        $"oil-immersed, energised. The bushings on the cover are {LiveInfo(level)}");
-                }
+                    return new Hit(null, null, "24 kV transformer T1", TankInfo(game));
                 case AimKind.Shelter:
                     return game.Shelter is { } shelter ? new Hit(null, RulesGame.ShelterTarget, shelter.Label, shelter.Info) : null;
                 default:
@@ -273,7 +274,7 @@ namespace HvGame.Game
             return game.Pool.Voltages[voltage];
         }
 
-        private static string? StepTarget(Step? step) => step switch
+        internal static string? StepTarget(Step? step) => step switch
         {
             InteractStep i => i.Target,
             UseStep u => u.Target,

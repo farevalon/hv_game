@@ -28,6 +28,14 @@ These bring further packages (`unity/Packages/packages-lock.json`). Those that c
 | `com.unity.burst` | **not verified** for version 2.0.0 (no licence page found); [version 1.8](https://docs.unity3d.com/Packages/com.unity.burst@1.8/license/LICENSE.html): source Unity Companion License, the rest Unity Package Distribution License |
 | `com.unity.render-pipelines.universal-config`, `com.unity.profiling.core` | **not verified** |
 
+Only the app for the Quest 3 (version 4.1; `scripts/unity_quest.py` adds them in its job; licences read in the packages on 2027-01-01):
+
+| Package | Licence |
+|---|---|
+| `com.unity.xr.openxr` | [source Unity Companion License, the rest Unity Package Distribution License](https://docs.unity3d.com/Packages/com.unity.xr.openxr@1.19/license/LICENSE.html); contains Khronos' OpenXR loader, [Apache-2.0](https://github.com/KhronosGroup/OpenXR-SDK-Source/blob/main/LICENSE). Its notices also name the Oculus OpenXR Mobile SDK (Oculus SDK licence) for the feature *Oculus Quest Support*, which the app does not use |
+| `com.unity.xr.management`, and with it `com.unity.xr.core-utils` and `com.unity.xr.legacyinputhelpers` | Unity Companion License |
+| `com.unity.xr.mock-hmd` (experimental): only in the job that takes pictures for both eyes (`unity-mock-hmd.yml`), in no game that anybody gets | Unity Companion License |
+
 The [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license) is Unity's own: use and redistribution only together with
 content made with Unity. `com.unity.modules.*` are parts of the Unity Engine itself (next section but one).
 

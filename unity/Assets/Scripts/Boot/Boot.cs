@@ -15,7 +15,7 @@ namespace HvGame.Game
     /// Editor and in WebGL), takes the seed and release from the page address, and sets up the run with the rules
     /// package (<see cref="BootResult.Create"/>): the fixed <see cref="SliceRoute"/> by default, the seed's draw when
     /// <c>?release=</c> names one. The desktop player (version 4) reads the file from the disk and the seed and release
-    /// from its command line, and always draws. The start screen shows <see cref="Result"/>.
+    /// from its command line, and always draws; so does the headset's app, whose files only a web request can read. The start screen shows <see cref="Result"/>.
     /// </summary>
     public sealed class Boot : MonoBehaviour
     {
@@ -68,8 +68,8 @@ namespace HvGame.Game
 
         private IEnumerator Start()
         {
-            var options = RunOptions.FromUrl(Query(), RunOptions.NewSeed, DesktopApp.IsDesktop);
-            if (DesktopApp.IsDesktop)
+            var options = RunOptions.FromUrl(Query(), RunOptions.NewSeed, Headset.WholeGame);
+            if (Headset.WholeGame)
             {
                 options = options.WithOrder(DesktopSettings.Current.FreeOrder ? RunChoice.Free : RunChoice.Guided);
             }
@@ -85,20 +85,24 @@ namespace HvGame.Game
                 Finish(FromDisk(Path.Combine(Application.streamingAssetsPath, CasesFile), options));
                 yield break;
             }
-            var url = CasesUrlOverride ?? ToUrl(Application.streamingAssetsPath + "/" + CasesFile);
-            using (var request = UnityWebRequest.Get(url))
+            var texts = new List<string>();
+            // In the headset's app the files lie packed in the APK, where only a web request reads them.
+            foreach (var file in Headset.Is ? new[] { CasesFile, SceneFile } : new[] { CasesFile })
             {
+                var url = file == CasesFile && CasesUrlOverride != null ? CasesUrlOverride : ToUrl(Application.streamingAssetsPath + "/" + file);
+                using var request = UnityWebRequest.Get(url);
                 yield return request.SendWebRequest();
                 if (request.result != UnityWebRequest.Result.Success)
                 {
                     var status = request.responseCode > 0 ? $" (HTTP {request.responseCode})" : "";
                     Finish(BootResult.LoadFailed(
                         options,
-                        $"could not load {CasesFile}{status}: {request.error}. Run `uv run hv-game export --unity` and rebuild."));
+                        $"could not load {file}{status}: {request.error}. Run `uv run hv-game export --unity` and rebuild."));
                     yield break;
                 }
-                Finish(Create(request.downloadHandler.text, options));
+                texts.Add(request.downloadHandler.text);
             }
+            Finish(Create(texts[0], options, texts.Count > 1 ? texts[1] : null));
         }
 
         /// <summary>
@@ -147,11 +151,11 @@ namespace HvGame.Game
                 {
                     Debug.Log($"[Boot] weather {result.Weather.Id}, {(result.FreeOrder ? "free choice" : "guided route")}");
                 }
-                if (DesktopApp.IsDesktop)
+                if (Headset.WholeGame)
                 {
                     AudioDirector.Ahead(result.Weather?.Id);
                 }
-                if (DesktopApp.IsDesktop && result.Unbuilt.Count > 0)
+                if (Headset.WholeGame && result.Unbuilt.Count > 0)
                 {
                     Debug.Log($"[Boot] not built yet: {string.Join(" ", result.Unbuilt)}");
                 }
@@ -198,7 +202,7 @@ namespace HvGame.Game
             {
                 return Application.absoluteURL ?? "";
             }
-            return CommandLineQuery(Environment.GetCommandLineArgs());
+            return Headset.Is && !DesktopApp.IsDesktop ? "?release=" : CommandLineQuery(Environment.GetCommandLineArgs()); // the headset draws from all cases, as version 3's
         }
 
         /// <summary>

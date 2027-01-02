@@ -206,6 +206,10 @@ namespace HvGame.Game
         /// </summary>
         private (AimCandidate?, GameObject?) Pick(RulesGame game, FirstPersonPlayer player)
         {
+            if (RayOverride == null && _runner?.Rig is { InHeadset: true } rig)
+            {
+                return rig.Pointer is { } hand ? PickAlong(game, player, hand, 0f) : (null, null);
+            }
             var eye = player.Eye.transform;
             var view = _runner?.View;
             if (RayOverride != null || view == null || view.View == ViewMode.First)
@@ -351,6 +355,7 @@ namespace HvGame.Game
             _highlight.transform.SetPositionAndRotation(centre, turn);
             var edges = _highlight.transform;
             var i = 0;
+            var near = _runner?.Rig is { InHeadset: true } rig ? edges.InverseTransformPoint(rig.Eye.transform.position) : (Vector3?)null;
             // Four edges along each axis, at the corners of the other two.
             for (var axis = 0; axis < 3; axis++)
             {
@@ -365,6 +370,11 @@ namespace HvGame.Game
                     scale[axis] = size[axis] + HighlightEdgeM;
                     var edge = edges.GetChild(i++);
                     edge.localPosition = offset;
+                    if (near is { } eye) // one that passes the eyes closely would look like a beam
+                    {
+                        var thin = HighlightEdgeM - (float)BoxEdges.Thickness((offset.x, offset.y, offset.z), (scale.x, scale.y, scale.z), (eye.x, eye.y, eye.z));
+                        scale -= Vector3.one * thin;
+                    }
                     edge.localScale = scale;
                 }
             }

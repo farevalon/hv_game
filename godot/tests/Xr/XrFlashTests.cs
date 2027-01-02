@@ -51,15 +51,16 @@ namespace HvGame.GodotTests
 
         /// <summary>
         /// The most opposite changes of a tenth or more in any second, over every scene and at every angle, and where; how many lightnings there were, and the longest wait
-        /// of one. <paramref name="ruled"/> false: without the rule for the lightning.
+        /// of one. <paramref name="ruled"/> false: without the rule for the lightning. The acts are frames at <paramref name="fps"/>.
         /// </summary>
-        private static Result Play(IEnumerable<Act> acts, bool reduced, bool ruled = true)
+        private static Result Play(IEnumerable<Act> acts, bool reduced, bool ruled = true, int fps = 72)
         {
+            var dt = 1.0 / fps;
             StormShow? storm = null;
             var (lightnings, waited, longest) = (0, 0.0, 0.0);
             var comfort = new XrComfort();
             var red = new ViolationFlash();
-            var counts = (from scene in Scenes from degrees in Degrees select (Scene: scene, Degrees: degrees, Count: new Counter())).ToArray();
+            var counts = (from scene in Scenes from degrees in Degrees select (Scene: scene, Degrees: degrees, Count: new Counter(fps))).ToArray();
             var overlay = new ElectrocutionOverlay { Reduced = reduced };
             var (struck, burns, flames, glow, arc, at) = (-1.0, false, 0.0, new HeatGlow(), (Light: 0.0, Bolts: 0.0), 0);
             foreach (var act in acts)
@@ -82,23 +83,23 @@ namespace HvGame.GodotTests
                 {
                     red.Trigger(reduced, dying);
                 }
-                var violation = red.Tick(Frame, reduced, dying);
-                var heat = glow.Tick(Frame, act.Hot && !dying, dying && burns ? struck : -1, reduced);
+                var violation = red.Tick(dt, reduced, dying);
+                var heat = glow.Tick(dt, act.Hot && !dying, dying && burns ? struck : -1, reduced);
                 if (act.Due && storm is not { Light: > 0 })
                 {
-                    (storm, waited) = (StormBefore(Frame / 2, reduced), 0);
+                    (storm, waited) = (StormBefore(dt / 2, reduced), 0);
                 }
                 if (storm != null) // as UiRoot
                 {
                     var dark = storm.Light <= 0;
-                    storm.Tick(Frame, "near", reduced, StormShow.Waits(violation, heat, dying, false) || dark && comfort.SkyWaits);
+                    storm.Tick(dt, "near", reduced, StormShow.Waits(violation, heat, dying, false) || dark && comfort.SkyWaits);
                     lightnings += dark && storm.Light > 0 ? 1 : 0;
-                    waited += storm.Strike < 0 ? Frame : 0;
+                    waited += storm.Strike < 0 ? dt : 0;
                     longest = Math.Max(longest, waited);
                 }
                 var sky = storm?.Light ?? 0;
-                var frame = overlay.Tick(Frame, dying, dying ? Death - struck : 0, false, burns);
-                var cover = comfort.Tick(Frame, dying ? 0 : act.Away, true, frame.Black,
+                var frame = overlay.Tick(dt, dying, dying ? Death - struck : 0, false, burns);
+                var cover = comfort.Tick(dt, dying ? 0 : act.Away, true, frame.Black,
                     XrComfort.FlashShare * (dying ? frame.FlashAlpha * frame.Flash : violation), heat, still: dying, sky: ruled ? sky : 0);
                 var clear = cover.ClearDeg * Math.PI / 180;
                 foreach (var (scene, degrees, count) in counts)
@@ -114,7 +115,7 @@ namespace HvGame.GodotTests
                 flames = dying && burns ? BurnLook.Level(struck) * FlameLook.Sway(struck, 0, reduced) : 0; // the light of the clothes, as in AllLightsTests
                 arc = XrArc.At(dying && !burns ? struck : -1, reduced, cover.Flash / (XrComfort.FlashShare * alpha));
                 at++;
-                if (dying && (struck += Frame) >= Death)
+                if (dying && (struck += dt) >= Death)
                 {
                     struck = -1;
                     comfort.Blink(); // the respawn
@@ -124,7 +125,7 @@ namespace HvGame.GodotTests
             return new Result(worst.Count.Most, $"{worst.Degrees} degrees from the middle, over a scene of {worst.Scene}", lightnings, longest);
         }
 
-        private sealed class Counter
+        private sealed class Counter(int fps)
         {
             private readonly Queue<int> _turns = new();
             private double _extreme = double.NaN;
@@ -148,7 +149,7 @@ namespace HvGame.GodotTests
                 }
                 (_way, _extreme) = (Math.Sign(light - _extreme), light);
                 _turns.Enqueue(frame);
-                while (_turns.Peek() <= frame - 72)
+                while (_turns.Peek() <= frame - fps)
                 {
                     _turns.Dequeue();
                 }
@@ -273,12 +274,25 @@ namespace HvGame.GodotTests
             TestContext.Out.WriteLine($"{seen.Lightnings} lightnings, {seen.Most} changes at most");
         }
 
-        /// <summary>The count sees the danger: without the rule quick jumps and a lightning are more than three flashes in a second.</summary>
+        /// <summary>A lightning is lit, then three quick jumps, at any moment of it: without the rule that is more than three flashes in a second.</summary>
         [Test]
-        public void WithoutTheRuleALightningIsOneFlashTooMany()
+        public void ThreeQuickJumpsInALightning([Values] bool reduced, [Values(36, 72, 120)] int fps)
         {
-            var most = Enumerable.Range(6, 30).Max(apart => Play(Enumerable.Range(0, 72 * 5).Select(i => new Act(Jump: i >= 36 && (i - 36) % apart == 0, Due: i == 100)), false, ruled: false).Most);
-            Assert.That(most, Is.GreaterThan(6));
+            var (with, without) = (0, 0);
+            for (var apart = 0.15; apart < 0.45; apart += 0.05)
+            {
+                for (var late = 0.05; late < (reduced ? 6 : 2); late += 0.15)
+                {
+                    int At(double seconds) => (int)Math.Round(seconds * fps);
+                    var jumps = new[] { 0, 1, 2 }.Select(n => At(1.5 + late + n * apart)).ToHashSet();
+                    var acts = Enumerable.Range(0, At(4.5 + late)).Select(i => new Act(Jump: jumps.Contains(i), Due: i == At(1.5))).ToList();
+                    var seen = Play(acts, reduced, fps: fps);
+                    Assert.That(seen.Lightnings, Is.EqualTo(1));
+                    with = Math.Max(with, seen.Most);
+                    without = Math.Max(without, Play(acts, reduced, ruled: false, fps).Most);
+                }
+            }
+            Assert.That((with <= 6, without > 6), Is.EqualTo((true, true)), $"{with} changes with the rule, {without} without");
         }
 
         /// <summary>A lightning waits for room beside a jump, comes at once when there is room, and a lit one never stands still because of itself.</summary>
