@@ -325,6 +325,65 @@ namespace HvGame.Tests
             Assert.AreEqual("71", start.Seed.value);
         }
 
+        /// <summary>The two lists of the start screen: opened, chosen from and closed with the ray.</summary>
+        [UnityTest]
+        public IEnumerator TheWeatherAndTheMoodAreChosenWithTheHand()
+        {
+            yield return LoadBoot();
+            var lobby = Object.FindAnyObjectByType<XrLobby>();
+            VisualElement Start() => Object.FindAnyObjectByType<StartScreen>().Root;
+            IEnumerator Click(VisualElement element)
+            {
+                element.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(element);
+                yield return Frames(3);
+                PointAt(lobby.Screen.Dialogs, element, lobby.Room.transform);
+                yield return Quiet();
+                yield return Push(new XrInput { Trigger = 1 });
+            }
+            foreach (var (list, choice) in new[] { ("mood", "grumpy"), ("weather", "snow") }) // another weather draws the start screen again
+            {
+                DropList Field() => Start().Q<DropList>(list);
+                yield return Click(Field());
+                Assert.IsTrue(Field().IsOpen, $"{list}: the list is open");
+                var row = Start().Q($"{list}-{choice}");
+                Assert.IsNotNull(row, choice);
+                Readable(Start().Q($"{list}-list"), $"the list {list}");
+                var words = TextsOf(row).Single(t => t.text.Any(char.IsLetter)).text;
+                yield return Click(row);
+                yield return Until(() => Field() is { IsOpen: false } field && field.Shown.EndsWith(words), $"{list}: {words} is chosen", 10);
+            }
+            Assert.AreEqual("grumpy", DesktopSettings.Current.Mood);
+            Assert.AreEqual("snow", Boot.Current.Result.Weather.Id);
+        }
+
+        /// <summary>The thermographic camera in the hand has its screen above it, facing the eyes, with letters large enough; put away, the board is gone.</summary>
+        [UnityTest]
+        public IEnumerator TheThermographicCameraHasItsBoard()
+        {
+            yield return Play();
+            var (game, board) = (GameRunner.Current.Game, _rig.Screen.Finder);
+            Assert.IsFalse(board.Visible);
+            game.ToggleItem("thermal_camera");
+            Assert.AreEqual("thermal_camera", game.Held);
+            yield return Frames(XrBoards.PlayFrames + 3);
+            Assert.IsTrue(board.Visible);
+            var (eye, hand) = (_rig.Eye.transform.position, _rig.Room.Right.Grip.position);
+            Assert.Less(Vector3.Distance(board.Place.position, hand), 0.5f, "at the hand that holds the camera");
+            Assert.Greater(Mathf.Abs(Vector3.Dot(board.Place.forward, (board.Place.position - eye).normalized)), 0.9f, "its front to the eyes");
+            var panel = _ui.Root.Q("viewfinder");
+            var texts = TextsOf(panel);
+            Assert.Greater(texts.Count, 0);
+            NoKeys(panel, "the camera's board");
+            foreach (var text in texts)
+            {
+                var high = text.resolvedStyle.fontSize * panel.resolvedStyle.scale.value.y * XrBoards.Finder.WidthM / XrBoards.Finder.UnitsX;
+                Assert.GreaterOrEqual(Mathf.Rad2Deg * high / XrBoards.Finder.DistanceM, 0.95, $"\"{text.text}\" is too small");
+            }
+            game.ToggleItem("thermal_camera");
+            yield return Frames(XrBoards.PlayFrames + 3);
+            Assert.IsFalse(board.Visible, "the camera is put away");
+        }
+
         /// <summary>T-545: the scroll bar has its room also while it is hidden, so it changes the width of no text and can never go on and off without end.</summary>
         [UnityTest]
         public IEnumerator TheScrollBarChangesNoWidth()

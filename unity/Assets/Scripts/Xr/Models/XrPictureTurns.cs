@@ -4,7 +4,7 @@ namespace HvGame.Game
 {
     /// <summary>
     /// When the picture of all the headset's panels is drawn, and when the thermographic camera's picture of the site (T-552). Version 3 draws each board by itself
-    /// (<see cref="XrTurns"/>); here all boards share one picture (<c>XrPicture</c>). In play both are drawn once in <see cref="XrBoards.PlayFrames"/> frames and
+    /// (<c>XrTurns</c>); here all boards share one picture (<c>XrPicture</c>). In play both are drawn once in <see cref="XrBoards.PlayFrames"/> frames and
     /// never in the same one: first the camera's, in the next frame the panels, which show it. News on a board is drawn at once, and the camera's picture then
     /// comes one frame later. An open dialog is drawn in every frame, as the pointer moves over it. Pure.
     /// </summary>
