@@ -1,0 +1,45 @@
+CHECKING THE QUEST 3 APP, GODOT VERSION (TEST BUILD 5): 10 MINUTES
+
+Thank you for trying it. You need no knowledge of electricity. Mistakes in the game are fine, they are part of it.
+Read "1 READ FIRST" about flashing light before you start.
+
+PREPARE
+- 2 m x 2 m without furniture, lamps, pets or children, and a boundary around it in the headset. Pull the cable out.
+- Have a second person in the room if you can.
+
+THE CONTROLLERS
+  Right hand     aims with a blue ray          Right trigger   act, answer, click
+  Right grip     use the tool in the hand      A               next tool
+  B              climb down, back              X               equipment and tools
+  Y              task panel                    Menu (left)     pause
+  Left stick     forward, let go: jump         Right stick     left, right: turn
+
+TRY
+ 1. Start the app and stand still for a moment. Can you read the start screen? Is "Reduce flashing" on? Leave it on.
+    "Pick up both controllers." means that the headset does not see one of them or both: hold them in front of you.
+ 2. Choose "Normal weather". Point with the right hand at Start and pull the trigger.
+ 3. Look around slowly, then faster. Does the picture stay calm?
+ 4. Take a step. Then push the left stick forward, aim the ring at the ground and let go. Can you still read the distance on the board while you aim, also close to your feet?
+ 5. Do what the panel at your left hand says. Can you read all of it when you look straight at it? X opens the equipment, the right trigger acts, the right grip uses the tool.
+ 6. Finish one station. Messages in front of you glide to a free place: is that pleasant or disturbing?
+ 7. After 10 minutes at the latest take the headset off, even if you feel well. If you feel unwell, stop at once.
+
+REPORT (short answers; leave out what you did not try; no medical details, only whether you felt unwell and when)
+ - Did it start? If not, what was the message?
+ - Which version stands at the bottom of the start screen? "Version 3.1.0, test build 5" and a code in brackets.
+ - System version of the headset (Settings, Software update)?
+ - Was it smooth? If not, where and in which weather?
+ - Could you read all texts when you looked straight at them? Which one not? Above all: the panel at your left hand.
+   (The edge of the picture can be blurred on purpose. Did that disturb you?)
+ - Did the controllers vibrate, and was it too much or too little? It can be switched off on the start board and in the pause.
+ - Did messages or boards ever hide something important?
+ - Did the ray hit what you meant? Did hands and tools lie right?
+ - Did you feel unwell? After how many minutes, and doing what?
+ - Did you finish a station?
+ - Where did you not know what to do?
+ - What did you like, what disturbed you?
+ A photo or a picture of an error message helps.
+
+HAVE YOU TRIED THE OTHER APP TOO, "HV SAFETY TRAINER VR (UNITY)"? Its check sheet has questions that compare the two.
+
+MORE TIME, ON ANOTHER DAY: the long sheet with 21 steps, "First try with the headset" on https://farevalon.github.io/hv_game/godot-v3-vr/

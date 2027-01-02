@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### One zip file for the person who tries a headset app (T-569)
+
+- The texts for the tester of Godot's app are in the repository now, as Unity's are: read first with the warning about flashing light, install from Windows, check sheet. They are for test build 5, ask which version the start board shows, and lie beside every package that GitHub builds.
+- The texts of both apps say that the two can be in the headset at the same time and how to tell them apart: by name, and by the version on the start board.
+- A script packs package, texts and licences into one zip file. It refuses a package of another app, version or commit, so that the sheet and the app always belong together.
+
+**Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).
+
 ### The games say which version they are (T-549)
 
 - The start screen of both desktop games shows the version, small, beside the buttons: "Version 4.0.1". The log's first lines name it too. This comes with the next frozen versions; the frozen builds stay as they are.

@@ -55,7 +55,7 @@ page *Actions*, *Godot Quest*, the newest green run of `main`, at the bottom *go
 
 ```bash
 RUN=$(gh run list -R farevalon/hv_game --workflow godot-quest.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk
+mkdir -p ~/quest && rm -f ~/quest/HvGameVR.apk ~/quest/[123]" "*.txt
 gh run download "$RUN" -R farevalon/hv_game -n godot-quest-apk --dir ~/quest
 ```
 
@@ -280,6 +280,23 @@ with the commit into the job's checkout, and the start board, the log and the pa
 build 5 (1a2b3c4)". Raise it when a test build is added to `builds/`; a test reminds of it (T-549).
 Hand out only packages from a push or a manual run on `main`: in the run of a pull request
 the commit shown is GitHub's temporary merge commit, which nobody finds later.
+
+### The zip file for the tester (T-569)
+
+Beside every package that GitHub builds lie the texts for the person who tries it: read first, install from Windows, check sheet. Their
+sources are `godot/quest/` here and `unity/quest/` for the [Unity app](unity-v4-vr.md). A test compares the number of the test build in them with `VERSION`,
+so both change together; write "What is new" again then.
+
+`scripts/quest_zip.py` makes one zip file of package, texts and licences, with the commit and the checksums. It refuses a package of another
+app, version or commit than the one checked out. For Unity: `unity`, *Unity Quest*, `unity-quest-apk` and `HvGameVR-Unity.apk`.
+
+```bash
+git switch --detach <commit of a green run on main>
+gh run download <run> -R farevalon/hv_game -n godot-quest-apk --dir ~/quest-package
+uv run python scripts/quest_zip.py godot ~/quest-package/HvGameVR.apk ~/quest-zip
+```
+
+`~/quest-zip` then holds the zip file, `README.txt` and `SHA-256.txt`, ready for a new folder in `builds/`.
 
 `scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries

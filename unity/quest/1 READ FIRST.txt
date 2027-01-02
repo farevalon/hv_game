@@ -12,7 +12,7 @@ BEFORE ANYTHING ELSE: FLASHING LIGHT
 
 WHAT THIS IS
 - The same game as "HV Safety Trainer VR", made with another engine: Unity instead of Godot. Controls, stations and texts are the same.
-- Both apps can be in the headset at the same time. This one is called "HV Safety Trainer VR (Unity)".
+- Both apps can be in the headset at the same time. This one is called "HV Safety Trainer VR (Unity)", the other one "HV Safety Trainer VR". If you have started one and are not sure which: the version at the bottom of the start board is 4.1.0 in this one and 3.1.0 in the other.
 - We would like to know which of the two you like better: see "3 Check sheet Quest 3".
 
 IN SHORT
