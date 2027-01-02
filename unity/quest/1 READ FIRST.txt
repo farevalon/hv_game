@@ -1,4 +1,4 @@
-HV SAFETY TRAINER VR (UNITY) - TEST BUILD 2 FOR THE META QUEST 3
+HV SAFETY TRAINER VR (UNITY) - TEST BUILD 1 FOR THE META QUEST 3
 (version 4.1.0, 12 cases, 4 emergencies)
 
 THIS APP HAS NEVER RUN ON A REAL HEADSET YET. It was only tried in a simulated one. If it does not start, that is a useful answer too.

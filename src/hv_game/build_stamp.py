@@ -1,6 +1,6 @@
-"""What a test build of the headset's apps calls itself: ``4.1.0-test2+1a2b3c4`` (T-549).
+"""What a test build of the headset's apps calls itself: ``4.1.0-test1+1a2b3c4`` (T-549).
 
-The start screen turns it into "Version 4.1.0, test build 2 (1a2b3c4)", so that whoever tries the app can say
+The start screen turns it into "Version 4.1.0, test build 1 (1a2b3c4)", so that whoever tries the app can say
 what was tried. The version and the number stand once, in ``scripts/unity_quest.py`` and ``scripts/godot_quest.py``; the
 commit is the one being built.
 """

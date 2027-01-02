@@ -34,7 +34,7 @@ from hv_game.build_stamp import replaced, stamped
 ROOT = Path(__file__).resolve().parents[1]
 UNITY = ROOT / "unity"
 
-VERSION = "4.1.0-test2"
+VERSION = "4.1.0-test1"
 """The app's version and the number of the next test build: one more than the newest in ``builds/``.
 Its start board shows it (T-549)."""
 

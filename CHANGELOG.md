@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### The games say which version they are (T-549)
 
 - The start screen of both desktop games shows the version, small, beside the buttons: "Version 4.0.1". The log's first lines name it too. This comes with the next frozen versions; the frozen builds stay as they are.
-- The start boards of both headset apps also name the test build and its code: "Version 4.1.0, test build 2 (1a2b3c4)". So whoever tries an app can say which one it was. The check sheet of the Unity app asks for it.
+- The start boards of both headset apps also name the test build and its code: "Version 4.1.0, test build 1 (1a2b3c4)". So whoever tries an app can say which one it was. The check sheet of the Unity app asks for it.
 - The number stands in one place for each game, and GitHub's check of each app fails if the package has another one.
 
 **Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).

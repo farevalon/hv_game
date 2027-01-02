@@ -54,7 +54,7 @@ from hv_game.cases.loader import POOL_PATH, load_pool  # noqa: E402
 
 GODOT = ROOT / "godot"
 
-VERSION = "3.1.0-test6"
+VERSION = "3.1.0-test5"
 """The app's version and the number of the next test build: one more than the newest in ``builds/``.
 Its start board shows it (T-549)."""
 

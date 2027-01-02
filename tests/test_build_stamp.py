@@ -31,6 +31,17 @@ def test_the_texts_beside_the_unity_app_name_its_number():
     assert f'"Version {version}, test build {number}"' in texts[2]
 
 
+def test_the_unity_desktop_game_has_the_newest_version_of_the_docs():
+    """A correction gets its row in docs/versions.md; the game must call itself so, as in tests/test_godot.py."""
+    rows = re.findall(
+        r"(?m)^\| (\d+\.\d+\.\d+) \| Unity 6 \(native\) \| desktop \|",
+        (ROOT / "docs" / "versions.md").read_text(encoding="utf-8"),
+    )
+    settings = (ROOT / "unity/ProjectSettings/ProjectSettings.asset").read_text(encoding="utf-8")
+    newest = max(rows, key=lambda row: [int(part) for part in row.split(".")])
+    assert re.search(r"(?m)^  bundleVersion: (\S+)$", settings)[1] == newest
+
+
 def test_the_screens_read_the_version_from_the_project():
     unity = (ROOT / "unity/Assets/Scripts/Ui/Desktop/DesktopStart.cs").read_text(encoding="utf-8")
     assert "StartModel.VersionLine(Application.version)" in unity
