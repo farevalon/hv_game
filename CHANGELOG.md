@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Godot VR: small corrections for the next test build (T-555, T-558, T-559)
+
+In the VR app only; the desktop game is unchanged:
+
+- The start board begins with a warning: "Flashing light: do not play if it has ever made you unwell or you have ever had a seizure." It stays in sight while the board scrolls.
+- While the headset does not see both controllers, the start board says "Pick up both controllers."
+- While the hand points at the kiosk's SCADA screen, the alarm's message and the prompt move aside. They could stand just in front of it.
+- Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
+
+**Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Downloads: Godot 3.3.1 and Unity 4.0.1 for Windows, test build 4 for the Quest 3 (T-547) ([#122](https://github.com/farevalon/hv_game/pull/122))
 
 - Both corrected desktop games are finished and frozen. Each is **one zip file**, downloaded with one click and without a GitHub account: a table in the README and on the page
