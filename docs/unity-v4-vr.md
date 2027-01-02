@@ -84,24 +84,43 @@ The script's head, hands and buttons go through the Input System as devices of t
 
 Godot's values: 72 pictures a second, up to 2016 x 2112 pixels for each eye, 4 samples at edges, medium quality with the sun's shadows drawn once, *Reduce flashing* on, no shimmering air.
 
-**The colours need care.** The desktop game sends the finished picture through a curve (`SceneCurve`), and a second pass over the picture is expensive on the Quest and costs foveation. Unity's answer is
+**The colours need care.** The desktop game sends the finished picture through a curve (`SceneCurve`). The headset's app does the same for now: one more pass over the picture, which costs graphics time. Unity's answer is
 [on-tile post-processing][ontile]: the curve is applied inside the chip before the picture leaves it. Its source for 6000.7 takes our kind of curve (`ColorLookup`) and 4 samples. Whether it stays on the chip with our picture format
-shows on the headset only; the colours themselves are compared with the desktop's pictures. If it fails, the curve goes into the surfaces' shaders, which is more work.
+shows on the headset only, and set up wrongly it can leave the picture black, so it is not switched on before the first try: T-561, and only if the graphics chip is too slow. If it fails, the curve goes into the surfaces' shaders, which is more work.
+
+**Less sharp at the edge of the view** (foveation), as in Godot's app: up to the strongest level, and only while the graphics chip needs it. Unity begins without any, so `XrDisplay` sets the level when the headset's display starts and writes it to
+the log (`[Display] foveation`). **Pictures a second:** the OpenXR package cannot ask for a rate, so the headset's own setting counts; the log names it and how many pictures came late (`[Speed]`).
 
 **Limit: 400 draw calls and 1.3 million triangles** in a picture without a dialog, as Godot's app (reasons there: [how much is drawn](godot-v3-vr.md#how-much-is-drawn)). Unity counts both itself, also in a finished player; the stand-in writes
 them for every view. The job fails above the limit. It counts at every station and on a grid of 4 m, in 16 directions each, and takes the worst; to the renderer's own figure it adds the boards' picture, and it counts the visible parts a second time by itself, as the renderer may join calls. The thermographic camera's picture comes on top while it is held. The sun's shadows are one picture on the ground, drawn once at the start, as in Godot's app (`GroundShadow`): one draw call in each view, and the log says how many the picture took (`[Scene] shadows on the ground`).
 
-Counted on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
+Measured on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is in each run one of the grid or of a station, the boards' picture is in the numbers):
 
 | Run | Worst view, draw calls | Triangles in the world, at most |
 |---|---|---|
-| Seed 1, normal weather | 273 | 93,000 |
-| Seed 2, snow | 298 | 128,000 |
-| Seed 28, normal weather, thermographic camera in hand | 302 | 136,000 |
-| Seed 42, ash | 333 | 164,000 |
+| Seed 1, normal weather | 274 | 93,000 |
+| Seed 2, snow | 302 | 128,000 |
+| Seed 28, normal weather, thermographic camera in hand | 301 | 136,000 |
+| Seed 42, ash | 334 | 164,000 |
 | The shadows on the ground, once | about 100 | - |
 
-Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The table holds our own count of the visible parts, the 4 calls that the renderer adds in every view, and the boards' picture once. The jobs of that day printed up to 372: they took the renderer's figure from two frames, and when the boards' picture, which is drawn in one of four frames, fell into the first of them, it was counted twice. Now four frames are compared with four (`HeadsetPlaythrough.Drawn`). Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The boards' picture is drawn in one of four frames, so the count compares four frames with four (`HeadsetPlaythrough.Drawn`). Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+
+## Comfort: each rule has a test
+
+The rules are those of the [guidelines](desktop-guidelines.md), "Only in VR". The tests play the app's own scene in the Editor on GitHub, with a stand-in for the headset (`XrComfortTests` unless named otherwise); how it feels, only a person can say.
+
+| Rule | Test |
+|---|---|
+| Only the player moves the view; a turn has dark edges, a jump, the ladder and the way back after an accident happen in the dark | `ATurnHasDarkEdges...`, `AnElectrocution...`, `BurningClothes...`, `EveryWeather...` |
+| At most 3 pulses a second over everything that covers the view | `TheViewPulsesAtMostThreeTimesASecond`: turning and jumping without a stop, with an electrocution in the middle |
+| *Reduce flashing*, dark edges and medium quality from the start; the shadows are drawn once | `AHeadsetBeginsGently` (`XrParityTests`), `TheSunDrawsItsShadowsOnTheGroundOnce` (`XrSceneTests`) |
+| No shimmering air | `EveryWeatherIsThereAndLeavesTheView` |
+| A jump into a live working zone is an electrocution, and the ring does not warn | `AJumpIntoALiveWorkingZoneIsAnElectrocution` |
+| The head's height never counts | `TheHeightOfTheHeadNeverCounts` |
+| Texts of about one degree or more, with the controllers' buttons | `XrPanelTests` |
+| A head away from the body sees dark and its hand reaches nothing; who takes the headset off gets the pause | `AHeadThroughTheFence...`, `TakingTheHeadsetOff...` |
+| An accident is felt in both hands; switched off, nothing is | `AnElectrocution...`, `WithoutVibration...` |
 
 ## What the desktop and the headset share
 
@@ -135,7 +154,7 @@ Each step is one commit or more on `feature/unity-vr`, and each ends with someth
 | 4 | T-550, T-551 | the rig: head, hands, controllers; walk, snap turn, teleport, aim, climb | L | a whole run played by the stand-in, by the hands alone |
 | 5 | T-552 | boards at the hands and in the room, pointer, messages, start, questions, summary, SCADA, controller names | L | every dialog opened, read and closed by the controllers; letters about one degree |
 | 6 | T-553 | comfort, accidents, tools, sleeves, vibration, sounds at the head, heat picture, weather | L | the rules of the guidelines, each with a test |
-| 7 | T-553 | quality levels, on-tile curve, foveation, draw calls | M | at most 400 draw calls from every approach and on a grid |
+| 7 | T-553 | quality levels, foveation, draw calls (the on-tile curve is T-561, after the first try) | M | at most 400 draw calls from every approach and on a grid |
 | 8 | T-553 | pictures of every station looked at, install guide, zip for the tester | S | the package can be handed over |
 
 Step 1 comes first because most of what can stop the whole plan is in it. Steps 2 and 3 can run side by side with it while GitHub builds.
