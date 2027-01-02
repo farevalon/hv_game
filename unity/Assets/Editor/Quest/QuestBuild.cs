@@ -29,14 +29,11 @@ namespace HvGame.Editor.Quest
         /// <summary>The app, relative to the project.</summary>
         public const string App = "Builds/Quest/HvGameVR-Unity.apk";
 
-        /// <summary>Another name than Godot's app, so that both can be on one headset.</summary>
+        /// <summary>Another name than Godot's app, so that both can be on one headset. The version comes from <c>scripts/unity_quest.py stamp</c>.</summary>
         public const string PackageName = "hvgame.safetytrainer.vr.unity";
 
         /// <summary>What the headset's library shows.</summary>
         public const string Title = "HV Safety Trainer VR (Unity)";
-
-        /// <summary>The version the headset's settings show.</summary>
-        public const string Version = "4.1.0";
 
         /// <summary>Meta's own name of the Quest 3 in the manifest; the package writes an older one (<c>eureka</c>).</summary>
         public const string Device = "quest3";
@@ -58,7 +55,6 @@ namespace HvGame.Editor.Quest
         {
             var target = NamedBuildTarget.Android;
             PlayerSettings.productName = Title;
-            PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(target, PackageName);
             PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetIl2CppCodeGeneration(target, Il2CppCodeGeneration.OptimizeSpeed);

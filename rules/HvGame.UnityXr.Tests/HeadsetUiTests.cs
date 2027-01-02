@@ -35,6 +35,17 @@ namespace HvGame.UnityXr.Tests
             return all.Distinct().ToList();
         }
 
+        [TestCase("4.0.1", "Version 4.0.1")]
+        [TestCase("4.1.0-test2+1a2b3c4", "Version 4.1.0, test build 2 (1a2b3c4)")]
+        [TestCase("3.1.0-test6", "Version 3.1.0, test build 6")]
+        [TestCase("4.1.0+1a2b3c4", "Version 4.1.0 (1a2b3c4)")]
+        [TestCase("something else", "Version something else")]
+        public void BothStartScreensSayTheVersionAlike(string version, string line)
+        {
+            Assert.That(Mine.StartModel.VersionLine(version), Is.EqualTo(line));
+            Assert.That(Three.StartModel.VersionLine(version), Is.EqualTo(line));
+        }
+
         [Test]
         public void EveryTextNamesTheSameButtons()
         {

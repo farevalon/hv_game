@@ -70,6 +70,7 @@ namespace HvGame
             GetTree().AutoAcceptQuit = false; // _Notification closes the window
             var smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
             var status = GetNode<Label>("Hud/Status");
+            GD.Print($"[Boot] {StartScreen.Version}");
             StartHeadset();
             try
             {

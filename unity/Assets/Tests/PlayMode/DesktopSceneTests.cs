@@ -91,6 +91,7 @@ namespace HvGame.Tests
             Assert.AreEqual(DisplayStyle.None, screen.Root.Q("start-screen").resolvedStyle.display, "version 2's screen is covered");
             Assert.IsTrue(screen.Root.Q<Button>("desktop-start-button").enabledSelf);
             Assert.IsNull(screen.Root.Q("start-unbuilt"), "every station is built");
+            Assert.AreEqual($"Version {Application.version}", screen.Root.Q<Label>("start-version").text);
 
             yield return StartRun(screen);
             var runner = GameRunner.Current;

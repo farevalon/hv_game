@@ -26,6 +26,7 @@ TRY
 
 REPORT (short answers; leave out what you did not try; no medical details, only whether you felt unwell and when)
  - Did it start? If not, what was the message?
+ - Which version stands at the bottom of the start screen? "Version 4.1.0, test build 1" and a code in brackets.
  - System version of the headset (Settings, Software update)?
  - Was it smooth? If not, where and in which weather?
  - Could you read all texts when you looked straight at them? Which one not? Above all: the panel at your left hand.

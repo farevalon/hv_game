@@ -223,7 +223,9 @@ def test_prepare_switches_openxr_on_and_adds_only_the_scene(tmp_path):
     )
     added = [line for line in after if line and line not in before]
     assert "openxr/enabled=true" in added and not any("etc2" in line for line in added)
-    assert [line for line in after if line in before and line] == [line for line in before if line]
+    version = next(line for line in before if line.startswith("config/version="))
+    assert [line for line in after if line in before and line] == [line for line in before if line and line != version]
+    assert sum(line.startswith(f'config/version="{quest.VERSION}+') for line in added) == 1  # as the app calls itself
     script = re.search(r'path="res://([^"]+)"', (tmp_path / "simulated.tscn").read_text(encoding="utf-8"))[1]
     assert (GODOT / script).is_file()
     assert not (GODOT / "simulated.tscn").exists()  # never committed: an export would carry it

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-553, T-555, T-557 to T-560, T-563, T-565 to T-567)
+### The VR apps for the Meta Quest 3: Unity's second part and Godot's corrections; Unity's desktop panels come to rest (T-549, T-553, T-555, T-557 to T-560, T-563, T-565 to T-567)
 
 #### Unity: comfort, accidents, tools in the hand and speed (T-553, T-557, T-560, T-565, T-566)
 
@@ -32,6 +32,12 @@ In the VR app only; the desktop game is unchanged:
 - In a thunderstorm every lightning now counts among the at most three pulses a second, like a flash. It waits, with its thunder, while quick jumps and turns have used up the others.
 - After a jump or a turning step the message and the prompt are in front of you at once instead of gliding after the view, so that they cannot flicker with the fade. They still glide after a turn of the head. The board at the left hand is back in its place at once after a teleport.
 - Without the arc suit or the fleece one sees the bare forearm behind the hand or glove instead of an open end.
+
+#### All games: they say which version they are (T-549)
+
+- The start screen of both desktop games shows the version, small, beside the buttons: "Version 4.0.1". The log's first lines name it too. This comes with the next frozen versions; the frozen builds stay as they are.
+- The start boards of both headset apps also name the test build and its code: "Version 4.1.0, test build 1 (1a2b3c4)". So whoever tries an app can say which one it was. The check sheet of the Unity app asks for it.
+- The number stands in one place for each game, and GitHub's check of each app fails if the package has another one.
 
 ### Unity VR for the Meta Quest 3, first part: the app builds, one can walk, aim and work (T-550, T-551, T-552, T-554) ([#123](https://github.com/farevalon/hv_game/pull/123))
 

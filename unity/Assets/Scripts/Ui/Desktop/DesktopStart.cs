@@ -87,6 +87,7 @@ namespace HvGame.Game
             _start = Dt.Button("desktop-start-button", "Start", start, primary: true).In(foot);
             Dt.Button("desktop-quit-button", "Quit", () => DesktopApp.Quit()).In(foot);
             Dt.Text(StartModel.Disclaimer, Dt.Small, "text-muted").In(foot, "dt-grow");
+            Dt.Text(StartModel.VersionLine(Application.version), Dt.Small, "text-muted", wrap: false).In(foot).name = "start-version";
             schedule.Execute(() => _options.ShowFullScreen(Screen.fullScreen)).Every(250); // F11 works here too
         }
 

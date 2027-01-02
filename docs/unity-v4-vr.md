@@ -55,6 +55,8 @@ the headset. The committed manifest, its lock file, `ProjectSettings/` and the q
 | Key | Unity's debug key, which it makes new in each job: no secret. A new build is installed after removing the old one, as with Godot's | known from Godot's app |
 | Time | WebGL, also IL2CPP, takes 6 to 8 minutes with a warm cache. Android without a cache: 23 minutes for the build, 25 for the job (the first one, 2027-01-01); the app has 70 MB | measured |
 
+**Version.** The number of the version and of the next test build stand once, as `VERSION` in `scripts/unity_quest.py`. `unity_quest.py stamp` writes it with the commit into the job's checkout, so that the start board, the log and the headset's settings say the same: "Version 4.1.0, test build 1 (1a2b3c4)". Raise it when a test build is added to `builds/`; a test reminds of it, and of the texts in `unity/quest/` (T-549). Hand out only packages from a push or a manual run on `main`: in the run of a pull request the commit shown is GitHub's temporary merge commit, which nobody finds later.
+
 `scripts/unity_quest.py check-apk` fails the job unless the package has only arm64 libraries, among them the OpenXR loader and Unity's OpenXR part; the pool and `scene.json` equal to this checkout's; a manifest with our package name, the
 start category that [Meta asks for][manifest] (`com.oculus.intent.category.VR`) and **only the Quest 3** as device; no permission that we did not ask for (internet is taken out; the OpenXR loader brings two of its own, which let it ask the headset for its runtime and ask the player nothing); no mock headset; a valid signature; and at most
 250 MB, as Godot's. Unity's package would write the Quest 3 under its old name `eureka`; the build writes Meta's own, `quest3`.
