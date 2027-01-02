@@ -151,6 +151,25 @@ namespace HvGame.Tests
         }
 
         [UnityTest]
+        public IEnumerator WithoutAFloorTheEyesAreAtAUsualHeight()
+        {
+            (_says.Head, _says.Left, _says.Right) = (new Pose(new Vector3(0.1f, 0.02f, 0), Quaternion.identity), null, null); // the heights count from the head at the start
+            _says.Hold();
+            yield return Say();
+            using var devices = new XrDevices(() => _front);
+            Assert.IsTrue(devices.FloorKnown);
+            devices.Floor(false);
+            Assert.IsFalse(devices.FloorKnown);
+            var up = Vector3.up * XrDevices.UsualEyesM;
+            Same(new Pose(_says.Head.Value.position + up, Quaternion.identity), devices.Head, "head");
+            Same(new Pose(_says.Right.Value.Aim.position + up, _says.Right.Value.Aim.rotation), devices.Right?.Aim, "the hands with it");
+            Assert.IsFalse(devices.TakeRecentred());
+            devices.Floor(true);
+            Same(_says.Head.Value, devices.Head, "the headset has found the floor");
+            Assert.IsTrue(devices.TakeRecentred(), "the play space has moved: the feet stay");
+        }
+
+        [UnityTest]
         public IEnumerator WhatIsHeldWhenASceneBeginsCountsOnlyAfterItWasLetGo()
         {
             _says.Input = new XrInput { Trigger = 1, B = true, LeftStick = (0, 1) };

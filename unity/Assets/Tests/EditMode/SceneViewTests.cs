@@ -276,8 +276,11 @@ namespace HvGame.Tests
                 var film = view.Film!;
                 var drawn = Enumerable.Range(0, plan.Scene!.Stations.Count).SelectMany(i => view.Drawn(i)).Concat(view.Drawn(null)).ToList();
                 List<MeshRenderer> Ash() => _root!.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled && r.sharedMaterials.Any(m => m != null && m.shader.name == "HvGame/AshFilm")).ToList();
+                // Nothing of the weather keeps anybody from the run's first station, so that one is clean from the start.
+                var clean = Enumerable.Range(0, plan.Scene.Stations.Count).Where(i => AshPlan.Clean(plan.Game, i))
+                    .SelectMany(i => view.Drawn(i)).Count(d => d.Object.transform.Cast<Transform>().Any(t => t.name == "Ash"));
                 var all = Ash();
-                Assert.AreEqual(film.Count, all.Count);
+                Assert.AreEqual(film.Count - clean, all.Count);
                 Assert.That(all.Count, Is.InRange(20, drawn.Count + 60), "one for each drawing, and those of the props");
                 Assert.IsTrue(all.All(r => r.sharedMaterials.Distinct().Count() == 1), "no second material on anything");
                 var asked = AshPlan.FirstAsked(plan.Game)!.Value;

@@ -76,7 +76,7 @@ If it does not, 1 still gives the pictures of every station, and the plan says w
 
 The pictures are judged as Godot's (`check-simulated`): the job fails if a picture is missing, nearly of one colour or the same for both eyes, a target is out of reach, a board at a hand covers the message or the prompt, or one of these the target (`check_looks` in `scripts/unity.py`).
 
-The script's head, hands and buttons go through the Input System as devices of their own (`VirtualHeadset`), and the game reads them with the same `XrDevices` as in the headset. Two things go around it: the vibration, which only a test counts, and the Mock HMD's player, whose package brings a headset of its own.
+The script's head, hands and buttons go through the Input System as devices of their own (`VirtualHeadset`), and the game reads them with the same `XrDevices` as in the headset. Three things go around it: the vibration, which only a test counts; the headset's focus, its floor and a new middle of the room, which these devices cannot give; and the Mock HMD's player, whose package brings a headset of its own.
 
 **Only a headset shows** speed, comfort, sharpness, vibration, how the controllers lie in the hand, the Quest's own system (boundary, going away), foveation, and that the app starts at all.
 

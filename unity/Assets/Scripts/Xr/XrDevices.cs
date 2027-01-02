@@ -265,10 +265,15 @@ namespace HvGame.Game
         // Without a floor the heights count from where the head was at the start. Then a standing person's are taken, and the headset is asked again every other second.
         private void AskForTheFloor(XRInputSubsystem system)
         {
-            var knew = FloorKnown;
-            FloorKnown = system.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
-            (_liftM, _askAgain) = (FloorKnown ? 0 : UsualEyesM, Time.unscaledTime + 2);
-            _recentred |= FloorKnown && !knew; // the play space has moved
+            Floor(system.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor));
+            _askAgain = Time.unscaledTime + 2;
+        }
+
+        /// <summary>The headset's answer (also tests).</summary>
+        internal void Floor(bool known)
+        {
+            _recentred |= known && !FloorKnown; // the play space has moved
+            (FloorKnown, _liftM) = (known, known ? 0 : UsualEyesM);
         }
 
         private void OnRecentred(XRInputSubsystem _) => _recentred = true;
