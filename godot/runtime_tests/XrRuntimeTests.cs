@@ -941,10 +941,14 @@ namespace HvGame.RuntimeTests
             AssertThat(left.Look!.Gloves == WorkerGloves.Insulating && right.Look!.Gloves == WorkerGloves.Insulating).IsTrue();
             AssertThat(left.Shape != null && right.Shape != null).IsTrue();
             AssertThat(left.Sleeve == null && right.Sleeve == null).IsTrue(); // the workwear's are short
+            // Headless the worker's model cannot be read back: then there is a plain hand and nothing behind it (T-555).
+            var made = WorkerMeshes.Hand(false);
+            AssertThat(right.Arm == made?.Forearm && left.Arm == WorkerMeshes.Hand(true)?.Forearm).IsTrue();
             game.ToggleItem("arc_suit");
             await RuntimeWorld.Frames(3);
             var suit = new WorkerLook(WorkerSuit.Arc, false, false, WorkerGloves.Bare, false, null).SuitColour;
             AssertThat(left.Sleeve == suit && right.Sleeve == suit).IsTrue();
+            AssertThat(right.Arm == made?.Sleeve).IsTrue();
         }
 
         [AfterTest]

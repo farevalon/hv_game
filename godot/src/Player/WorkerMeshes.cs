@@ -23,7 +23,8 @@ namespace HvGame.Player
         private static ImageTexture? _cloth, _band;
         private static ArrayMesh? _arm, _cuff;
         private static (WorkerHold.ArmPart Hand, WorkerHold.ArmPart Cuff, WorkerHold.ArmPart Sleeve)? _parts;
-        private static readonly Dictionary<bool, (ArrayMesh Hand, ArrayMesh Cuff, ArrayMesh Sleeve)> Hands = new();
+        private static Func<WorkerHold.ArmPart>? _forearm; // made only for a headset's hands
+        private static readonly Dictionary<bool, (ArrayMesh Hand, ArrayMesh Cuff, ArrayMesh Sleeve, ArrayMesh Forearm)> Hands = new();
         private static readonly Dictionary<(uint, WorkerFinish), StandardMaterial3D> ArmMaterials = new();
         private static bool _relief;
 
@@ -33,16 +34,20 @@ namespace HvGame.Player
         /// <summary>The rolled cuff of a glove on <see cref="Arm"/>.</summary>
         public static ArrayMesh? Cuff => _cuff;
 
-        /// <summary>The hand of <see cref="Arm"/> alone with its cuff and a short sleeve (<see cref="WorkerHold.HandOf"/>), or null as long as nobody made the arm.</summary>
-        public static (ArrayMesh Hand, ArrayMesh Cuff, ArrayMesh Sleeve)? Hand(bool left)
+        /// <summary>
+        /// The hand of <see cref="Arm"/> alone with its cuff, a short sleeve and, for where no sleeve is, the bare forearm as far as that goes
+        /// (<see cref="WorkerHold.HandOf"/>), or null as long as nobody made the arm.
+        /// </summary>
+        public static (ArrayMesh Hand, ArrayMesh Cuff, ArrayMesh Sleeve, ArrayMesh Forearm)? Hand(bool left)
         {
-            if (_parts is not { } parts)
+            if (_parts is not { } parts || _forearm is not { } forearm)
             {
                 return null;
             }
             if (!Hands.TryGetValue(left, out var made))
             {
-                Hands[left] = made = (MeshOf(WorkerHold.HandOf(parts.Hand, left)), MeshOf(WorkerHold.HandOf(parts.Cuff, left)), MeshOf(WorkerHold.HandOf(parts.Sleeve, left)));
+                Hands[left] = made = (MeshOf(WorkerHold.HandOf(parts.Hand, left)), MeshOf(WorkerHold.HandOf(parts.Cuff, left)), MeshOf(WorkerHold.HandOf(parts.Sleeve, left)),
+                    MeshOf(WorkerHold.HandOf(forearm(), left)));
             }
             return made;
         }
@@ -108,7 +113,7 @@ namespace HvGame.Player
             Faces.Clear();
             ArmMaterials.Clear();
             Hands.Clear();
-            (_cloth, _band, _arm, _cuff, _parts) = (null, null, null, null, null);
+            (_cloth, _band, _arm, _cuff, _parts, _forearm) = (null, null, null, null, null, null);
             ToolNodes.Clear();
         }
 
@@ -189,8 +194,9 @@ namespace HvGame.Player
                 return;
             }
             var (x, y, z, o) = (toModel.Basis.X, toModel.Basis.Y, toModel.Basis.Z, toModel.Origin);
+            var model = new System.Numerics.Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, o.X, o.Y, o.Z, 1);
             var arm = new ArrayMesh();
-            var pieces = hold.ViewArm(parts, new System.Numerics.Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, o.X, o.Y, o.Z, 1), bind, boneOf);
+            var pieces = hold.ViewArm(parts, model, bind, boneOf);
             foreach (var part in pieces)
             {
                 arm.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(part.Points, part.Normals, part.Right, part.Uv, part.Shade, part.Index));
@@ -199,6 +205,7 @@ namespace HvGame.Player
             var roll = WorkerKit.Cuff(pieces, hold.ViewWrist, hold.ViewBack);
             _cuff = MeshOf(roll);
             _parts = (pieces.Single(p => p.Name == WorkerHands.GloveMaterial), roll, hold.ShortSleeve(pieces.Single(p => p.Name == WorkerShape.Skin)));
+            _forearm = () => hold.ShortSleeve(hold.ViewArm(parts, model, bind, boneOf, bare: true).Single(p => p.Name == WorkerShape.Skin));
         }
 
         private static global::Godot.Collections.Array Arrays(System.Numerics.Vector3[] points, System.Numerics.Vector3[] normals, System.Numerics.Vector3[] right,

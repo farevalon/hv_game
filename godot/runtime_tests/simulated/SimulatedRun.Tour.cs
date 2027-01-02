@@ -31,7 +31,7 @@ namespace HvGame.Simulated
         /// <summary>Stations whose summary is kept (T-536): C10's has the longest texts and the longest last step, C02's says that the earths stay on.</summary>
         private static readonly string[] Summaries = { "C02", "C10" };
 
-        /// <summary>After this station the arc suit is still worn: then the ends of both sleeves are kept (T-534).</summary>
+        /// <summary>After this station the arc suit is still worn: then the ends of both sleeves are kept (T-534), and of the bare forearms with every glove (T-555).</summary>
         private const string Sleeved = "C02";
 
         /// <summary>The tour has all its pictures.</summary>
@@ -98,7 +98,10 @@ namespace HvGame.Simulated
             _point = null;
         }
 
-        /// <summary>Both hands held low, seen along the arms from above, without the boards: the ends of the sleeves at the elbow (T-534).</summary>
+        /// <summary>
+        /// Both hands held low, seen along the arms from above, without the boards: the ends of the sleeves at the elbow (T-534). Then the
+        /// hands alone take off the suit, and the gloves change; the game's equipment stays.
+        /// </summary>
         private async Task KeepSleeves()
         {
             Require(Flow.Game.Equipped.Contains("arc_suit"), "no arc suit is worn for the picture of the sleeves");
@@ -109,13 +112,29 @@ namespace HvGame.Simulated
             await Frames(10);
             await Settle();
             PictureSize(small: false);
-            await Frames(3);
-            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            Save("sleeves", false);
+            await Look("sleeves");
+            var (left, right) = (Rig.Hands.Left, Rig.Hands.Right);
+            var worn = right.Look!;
+            WorkerLook Work(WorkerGloves gloves) => worn with { Suit = WorkerSuit.Work, Gloves = gloves };
+            left.Dress(Work(WorkerGloves.Bare));
+            right.Dress(Work(WorkerGloves.Insulating));
+            await Look("forearms");
+            left.Dress(Work(WorkerGloves.Leather));
+            right.Dress(Work(WorkerGloves.Bare));
+            await Look("forearms-leather");
+            left.Dress(worn);
+            right.Dress(worn);
             PictureSize(small: true);
             boards.ForEach(b => b.Board.Layers = b.Layers);
             (_leftAt, _rightAt, _both, _look) = (LeftAt, RightAt, null, null);
             await Frames(5);
+
+            async Task Look(string name)
+            {
+                await Frames(3);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                Save(name, false);
+            }
         }
 
         /// <summary>The head over the feet, looking at <paramref name="goal"/>, after the short fade.</summary>
