@@ -332,7 +332,7 @@ namespace HvGame.Game
                 {
                     await Frames(1); // it opens after some seconds in any case (XrOpening)
                 }
-                for (var i = 0; i < 90 && (i < 3 || Rig?.Screen is { Settled: false }); i++) // the boards glide
+                for (var i = 0; i < 150 && (i < 3 || Rig?.Screen is { Settled: false }); i++) // the boards go back to their places
                 {
                     await Frames(1);
                 }

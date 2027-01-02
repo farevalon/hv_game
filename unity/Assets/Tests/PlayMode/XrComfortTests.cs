@@ -230,6 +230,11 @@ namespace HvGame.Tests
         {
             yield return Play();
             var (x, z) = (Player.FeetX, Player.FeetZ);
+            Vector3 Stands() // without the place that it has found beside the hands (T-572)
+            {
+                var (board, place) = (Rig.Screen.View.Place, Ui.Boards.Place.Goal);
+                return Rig.Eye.transform.InverseTransformPoint(board.position - (board.right * (float)place.X - board.up * (float)place.Y) * (float)XrBoards.View.UnitM);
+            }
             foreach (var (what, act) in new (string, Action)[]
             {
                 ("turn", () => Devices.Input = new XrInput { RightStick = (1, 0) }),
@@ -247,9 +252,9 @@ namespace HvGame.Tests
                     yield return null;
                 }
                 yield return null; // the boards come at the end of a frame
-                var at = eye.InverseTransformPoint(Rig.Screen.View.Place.position);
+                var at = Stands();
                 yield return Frames(20);
-                Assert.Less(Vector3.Distance(at, eye.InverseTransformPoint(Rig.Screen.View.Place.position)), 0.05f, $"{what}: the board glides");
+                Assert.Less(Vector3.Distance(at, Stands()), 0.05f, $"{what}: the board glides");
                 Devices.Input = default;
                 yield return Frames(3);
             }
@@ -526,6 +531,8 @@ namespace HvGame.Tests
             yield return Frames(Rate);
             Assert.Less(Rig.Screen.Belt.style.opacity.value, 0.5f, "the board makes way");
             Devices.Input = default;
+            yield return Frames(Rate);
+            Assert.AreEqual(0, Rig.Screen.Belt.style.opacity.value, 0.01f, "it does not go to and fro with every jump (T-572)");
             yield return Frames(Rate);
             Assert.AreEqual(1, Rig.Screen.Belt.style.opacity.value, 0.01f);
         }

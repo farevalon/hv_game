@@ -11,8 +11,11 @@ namespace HvGame.Game
     /// </summary>
     public sealed class XrCone
     {
-        /// <summary>The widest the cone looks, degrees; one 0.24 m across is smaller than this from 2 m on.</summary>
-        public const double LargestDeg = 7;
+        /// <summary>
+        /// The widest the cone looks, degrees; one 0.24 m across is smaller than this from 2.5 m on. It comes and goes at the edge of the aim, so it is less than a quarter of
+        /// a field of 10 degrees, the area that counts as a flash (T-572).
+        /// </summary>
+        public const double LargestDeg = 5.5;
 
         /// <summary>How fast the cone goes and comes when the aim changes: shares of the way left per second (e-folds).</summary>
         public const double Rate = 10;

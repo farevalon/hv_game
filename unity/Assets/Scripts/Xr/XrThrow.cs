@@ -25,9 +25,11 @@ namespace HvGame.Game
         private readonly List<(double X, double Y, double Z)> _path = new List<(double, double, double)>(TeleportArc.MaxPoints);
         private readonly Vector3[] _points = new Vector3[TeleportArc.MaxPoints * 6];
         private readonly Mesh _dots = new Mesh { name = "Teleport arc" };
-        private readonly Mesh _round = Ring();
+        private readonly Vector3[] _band = new Vector3[RingSides * 2];
+        private readonly Mesh _round;
         private readonly MeshRenderer _arc, _ring;
         private readonly Material? _can, _cannot;
+        private float _inner;
 
         /// <summary>The hidden arc.</summary>
         public XrThrow()
@@ -43,6 +45,7 @@ namespace HvGame.Game
             }
             _dots.triangles = triangles;
             _dots.bounds = new Bounds(Vector3.zero, Vector3.one * 200);
+            _round = Ring();
             (_arc, _ring) = (XrRoom.Part("Teleport arc", null, _dots, _can), XrRoom.Part("Teleport ring", null, _round, _can));
             Hide();
         }
@@ -60,8 +63,8 @@ namespace HvGame.Game
             (_arc.enabled, _ring.enabled) = (false, false);
         }
 
-        /// <summary>Shows the arc along <paramref name="ray"/> up to the first solid thing; the player can stand at its end if <paramref name="free"/> says so.</summary>
-        public void Show(Ray ray, System.Func<double, double, bool> free)
+        /// <summary>Shows the arc along <paramref name="ray"/> up to the first solid thing; the player can stand at its end if <paramref name="free"/> says so. <paramref name="eyes"/>: the player's, for the ring.</summary>
+        public void Show(Ray ray, System.Func<double, double, bool> free, Vector3 eyes)
         {
             var (from, way) = (ray.origin, ray.direction.normalized);
             var lands = TeleportArc.Fill(_path, from.x, from.y, from.z, way.x, way.y, way.z);
@@ -84,7 +87,9 @@ namespace HvGame.Game
             }
             _dots.vertices = _points;
             (_arc.enabled, _ring.enabled) = (true, lands);
-            _ring.transform.position = new Vector3((float)end.X, 0.03f, (float)end.Z);
+            var middle = new Vector3((float)end.X, 0.03f, (float)end.Z);
+            _ring.transform.position = middle;
+            Band((float)(Zones.BodyRadiusM - TeleportArc.RingBandM(Vector3.Distance(eyes, middle), eyes.y - middle.y)));
             _ring.sharedMaterial = _arc.sharedMaterial = Spot != null ? _can : _cannot;
         }
 
@@ -107,22 +112,37 @@ namespace HvGame.Game
         private static Vector3 At((double X, double Y, double Z) p) => new Vector3((float)p.X, (float)p.Y, (float)p.Z);
 
         // Flat on the ground, as wide as the body.
-        private static Mesh Ring()
+        private Mesh Ring()
         {
-            var points = new Vector3[RingSides * 2];
             var triangles = new int[RingSides * 6];
             for (var i = 0; i < RingSides; i++)
             {
-                var (sin, cos) = (Mathf.Sin(i * 2 * Mathf.PI / RingSides), Mathf.Cos(i * 2 * Mathf.PI / RingSides));
-                (points[2 * i], points[2 * i + 1]) = (new Vector3(sin, 0, cos) * 0.2f, new Vector3(sin, 0, cos) * (float)Zones.BodyRadiusM);
+                _band[2 * i + 1] = Way(i) * (float)Zones.BodyRadiusM;
                 var (a, b) = (2 * i, 2 * (i + 1) % (2 * RingSides));
                 var at = i * 6;
                 (triangles[at], triangles[at + 1], triangles[at + 2]) = (a, a + 1, b);
                 (triangles[at + 3], triangles[at + 4], triangles[at + 5]) = (b, a + 1, b + 1);
             }
-            var mesh = new Mesh { name = "Teleport ring", vertices = points, triangles = triangles };
+            var mesh = new Mesh { name = "Teleport ring", vertices = _band, triangles = triangles };
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        private static Vector3 Way(int side) => new Vector3(Mathf.Sin(side * 2 * Mathf.PI / RingSides), 0, Mathf.Cos(side * 2 * Mathf.PI / RingSides));
+
+        // The ring's inner edge.
+        private void Band(float inner)
+        {
+            if (Mathf.Abs(inner - _inner) < 0.0005f)
+            {
+                return;
+            }
+            _inner = inner;
+            for (var i = 0; i < RingSides; i++)
+            {
+                _band[2 * i] = Way(i) * inner;
+            }
+            _round.vertices = _band;
         }
     }
 }

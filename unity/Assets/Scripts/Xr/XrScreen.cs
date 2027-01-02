@@ -15,12 +15,7 @@ namespace HvGame.Game
     /// </summary>
     internal sealed class XrScreen : IDisposable
     {
-        /// <summary>So long after a jump they do not glide, seconds: what the hand aims at may be one frame old.</summary>
-        public const double AtOnceS = 0.1;
-
         private readonly LazyFollow _follow = new LazyFollow();
-        private readonly XrAside _aside = new XrAside();
-        private readonly FreePlace _place = new FreePlace();
         private readonly XrPointer _pointer = new XrPointer();
         private readonly XrPicture _picture;
         private readonly VisualElement _root;
@@ -29,7 +24,6 @@ namespace HvGame.Game
         private readonly XrPictureTurns _turns = new XrPictureTurns();
         private (int Parts, bool Hand, bool View, bool Finder, int? Slot) _news;
         private bool _open, _placed;
-        private double _atOnce = AtOnceS;
         private int? _slot;
 
         /// <summary>The boards for <paramref name="panel"/>, whose tree is <paramref name="root"/>. Without <paramref name="ui"/> (the start screen) only the one for dialogs is used.</summary>
@@ -71,8 +65,8 @@ namespace HvGame.Game
         /// <summary>What the hand is to aim at now, in the scene: the message and the prompt stay beside it. Null: nothing.</summary>
         public Vector3? Target { get; set; }
 
-        /// <summary>The message and the prompt are where they belong, and the left hand's board does not move.</summary>
-        public bool Settled => _place.Settled && _follow.Resting && !_aside.Moving;
+        /// <summary>The message and the prompt stand before the eyes, and the left hand's board is back from beside the arc.</summary>
+        public bool Settled => _follow.Resting && _ui?.Boards?.Aside.Aside != true;
 
         /// <summary>The boards stand before the eyes anew (the player was put somewhere else).</summary>
         public void Replace()
@@ -82,14 +76,11 @@ namespace HvGame.Game
         }
 
         /// <summary>
-        /// The view jumped or turned by a step: the message and the prompt stand at their new place at once, while the view is dark. Gliding after it, their bright board would
-        /// change the light of the view once more (T-566). So does the left hand's board when the arc of a jump ends. They glide only after a head that turns.
+        /// The view jumped or turned by a step: the message and the prompt stand before the new view at once, while it is dark. Gliding after it, their bright board would
+        /// change the light of the view once more (T-566). They glide only after a head that turns. Their place beside the hands stays, and the left hand's board knows nothing of a jump:
+        /// with quick jumps they would else go to and fro with every one (T-572).
         /// </summary>
-        public void Jumped()
-        {
-            _atOnce = AtOnceS;
-            _place.Reset(); // once: looked for anew in every frame, the place would hop with the smallest move of a hand
-        }
+        public void Jumped() => _follow.Reset();
 
         /// <summary>Puts every board where it belongs for this frame. <paramref name="open"/>: a dialog, or the start screen, is open.</summary>
         public void Place(double dt, XrRoom room, bool open)
@@ -103,23 +94,18 @@ namespace HvGame.Game
                 _placed = true;
             }
             _open = open;
-            if (_ui is not { Flow: { } flow } ui)
+            if (_ui is not { Flow: { } flow, Boards: { } boards } ui)
             {
                 return;
             }
 
-            var atOnce = _atOnce > 0;
-            if (atOnce)
-            {
-                _atOnce -= dt;
-                _follow.Reset();
-            }
             _follow.Tick(dt, XrRoom.YawOf(head.rotation), Math.Asin(Mathf.Clamp(ahead.y, -1, 1)), (eyes.x, eyes.y, -eyes.z));
             var at = new Vector3((float)_follow.At.X, (float)_follow.At.Y, -(float)_follow.At.Z);
             var way = Quaternion.Euler(-(float)_follow.Pitch * Mathf.Rad2Deg, -(float)_follow.Yaw * Mathf.Rad2Deg, 0) * Vector3.forward;
             View.Face(at + way * (float)XrBoards.View.DistanceM, at);
             View.Show(!open && (Shown(ui.Message!) || Shown(ui.Prompt!)));
-            _aside.Tick(dt, Throwing, atOnce);
+            var onHand = boards.Show(boards.Hand, room.Left.Tracked && (Shown(ui.Tasks!) || Shown(ui.Hud!)));
+            boards.Throw(Throwing);
 
             var belt = !flow.Game.Finished && Shown(ui.Hud!);
             Dt.Show(Belt, belt);
@@ -127,15 +113,15 @@ namespace HvGame.Game
             {
                 Belt.Show(flow.Game, _slot);
             }
-            ui.Tasks!.style.opacity = Belt.style.opacity = (float)_aside.Rest;
+            ui.Tasks!.style.opacity = Belt.style.opacity = boards.Aside.Aside ? 0 : 1;
             var outward = room.Left.Tracked
-                ? _aside.LeftOf(XrBoard.Pure(room.Left.Grip.position), XrBoard.Pure(eyes), XrBoard.Pure(head.right), XrBoard.Pure(ahead), Rect(ui.Hud!, XrPart.Hand)) : 0;
-            Over(Hand, XrBoards.Hand, room.Left, Shown(ui.Tasks!) || Shown(ui.Hud!), eyes, outward);
+                ? boards.Aside.LeftOf(XrBoard.Pure(room.Left.Grip.position), XrBoard.Pure(eyes), XrBoard.Pure(head.right), XrBoard.Pure(ahead), Rect(ui.Hud!, XrPart.Hand)) : 0;
+            Over(Hand, XrBoards.Hand, room.Left, onHand, eyes, outward);
             Over(Finder, XrBoards.Finder, room.Right, ui.FinderShown, eyes, -XrPlaces.RightOutM);
-            MakeRoom(dt, ui, head, atOnce);
+            MakeRoom(boards, ui, head);
 
             var news = (ui.News, Hand.Visible, View.Visible, Finder.Visible, _slot); // a board that appears is new too
-            _turns.Tick(news != _news, _aside.Moving || atOnce, ui.FinderShown, open);
+            _turns.Tick(news != _news || boards.Aside.Changed, false, ui.FinderShown, open);
             _news = news;
             if (_turns.Camera)
             {
@@ -147,10 +133,10 @@ namespace HvGame.Game
         /// <summary>The panels were drawn in this frame (tests).</summary>
         internal bool Drawn => _turns.Panels;
 
-        // Above the hand, always with its front to the eyes.
+        // Above the hand, always with its front to the eyes. Of a hand that the headset has just lost it stays where it was.
         private static void Over(XrBoard board, BoardPlan plan, XrRoom.HandPlace hand, bool shown, Vector3 eyes, double outward)
         {
-            board.Show(shown && hand.Tracked);
+            board.Show(shown);
             if (hand.Tracked)
             {
                 board.Face(XrBoard.InScene(XrPlaces.OverHand(plan, XrBoard.Pure(hand.Grip.position), XrBoard.Pure(eyes), outward)), eyes);
@@ -158,7 +144,7 @@ namespace HvGame.Game
         }
 
         // Moves the message and the prompt in the plane of their board to where no board at the hands is in front of them, and beside the target.
-        private void MakeRoom(double dt, DesktopUi ui, Transform head, bool atOnce)
+        private void MakeRoom(SteadyBoards boards, DesktopUi ui, Transform head)
         {
             Span<Area> boxes = stackalloc Area[2], blocked = stackalloc Area[5];
             var (shown, near) = (0, 0);
@@ -191,8 +177,8 @@ namespace HvGame.Game
                 var (x, y) = view.Behind(eye, XrBoard.Pure(target));
                 blocked[near++] = new Area(x, y, x, y).Grown(XrPlaces.AimFree);
             }
-            _place.Tick(dt, boxes[..shown], blocked[..near], new Sight(view, eye, right, XrBoard.Pure(head.up), XrBoard.Pure(head.forward)), atOnce);
-            var (aside, down) = _place.Offset;
+            boards.Move(boxes[..shown], blocked[..near], new Sight(view, eye, right, XrBoard.Pure(head.up), XrBoard.Pure(head.forward)));
+            var (aside, down) = boards.Place.Goal;
             View.Place.position += (View.Place.right * (float)aside - View.Place.up * (float)down) * (float)XrBoards.View.UnitM;
         }
 

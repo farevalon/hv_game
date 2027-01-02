@@ -97,7 +97,7 @@ namespace HvGame.Game
         private Message? _shown;
 
         // In a headset a text is only so wide that it has room between the boards at the hands (T-530), but wider rather than longer than so many lines. Units.
-        private const double AloneText = 400, MostText = 620, AloneLines = 6, BoxSides = 34, LetterShare = 0.52;
+        private const double AloneText = 400, MostText = 620, AloneLines = 6, LetterShare = 0.52;
 
         /// <summary>The hidden line.</summary>
         public MessageLine()
@@ -121,9 +121,14 @@ namespace HvGame.Game
         /// <summary>The box around the message.</summary>
         public VisualElement Box => _box;
 
-        /// <summary>Shows <paramref name="message"/>, or hides the line for null.</summary>
-        public void Show(Message? message)
+        /// <summary>Shows <paramref name="message"/>, or hides the line for null. In a headset <paramref name="boards"/> says when its bright box may come and go (T-572): until then it keeps the last one.</summary>
+        public void Show(Message? message, float dt = 0, SteadyBoards? boards = null)
         {
+            if (boards != null)
+            {
+                message = boards.Show(boards.Message, message != null) ? message ?? _shown : null;
+                SteadyFit.Of(_box, boards.MessageSize, boards.Message, dt);
+            }
             if (ReferenceEquals(message, _shown))
             {
                 return;
@@ -142,8 +147,34 @@ namespace HvGame.Game
             Dt.Edge(_box, Palette.EdgeOf(Palette.StyleOf(message.ClassName)));
             if (Headset.Is)
             {
-                _box.style.maxWidth = (float)(System.Math.Clamp(message.Text.Length * 18 * LetterShare / AloneLines, AloneText, MostText) + BoxSides);
+                // the texts and not the box, which may still be as wide as the message before
+                _lead.style.maxWidth = _rest.style.maxWidth = (float)System.Math.Clamp(message.Text.Length * 18 * LetterShare / AloneLines, AloneText, MostText);
             }
+        }
+    }
+
+    /// <summary>
+    /// A bright box in a headset does not shrink and grow to and fro with its text (<see cref="SteadySize"/>, T-572): it stays at least as large as its texts needed it a moment ago. Longer ones enlarge it in
+    /// their own layout, so nothing is ever cut.
+    /// </summary>
+    internal static class SteadyFit
+    {
+        /// <summary>One frame of <paramref name="box"/>, after it was shown or hidden.</summary>
+        public static void Of(VisualElement box, SteadySize size, SteadyShow show, float dt)
+        {
+            var (wide, high) = (0f, 0f);
+            foreach (var part in box.Children())
+            {
+                part.style.alignSelf = Align.FlexStart; // as large as its text, also in a larger box
+                var rect = part.layout;
+                if (part.style.display != DisplayStyle.None && rect.width > 0 && rect.height > 0) // not before its first layout
+                {
+                    (wide, high) = (Mathf.Max(wide, rect.xMax), Mathf.Max(high, rect.yMax));
+                }
+            }
+            var style = box.resolvedStyle;
+            size.Tick(dt, wide + style.paddingRight + style.borderRightWidth, high + style.paddingBottom + style.borderBottomWidth, show);
+            (box.style.minWidth, box.style.minHeight) = show.Shown && !show.Changed ? ((float)size.Width, (float)size.Height) : (0f, 0f); // its first layout comes after this
         }
     }
 
@@ -176,11 +207,22 @@ namespace HvGame.Game
         /// <summary>Counts the other prompts.</summary>
         public int News { get; private set; }
 
-        private bool _action;
+        private bool _action, _empty;
 
-        /// <summary>Shows <paramref name="prompt"/>; <paramref name="action"/>: something to do now, with a blue frame and bar as well as the fill.</summary>
-        public void Show(string prompt, bool action)
+        /// <summary>Shows <paramref name="prompt"/>; <paramref name="action"/>: something to do now, with a blue frame and bar as well as the fill.
+        /// In a headset <paramref name="boards"/> says when its bright box may come and go (T-572): when the ray leaves something it stays for a moment, but empty, since the trigger does nothing there.</summary>
+        public void Show(string prompt, bool action, float dt = 0, SteadyBoards? boards = null)
         {
+            if (boards != null)
+            {
+                var shown = boards.Show(boards.Prompt, prompt.Length > 0);
+                var empty = shown && prompt.Length == 0;
+                News += empty == _empty ? 0 : 1;
+                _empty = empty;
+                _line.style.visibility = empty ? Visibility.Hidden : Visibility.Visible; // it keeps its room
+                (prompt, action) = !shown ? ("", false) : empty ? (_text, _action) : (prompt, action);
+                SteadyFit.Of(this, boards.PromptSize, boards.Prompt, dt);
+            }
             News += prompt == _text && action == _action ? 0 : 1;
             _action = action;
             if (prompt != _text)

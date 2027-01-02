@@ -193,8 +193,8 @@ namespace HvGame.Game
 
     /// <summary>
     /// Moves the message and the prompt, which share one board, to where nothing hides them and they hide nothing (T-530): the
-    /// nearest free place. They stay there while it is free, also when the first place gets free for a moment, and every
-    /// way is a glide. Only while neither is shown do they jump. In units of the board. Pure. Version 3's class of the same name (T-551): change both.
+    /// nearest free place. They stay there while it is free, also when the first place gets free for a moment. They change their place in one frame: gliding, a bright box would come to
+    /// the places between and leave them again (T-572). In units of the board. Pure. Version 3's class of the same name: change both.
     /// </summary>
     public sealed class FreePlace
     {
@@ -204,12 +204,6 @@ namespace HvGame.Game
         /// <summary>A new place has this much air around it, so that a small move of a hand does not take it.</summary>
         public const double Air = 16;
 
-        /// <summary>The fastest glide, units per second: about 1 m/s. With the time below it starts and ends softly.</summary>
-        public static readonly double MostSpeed = 1 / XrBoards.View.UnitM;
-
-        /// <summary>About the time to a place near by, seconds.</summary>
-        public const double GlideSeconds = 0.25;
-
         /// <summary>The air in a narrow gap: still better than a place that something covers.</summary>
         public const double Tight = 4;
 
@@ -218,6 +212,12 @@ namespace HvGame.Game
 
         /// <summary>So long no other place is looked for while there is none that is wholly free or in sight, seconds.</summary>
         public const double Again = 0.25;
+
+        /// <summary>
+        /// So long they stay at a place that they moved to, seconds, also if something comes before it (T-572): else a hand that moves to and fro, or a target that changes with every turning
+        /// step, would make their bright boxes do the same. They leave it earlier only if it is out of sight, or if a box joins them that is not clear there.
+        /// </summary>
+        public const double StaysS = XrAside.StaysS;
 
         /// <summary>
         /// What is further from the middle of the gaze than this is hard to see: to the side, down, up. And no place is further out than
@@ -238,47 +238,46 @@ namespace HvGame.Game
 
         private static readonly (double X, double Y)[] Tries = Grid();
 
-        private bool _shown;
         private int _count;
-        private double _free, _wait, _lost;
-        private (double X, double Y) _speed;
+        private double _free, _wait, _lost, _stays;
 
-        /// <summary>Where they go.</summary>
+        /// <summary>Where they are, from their first place.</summary>
         public (double X, double Y) Goal { get; private set; }
 
-        /// <summary>Where they are.</summary>
-        public (double X, double Y) Offset { get; private set; }
+        /// <summary>They went to another place in this frame.</summary>
+        public bool Changed { get; private set; }
 
         /// <summary>How many of the <c>blocked</c> areas could be kept free, all of them if there was a place.</summary>
         public int Kept { get; private set; }
 
-        /// <summary>They are where they belong.</summary>
-        public bool Settled => Offset == Goal;
-
-        /// <summary>The next frame puts them into their place at once, as when they appear: the view itself has jumped or turned by a step (T-566).</summary>
-        public void Reset() => (_shown, _count, Goal, Offset, _speed, _free, _wait, _lost) = (false, 0, (0, 0), (0, 0), (0, 0), 0, 0, 0);
-
         /// <summary>
         /// One frame. <paramref name="boxes"/>: the message and the prompt in their first place; <paramref name="blocked"/>: what must
-        /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board. <paramref name="atOnce"/>: just after a jump of the
-        /// view they do not glide, and look for another place only rarely, so that a small move of a hand does not make them hop (T-566).
+        /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board; <paramref name="may"/>: they may go to another
+        /// place now (<see cref="SteadyShow.Calm"/>).
         /// </summary>
-        public void Tick(double dt, ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, in Sight sight, bool atOnce = false)
+        public void Tick(double dt, ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, in Sight sight, bool may = true)
         {
+            Changed = false;
+            _stays -= dt;
             if (boxes.Length == 0)
             {
-                Reset();
+                if (_stays <= 0 && may)
+                {
+                    (Goal, _free, _wait, _lost) = ((0, 0), 0, 0, 0); // what comes back sooner comes back where it was
+                }
+                _count = 0;
                 return;
             }
             _wait -= dt;
+            var last = Goal;
             var far = Out(boxes, Goal, sight) > Lost;
             _lost = far ? _lost + dt : 0;
             var more = boxes.Length > _count; // a warning beside a prompt that is shown already: it must be in sight from the start
-            _count = boxes.Length;
             var lost = far && (more || _lost > LostAfter);
+            _count = may ? boxes.Length : Math.Min(_count, boxes.Length); // else it joins them where they are, and is looked after as soon as they may move
             if (lost || !Clear(boxes, blocked, Goal, 0))
             {
-                if (more || _wait <= 0)
+                if (may && (more || _wait <= 0 && (lost || _stays <= 0)))
                 {
                     var (goal, kept) = (Goal, Kept);
                     Search(boxes, blocked, sight);
@@ -286,7 +285,7 @@ namespace HvGame.Game
                     {
                         Goal = goal; // no better than where they are
                     }
-                    _wait = lost || Kept < blocked.Length || atOnce && _shown ? Again : 0;
+                    _wait = lost || Kept < blocked.Length ? Again : 0;
                 }
                 _free = 0;
             }
@@ -294,32 +293,13 @@ namespace HvGame.Game
             {
                 Kept = blocked.Length;
                 _free = Goal != (0, 0) && Clear(boxes, blocked, (0, 0), Air) && Out(boxes, (0, 0), sight) <= 1 ? _free + dt : 0;
-                if (_free > BackAfter)
+                if (_free > BackAfter && may)
                 {
                     (Goal, _free) = ((0, 0), 0);
                 }
             }
-            _shown &= !atOnce;
-            Glide(Math.Max(0, dt));
-            _shown = true;
-        }
-
-        /// <summary>A critically damped spring that never leads further ahead than the top speed allows (Game Programming Gems 4, 1.10).</summary>
-        private void Glide(double dt)
-        {
-            var (x, y) = (Offset.X - Goal.X, Offset.Y - Goal.Y);
-            if (!_shown || x * x + y * y < 1 && _speed.X * _speed.X + _speed.Y * _speed.Y < 40 * 40)
-            {
-                (Offset, _speed) = (Goal, (0, 0));
-                return;
-            }
-            var omega = 2 / GlideSeconds;
-            var less = Math.Min(1, MostSpeed * GlideSeconds / Math.Sqrt(x * x + y * y + 1e-9));
-            var (nearX, nearY) = (x * less, y * less);
-            var stay = 1 / (1 + omega * dt * (1 + omega * dt * (0.48 + 0.235 * omega * dt)));
-            var (pushX, pushY) = ((_speed.X + omega * nearX) * dt, (_speed.Y + omega * nearY) * dt);
-            _speed = ((_speed.X - omega * pushX) * stay, (_speed.Y - omega * pushY) * stay);
-            Offset = (Offset.X - nearX + (nearX + pushX) * stay, Offset.Y - nearY + (nearY + pushY) * stay);
+            Changed = Goal != last;
+            _stays = Changed ? StaysS : _stays;
         }
 
         /// <summary>Every place that is tried, the nearest first.</summary>

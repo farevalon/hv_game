@@ -391,8 +391,8 @@ namespace HvGame.Tests
             Assert.IsFalse(board.Visible);
             game.ToggleItem("thermal_camera");
             Assert.AreEqual("thermal_camera", game.Held);
+            yield return Until(() => board.Visible, "the camera has no board", 5); // it may wait for about a second (T-572)
             yield return Frames(XrBoards.PlayFrames + 3);
-            Assert.IsTrue(board.Visible);
             var (eye, hand) = (_rig.Eye.transform.position, _rig.Room.Right.Grip.position);
             Assert.Less(Vector3.Distance(board.Place.position, hand), 0.5f, "at the hand that holds the camera");
             Assert.Greater(Mathf.Abs(Vector3.Dot(board.Place.forward, (board.Place.position - eye).normalized)), 0.9f, "its front to the eyes");
@@ -406,8 +406,7 @@ namespace HvGame.Tests
                 Assert.GreaterOrEqual(Mathf.Rad2Deg * high / XrBoards.Finder.DistanceM, 0.95, $"\"{text.text}\" is too small");
             }
             game.ToggleItem("thermal_camera");
-            yield return Frames(XrBoards.PlayFrames + 3);
-            Assert.IsFalse(board.Visible, "the camera is put away");
+            yield return Until(() => !board.Visible, "the camera is put away", 5);
         }
 
         /// <summary>T-545: the scroll bar has its room also while it is hidden, so it changes the width of no text and can never go on and off without end.</summary>

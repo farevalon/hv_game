@@ -40,6 +40,8 @@ namespace HvGame.Game
         private VisualElement? _hintRow;
         private Label? _hint;
         private GameObject? _highlight;
+        private Collider? _outlined; // in a headset
+        private bool _ticks;
         private PlayerActions? _actions;
         private MaterialPropertyBlock? _block;
 
@@ -48,6 +50,9 @@ namespace HvGame.Game
         /// edges follow a turned box. Null: version 2's cyan.
         /// </summary>
         public Material? MarkPaint { get; set; }
+
+        /// <summary>In a headset: when the bright outline may come, go and move (T-572).</summary>
+        public SteadyBoards? Boards { get; set; }
 
         /// <summary>
         /// E on the SCADA screen: the <see cref="ScadaPanel"/> (T-192) subscribes and opens the full-screen view
@@ -135,7 +140,12 @@ namespace HvGame.Game
         }
 
         /// <inheritdoc/>
-        public void Tick(float dt) => Refresh();
+        public void Tick(float dt)
+        {
+            _ticks = true;
+            Refresh();
+            _ticks = false;
+        }
 
         /// <inheritdoc/>
         public void Detach()
@@ -188,7 +198,7 @@ namespace HvGame.Game
             SetTint(MarkPaint == null ? renderer : null);
             // main.js outlines every aimed object (BoxHelper); here a mesh is tinted and a pick volume without one
             // (a point target such as C01's barrier spot or E04's smoke_panel) gets the outline box.
-            SetHighlight(AimedObject != null && (renderer == null || MarkPaint != null) ? AimedObject.GetComponent<Collider>() : null);
+            SetHighlight(Steady(AimedObject != null && (renderer == null || MarkPaint != null) ? AimedObject.GetComponent<Collider>() : null));
             if (Aimed?.Kind == AimKind.Screen)
             {
                 Show(Aiming.ScreenPrompt, true);
@@ -325,6 +335,21 @@ namespace HvGame.Game
                 cross.Add(child);
             }
             return cross;
+        }
+
+        // In a headset the bright outline does not flicker while the ray trembles at the edge of something: then it stays for a moment around what it was around. The prompt says what is aimed at.
+        private Collider? Steady(Collider? wanted)
+        {
+            if (Boards is not { } boards)
+            {
+                return wanted;
+            }
+            if (_ticks) // once a frame: the trigger aims anew in between
+            {
+                var shown = boards.Show(boards.Outline, wanted != null, wanted != _outlined);
+                _outlined = !shown ? null : boards.Outline.Changed ? wanted : _outlined;
+            }
+            return _outlined;
         }
 
         /// <summary>

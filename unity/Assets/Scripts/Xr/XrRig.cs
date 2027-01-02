@@ -180,7 +180,7 @@ namespace HvGame.Game
             }
             if (commands.TeleportAim && running && !_game.Dying && _room.Left.Tracked)
             {
-                _throw.Show(_room.Left.Ray, CanJump);
+                _throw.Show(_room.Left.Ray, CanJump, _room.Head.transform.position);
             }
             else
             {
@@ -392,7 +392,12 @@ namespace HvGame.Game
             {
                 _comfort.Blink();
             }
-            var cover = _comfort.Tick(Time.deltaTime, walks ? Length(Away) : 0, Settings.Vignette, black, XrComfort.FlashShare * flash.a, glow, _game.Dying, _runner.Scene?.Storm?.Show.Light ?? 0);
+            var cover = _comfort.Tick(Time.deltaTime, walks ? Length(Away) : 0, Settings.Vignette, black, XrComfort.FlashShare * flash.a, glow, _game.Dying, _runner.Scene?.Storm?.Show.Light ?? 0,
+                _ui?.Boards?.Flashes ?? 0);
+            if (_ui != null)
+            {
+                _ui.Comfort = (_comfort.SkyWaits, _comfort.Black, _comfort.Fades, _room.Right.Tracked);
+            }
             _shade.Show(cover, flash);
             var elapsed = _game.Dying ? RulesGame.DeathSeconds - _game.DeathTime : -1;
             var full = ElectrocutionPanel.ReduceFlash ? ElectrocutionPanel.ReducedColour.a : ElectrocutionPanel.StrobeColour.a;
