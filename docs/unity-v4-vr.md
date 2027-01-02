@@ -15,7 +15,7 @@ The game shows flashing light: an electric arc after an accident, and lightning 
 - Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
 - Read [Meta's own warnings](https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/) for the headset.
 
-The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds (source: `unity/quest/`), and they go into the zip for the tester.
+The same words lie as `1 READ FIRST.txt` next to every package that GitHub builds, with the steps for installing and a check sheet, which also asks for a comparison with Godot's app. Their source is `unity/quest/`, and they go into the zip for the tester.
 
 ## Packages
 
@@ -95,13 +95,13 @@ Counted on 2027-01-02 (medium, runs of GitHub's picture jobs; the worst view is 
 
 | Run | Worst view, draw calls | Triangles in the world, at most |
 |---|---|---|
-| Seed 1, normal weather | 326 | 100,000 |
-| Seed 2, snow | 294 | 128,000 |
-| Seed 28, normal weather, thermographic camera in hand | 361 | 143,000 |
-| Seed 42, ash | 372 (404 before the film of ash was joined) | 169,000 |
+| Seed 1, normal weather | 273 | 93,000 |
+| Seed 2, snow | 298 | 128,000 |
+| Seed 28, normal weather, thermographic camera in hand | 302 | 136,000 |
+| Seed 42, ash | 333 | 164,000 |
 | The shadows on the ground, once | about 100 | - |
 
-Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The same view differs by up to about 50 calls between two runs: the renderer's own figure sometimes holds more than our count of the visible parts, and why is not known yet. The larger one counts. Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
+Two things save draw calls in the headset only: all parts of a drawing carry one film of ash together, and where the ash or snow is wiped off, nothing of it is drawn. The table holds our own count of the visible parts, the 4 calls that the renderer adds in every view, and the boards' picture once. The jobs of that day printed up to 372: they took the renderer's figure from two frames, and when the boards' picture, which is drawn in one of four frames, fell into the first of them, it was counted twice. Now four frames are compared with four (`HeadsetPlaythrough.Drawn`). Other routes may need a little more. The Quest's own renderer may count differently, which the first try must show. Above 400 we join or leave out first; up to 600 and 1.8 million only with a reason written here.
 
 ## What the desktop and the headset share
 

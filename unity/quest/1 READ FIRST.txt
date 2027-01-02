@@ -1,5 +1,5 @@
-HV SAFETY TRAINER VR (UNITY) - TEST BUILD FOR THE META QUEST 3
-(version 4.1.0, in work)
+HV SAFETY TRAINER VR (UNITY) - TEST BUILD 1 FOR THE META QUEST 3
+(version 4.1.0, 12 cases, 4 emergencies)
 
 THIS APP HAS NEVER RUN ON A REAL HEADSET YET. It was only tried in a simulated one. If it does not start, that is a useful answer too.
 
@@ -10,11 +10,28 @@ BEFORE ANYTHING ELSE: FLASHING LIGHT
 - Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.
 - Meta's own warnings: https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/
 
-BEFORE YOU START
-- Clear a space of 2 m x 2 m: no table edges, lamps, pets or children. Set the headset's boundary around it.
-- No cable on the floor while you walk and turn.
+WHAT THIS IS
+- The same game as "HV Safety Trainer VR", made with another engine: Unity instead of Godot. Controls, stations and texts are the same.
+- Both apps can be in the headset at the same time. This one is called "HV Safety Trainer VR (Unity)".
+- We would like to know which of the two you like better: see "3 Check sheet Quest 3".
 
-The app needs no internet and sends nothing. The computer is needed only to install it. It can sit next to the Godot version of the game.
+IN SHORT
+1. Install the app from a computer: "2 Install from Windows". It takes longest the first time, because of developer mode.
+2. Start it in the headset: Library, Unknown Sources, "HV Safety Trainer VR (Unity)". Pull the cable out first.
+3. Hold both controllers. The right hand points with a blue ray, its trigger clicks. Left stick forward and let go: you jump to the ring. Right stick: turn.
+   X: equipment and tools. Right grip: use the tool. Menu button (left): pause. All buttons are on the start board and in the pause.
+4. After you press Start the run loads, and the view may freeze for a moment. Stand still until the picture moves with your head again.
+5. To stop: Menu button, Quit, or Quit on the start board. If nothing reacts: the Meta button on the right controller, and close the app there. You can take the headset off at any time; the run waits.
+Nobody knows yet how fast the app runs in a headset. If the picture judders, choose "Graphics: low" on the start board, or stop.
+
+WHAT IS IN THE ZIP FILE
+  1 READ FIRST.txt
+  2 Install from Windows.txt      about developer mode and how to bring the app into the headset
+  3 Check sheet Quest 3.txt       what to try, and what to report
+  HvGameVR-Unity.apk              the app
+  licences                        licences of the parts used
+
+The app needs no internet and sends nothing. The computer is needed only to install it.
 
 A training prototype: it does not replace qualified electrical safety training.
 Source, models, textures and sounds with their licences: https://github.com/farevalon/hv_game (docs/assets.md)

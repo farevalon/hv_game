@@ -1,0 +1,52 @@
+CHECKING THE QUEST 3 APP, UNITY VERSION (TEST BUILD 1): 10 MINUTES, AND THE COMPARISON WITH THE GODOT VERSION
+
+Thank you for trying it. You need no knowledge of electricity. Mistakes in the game are fine, they are part of it.
+Read "1 READ FIRST" about flashing light before you start.
+
+PREPARE
+- 2 m x 2 m without furniture, lamps, pets or children, and a boundary around it in the headset. Pull the cable out.
+- Have a second person in the room if you can.
+
+THE CONTROLLERS
+  Right hand     aims with a blue ray          Right trigger   act, answer, click
+  Right grip     use the tool in the hand      A               next tool
+  B              climb down, back              X               equipment and tools
+  Y              task panel                    Menu (left)     pause
+  Left stick     forward, let go: jump         Right stick     left, right: turn
+
+TRY
+ 1. Start the app and stand still for a moment. Can you read the start screen? Is "Reduce flashing" on?
+ 2. Choose "Normal weather". Point with the right hand at Start and pull the trigger.
+ 3. Look around slowly, then faster. Does the picture stay calm?
+ 4. Take a step. Then push the left stick forward, aim the ring at the ground and let go. Can you still read the distance on the board while you aim, also close to your feet?
+ 5. Do what the panel at your left hand says. X opens the equipment, the right trigger acts, the right grip uses the tool.
+ 6. Finish one station. Messages in front of you glide to a free place: is that pleasant or disturbing?
+ 7. After 10 minutes at the latest take the headset off, even if you feel well.
+
+REPORT (short answers; leave out what you did not try; no medical details, only whether you felt unwell and when)
+ - Did it start? If not, what was the message?
+ - System version of the headset (Settings, Software update)?
+ - Was it smooth? If not, where and in which weather?
+ - Could you read all texts? Which one not?
+ - Did messages or boards ever hide something important?
+ - Did the ray hit what you meant? Did hands and tools lie right?
+ - Did you feel unwell? After how many minutes, and doing what?
+ - Did you finish a station?
+ - Where did you not know what to do?
+ - What did you like, what disturbed you?
+ A photo or a picture of an error message helps.
+
+COMPARE WITH "HV SAFETY TRAINER VR" (THE GODOT VERSION)
+Only if you have tried both. Take a break of at least 30 minutes between them, or try them on two days; stop if you feel unwell.
+For a fair comparison choose the same in both: "Normal weather", graphics "Medium", and the same seed, for example 1 (type it on the start board, then "Use this seed").
+ - Which one did you try first?
+ - Sharpness: in which one can you read the texts better: the start board, the board at the left hand, the signs in the distance?
+ - Smoothness: in which one does the picture stay calmer when you turn your head fast, and when you walk?
+ - Comfort: in which one did you feel better? After how many minutes did you stop, in each?
+ - Hands, ray and tools: in which one do they lie better in your hands?
+ - Light and colours: which one looks more real? Is anything too dark or too bright?
+ - Is anything there in one and missing or different in the other?
+ - WHICH ONE DO YOU LIKE BETTER, AND WHY? "No difference" is a good answer too.
+
+MORE TIME, ON ANOTHER DAY: the long sheet with 21 steps, "First try with the headset" on https://farevalon.github.io/hv_game/godot-v3-vr/
+It was written for the Godot version; what you see and do is the same here. Its part about the log is not: use "2 Install from Windows".

@@ -1,0 +1,63 @@
+INSTALL THE APP FROM A WINDOWS PC
+
+If you have installed "HV Safety Trainer VR" (the Godot version) before, step 1 is done. That app stays where it is: remove nothing of it.
+
+Nobody has followed these steps on Windows yet. They come from Meta's and Google's pages. Menus may have other names in your headset. The same steps with links, for the Godot version: https://farevalon.github.io/hv_game/godot-v3-vr/
+
+YOU NEED
+- the Quest 3, and the phone with the Meta Horizon app that is paired with it
+- a USB-C cable that carries data (a cable that only charges does not work)
+- a Meta account of a person of 18 years or more
+
+STEP 1: DEVELOPER MODE (ONCE)
+1. In a browser open https://developers.meta.com/horizon/manage/ , sign in with the account that the headset uses, and create an organization there (any name).
+2. Verify the account in the verification tab: with a mobile number (SMS) or a payment method (not PayPal).
+3. Phone: Meta Horizon app, headset icon, the headset, Headset Settings, Developer Mode: on. If the entry is missing, check 1 and 2.
+4. Restart the headset.
+5. In the headset: Quick Control, Open Settings (the gear), Developer, MTP Notification: on.
+
+STEP 2: CHOOSE ONE WAY, NOT BOTH AT THE SAME TIME
+
+WAY A: META VR DEVELOPER HUB (windows and buttons)
+1. Download and install it: https://developers.meta.com/vr/downloads/package/meta-vr-developer-hub-for-windows/
+2. Sign in with the same account as in the headset.
+3. Connect the headset with the cable and put it on. It asks about USB debugging: "Always allow from this computer".
+4. In the Hub: Device Manager at the left. The headset must be there with the green word Active.
+5. If an older test build of THIS app, "HV Safety Trainer VR (Unity)", is in the headset, remove it first: see AFTERWARDS below.
+6. Drag HvGameVR-Unity.apk onto "Apps", or click "Add Build" and choose the file.
+
+WAY B: ADB (lines in a black window)
+1. Download "SDK Platform-Tools for Windows": https://developer.android.com/tools/releases/platform-tools
+   Unzip it into a new folder "quest" in your user folder, so that there is quest\platform-tools\adb.exe
+2. Put HvGameVR-Unity.apk into the folder platform-tools.
+3. Start menu, type cmd, open Command Prompt (not PowerShell). Type, each line with Enter:
+     cd /d "%USERPROFILE%\quest\platform-tools"
+     adb devices
+4. Connect the headset, put it on, "Always allow from this computer". Type "adb devices" again: a line must end with "device".
+     unauthorized: unplug, plug in again and accept the question in the headset.
+     empty list:   another cable or socket, the driver below, developer mode.
+5. Type:
+     adb install HvGameVR-Unity.apk
+   It must end with "Success".
+   IF IT FAILS, an older test build of this app may still be in the headset: a new build cannot replace it. Remove the old one first, then install again:
+     adb shell pm uninstall hvgame.safetytrainer.vr.unity
+     adb install HvGameVR-Unity.apk
+   The settings of the old build go with it.
+
+IF WINDOWS DOES NOT FIND THE HEADSET: the driver
+https://developers.meta.com/vr/downloads/package/oculus-adb-drivers/ : unzip, right-click android_winusb.inf, Install.
+
+STEP 3: START
+In the headset: Library, Unknown Sources, "HV Safety Trainer VR (Unity)". Pull the cable out before you walk.
+
+AFTERWARDS
+Remove the app: in the headset hold the trigger on the app in the library, Uninstall; or type  adb shell pm uninstall hvgame.safetytrainer.vr.unity
+Then turn Developer Mode off again in the phone app.
+
+OPTIONAL: THE LOG (only with way B; it tells how fast the app ran, which stations were drawn and where in the game you stood; no name, answers or points of yours)
+Before playing, with the cable in:
+     adb logcat -G 16M
+     adb logcat -c
+Pull the cable out and play. Do not switch the headset off. Right after playing, cable in again:
+     adb logcat -d -s Unity AndroidRuntime VrApi DEBUG > quest-unity.log
+Send the file quest-unity.log from the folder platform-tools together with your answers.
