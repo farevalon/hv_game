@@ -1,4 +1,4 @@
-CHECKING THE QUEST 3 APP, UNITY VERSION (TEST BUILD 1): 10 MINUTES, AND THE COMPARISON WITH THE GODOT VERSION
+CHECKING THE QUEST 3 APP, UNITY VERSION (TEST BUILD 2): 10 MINUTES, AND THE COMPARISON WITH THE GODOT VERSION
 
 Thank you for trying it. You need no knowledge of electricity. Mistakes in the game are fine, they are part of it.
 Read "1 READ FIRST" about flashing light before you start.
@@ -25,6 +25,7 @@ TRY
 
 REPORT (short answers; leave out what you did not try; no medical details, only whether you felt unwell and when)
  - Did it start? If not, what was the message?
+ - Which version stands at the bottom of the start screen? "Version 4.1.0, test build 2" and a code in brackets.
  - System version of the headset (Settings, Software update)?
  - Was it smooth? If not, where and in which weather?
  - Could you read all texts? Which one not?

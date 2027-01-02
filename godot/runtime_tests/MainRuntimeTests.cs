@@ -40,6 +40,8 @@ namespace HvGame.RuntimeTests
             var actions = main.World.Actions;
             AssertThat(flow.Dialog).IsEqual(Dialog.Start);
             AssertThat(actions.Paused).IsTrue();
+            var version = ProjectSettings.GetSetting("application/config/version").AsString();
+            AssertThat(RuntimeWorld.All<Label>(main.Ui).Exists(l => l.Text.EndsWith($" Version {version}") && l.IsVisibleInTree())).IsTrue();
             var time = game.RouteTime;
             await RuntimeWorld.PhysicsFrames(5);
             AssertThat(game.RouteTime).IsEqual(time); // the start screen blocks play

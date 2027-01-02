@@ -48,10 +48,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from hv_game.build_stamp import replaced, stamped  # noqa: E402
 from hv_game.cases.generator import select_run  # noqa: E402
 from hv_game.cases.loader import POOL_PATH, load_pool  # noqa: E402
 
 GODOT = ROOT / "godot"
+
+VERSION = "3.1.0-test6"
+"""The app's version and the number of the next test build: one more than the newest in ``builds/``.
+Its start board shows it (T-549)."""
 
 PLUGIN_VERSION = "5.2.1-stable"
 PLUGIN_URL = (
@@ -195,6 +200,11 @@ def compress_pictures(godot: Path = GODOT) -> int:
     return len(COMPRESSED)
 
 
+def stamp(project: str) -> str:
+    """``project`` (project.godot) with the app's own version and the commit, for the package and the start board."""
+    return replaced(project, r'config/version="[^"]*"', f'config/version="{stamped(VERSION, ROOT)}"')
+
+
 def prepare(godot: Path = GODOT) -> int:
     """Make the project in ``godot`` the Quest one."""
     project, presets = godot / "project.godot", godot / "export_presets.cfg"
@@ -207,7 +217,7 @@ def prepare(godot: Path = GODOT) -> int:
     compress_pictures(godot)
     with urllib.request.urlopen(PLUGIN_URL, timeout=120) as answer:
         count = install_plugin(answer.read(), godot)
-    project.write_text(merged, encoding="utf-8", newline="\n")
+    project.write_text(stamp(merged), encoding="utf-8", newline="\n")
     presets.write_text(added, encoding="utf-8", newline="\n")
     print(f"godot quest: vendors plugin {PLUGIN_VERSION} ({count} files), OpenXR settings and preset {PRESET_NAME}")
     return OK
@@ -227,7 +237,8 @@ def prepare_simulated(godot: Path = GODOT) -> int:
     project = godot / "project.godot"
     settings = sections((godot / "quest" / "settings.cfg").read_text(encoding="utf-8"))
     extra = "\n".join(["[xr]", *settings["xr"]])  # the rest is for Android
-    project.write_text(merge_settings(project.read_text(encoding="utf-8"), extra), encoding="utf-8", newline="\n")
+    merged = merge_settings(project.read_text(encoding="utf-8"), extra)
+    project.write_text(stamp(merged), encoding="utf-8", newline="\n")
     (godot / "simulated.tscn").write_text(SIMULATED_SCENE, encoding="utf-8", newline="\n")
     compress_pictures(godot)
     patterns = left_out(godot)
@@ -421,12 +432,15 @@ def check_pictures(apk: zipfile.ZipFile, files: set[str], patterns: list[str]) -
     return problems
 
 
-def check_manifest(dump: str) -> list[str]:
+def check_manifest(dump: str, version: str = VERSION) -> list[str]:
     """What is wrong with the manifest, printed by ``aapt2 dump xmltree --file AndroidManifest.xml``."""
     problems = []
     package = re.search(r'\bpackage="([^"]*)"', dump)
     if package is None or package[1] != PACKAGE:
         problems.append(f"package {package[1] if package else 'missing'}, not {PACKAGE}")
+    name = re.search(r'versionName(?:\(\w+\))?="([^"]*)"', dump)
+    if name is None or name[1] != version:
+        problems.append(f"version {name[1] if name else 'missing'}, not {version}")
     devices = re.search(r':name(?:\(\w+\))?="com\.oculus\.supportedDevices".*?:value(?:\(\w+\))?="([^"]*)"', dump, re.S)
     if devices is None or devices[1] != DEVICES:
         problems.append(f"supported devices {devices[1] if devices else 'missing'}, not {DEVICES}")
@@ -435,8 +449,8 @@ def check_manifest(dump: str) -> list[str]:
     return problems
 
 
-def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json") -> int:
-    """Check the exported package and print its size."""
+def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json", version: str = VERSION) -> int:
+    """Check the exported package, which calls itself ``version``, and print its size."""
     try:
         with zipfile.ZipFile(file) as apk:
             problems = check_contents(apk, pool.read_bytes())
@@ -451,7 +465,7 @@ def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json"
         ).stdout
     except (OSError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
         raise QuestError(f"cannot read {file}: {error}") from error
-    problems += check_manifest(dump)
+    problems += check_manifest(dump, version)
     for item in largest:
         print(f"  {item.compress_size / 1e6:8.1f} MB  {item.filename}")
     size = file.stat().st_size / 1e6
@@ -464,7 +478,7 @@ def check_apk(file: Path, aapt2: str, pool: Path = GODOT / "data" / "cases.json"
     if size > MAX_MB:
         print(f"godot quest: FAILED: above the {MAX_MB:.0f} MB budget", file=sys.stderr)
         return TOO_BIG
-    print(f"godot quest: passed ({ABI}, rules and pool inside, {DEVICES})")
+    print(f"godot quest: passed ({version}, {ABI}, rules and pool inside, {DEVICES})")
     return OK
 
 
@@ -486,8 +500,8 @@ def main(argv: list[str] | None = None) -> int:
             return prepare_simulated() if args.simulated else prepare()
         if args.command == "check-simulated":
             return check_simulated(args.folder, args.seed, args.weather)
-        return check_apk(args.apk, args.aapt2)
-    except (QuestError, OSError) as error:
+        return check_apk(args.apk, args.aapt2, version=stamped(VERSION, ROOT))
+    except (QuestError, OSError, ValueError, subprocess.SubprocessError) as error:
         print(f"godot quest: FAILED: {error}", file=sys.stderr)
         return FAILED
 

@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### The games say which version they are (T-549)
+
+- The start screen of both desktop games shows the version, small, beside the disclaimer: "Version 4.0.1". The log's first lines name it too. This comes with the next frozen versions; the frozen builds stay as they are.
+- The start boards of both headset apps also name the test build and its code: "Version 4.1.0, test build 2 (1a2b3c4)". So whoever tries an app can say which one it was. The check sheet of the Unity app asks for it.
+- The number stands in one place for each game, and GitHub's check of each app fails if the package has another one.
+
+**Claude Code usage:** not measured separately; part of the work on 2027-01-02. **App LLM usage:** none (the game makes no LLM calls).
+
 ### Unity: the task panel and the lists come to rest (T-557, T-560)
 
 - In the Unity desktop game 4.0.1 the steps in the task panel can look for their place without end. GitHub saw it in a window of 1920 × 1080 in 2 of 5 games: the list trembles by one pixel and the log file grows with every picture. The game goes on and nothing is lost. The corrected panel stood still in the same games. The frozen 4.0.1 stays as it is.

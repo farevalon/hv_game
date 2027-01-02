@@ -275,6 +275,10 @@ The panels name these buttons: `Wording` maps the keys in the texts of the rules
 ## The build
 
 `.github/workflows/godot-quest.yml` builds the APK; Godot and the Android SDK never run on a developer's PC.
+The number of the version and of the next test build stand once, as `VERSION` in `scripts/godot_quest.py`; `prepare` writes it
+with the commit into the job's checkout, and the start board, the log and the package take it from there: "Version 3.1.0, test
+build 6 (1a2b3c4)". Raise it when a test build is added to `builds/`; a test reminds of it (T-549).
+
 `scripts/godot_quest.py prepare` adds the OpenXR vendors plugin (pinned release, SHA-256 checked), the project settings
 and the export preset to the job's checkout only. `check-apk` then fails the job unless the APK holds arm64 libraries
 only, the game and the rules (with a minimum size), the current pool, and a manifest for the Quest 3 (`quest3|quest3s`).

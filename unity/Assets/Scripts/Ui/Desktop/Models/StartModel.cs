@@ -76,6 +76,18 @@ namespace HvGame.Game
         public const string Disclaimer =
             "Training aid only: it does not replace site rules, the standards or instruction by a qualified person.";
 
+        /// <summary>
+        /// "Version 4.1.0, test build 2 (1a2b3c4)" from the project's own version, 4.1.0-test2+1a2b3c4, or "Version 4.0.1" (T-549). Version 3 has the same: change both.
+        /// </summary>
+        public static string VersionLine(string version)
+        {
+            var parts = System.Text.RegularExpressions.Regex.Match(version, @"^([0-9.]+)(?:-test([0-9]+))?(?:\+([0-9a-f]+))?$");
+            return !parts.Success
+                ? $"Version {version}"
+                : $"Version {parts.Groups[1].Value}" + (parts.Groups[2].Success ? $", test build {parts.Groups[2].Value}" : "")
+                    + (parts.Groups[3].Success ? $" ({parts.Groups[3].Value})" : "");
+        }
+
         private StartModel(long seed, string? release, string run, string time, IReadOnlyList<string> cases, string emergency,
             WeatherView? weather)
         {

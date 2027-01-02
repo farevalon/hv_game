@@ -29,8 +29,14 @@ import sys
 import zipfile
 from pathlib import Path
 
+from hv_game.build_stamp import replaced, stamped
+
 ROOT = Path(__file__).resolve().parents[1]
 UNITY = ROOT / "unity"
+
+VERSION = "4.1.0-test2"
+"""The app's version and the number of the next test build: one more than the newest in ``builds/``.
+Its start board shows it (T-549)."""
 
 PACKAGES = {
     "com.unity.xr.management": "4.6.1",
@@ -110,6 +116,18 @@ def prepare(unity: Path = UNITY, mock: bool = False) -> int:
     return OK
 
 
+def stamp(unity: Path = UNITY) -> int:
+    """Write the version with the commit into this checkout's project, for the package and the start board.
+
+    A step of its own after the Library cache: the cache's key holds ``ProjectSettings``, and would be another one with
+    every commit."""
+    settings, version = unity / "ProjectSettings" / "ProjectSettings.asset", stamped(VERSION, ROOT)
+    text = replaced(settings.read_text(encoding="utf-8"), r"  bundleVersion: \S+", f"  bundleVersion: {version}")
+    settings.write_text(text, encoding="utf-8", newline="\n")
+    print(f"unity quest: version {version}")
+    return OK
+
+
 # --- check-apk ----------------------------------------------------------------------------------------------------
 
 
@@ -134,12 +152,13 @@ def _value(dump: str, attribute: str) -> str | None:
     return None if found is None else found[1] if found[1] is not None else found[2]
 
 
-def check_manifest(dump: str) -> list[str]:
+def check_manifest(dump: str, version: str = VERSION) -> list[str]:
     """What is wrong with the manifest, printed by ``aapt2 dump xmltree --file AndroidManifest.xml``."""
     problems = []
     devices = re.search(r'="com\.oculus\.supportedDevices".*?:value(?:\(\w+\))?="([^"]*)"', dump, re.S)
     for what, value, wanted in (
         ("package", _value(dump, "package"), PACKAGE),
+        ("version", _value(dump, "versionName"), version),
         ("supported devices", devices and devices[1], DEVICES),
         ("minSdkVersion", _value(dump, "minSdkVersion"), str(MIN_SDK)),
         ("targetSdkVersion", _value(dump, "targetSdkVersion"), str(TARGET_SDK)),
@@ -162,8 +181,8 @@ def check_label(badging: str) -> list[str]:
     return [] if label and label[1] == LABEL else [f"the name {label[1] if label else 'is missing'}, not {LABEL}"]
 
 
-def check_apk(file: Path, aapt2: str, data: Path = UNITY / "Assets" / "StreamingAssets") -> int:
-    """Check the built package and print its size."""
+def check_apk(file: Path, aapt2: str, data: Path = UNITY / "Assets" / "StreamingAssets", version: str = VERSION) -> int:
+    """Check the built package, which calls itself ``version``, and print its size."""
 
     def dump(*command: str) -> str:
         return subprocess.run(
@@ -175,7 +194,7 @@ def check_apk(file: Path, aapt2: str, data: Path = UNITY / "Assets" / "Streaming
             problems = check_contents(apk, {name: (data / name).read_bytes() for name in DATA})
             largest = sorted(apk.infolist(), key=lambda item: -item.compress_size)[:8]
         manifest = dump("xmltree", "--file", "AndroidManifest.xml")
-        problems += check_manifest(manifest) + check_label(dump("badging"))
+        problems += check_manifest(manifest, version) + check_label(dump("badging"))
     except (OSError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
         raise QuestError(f"cannot check {file}: {error}") from error
     for item in largest:
@@ -190,7 +209,7 @@ def check_apk(file: Path, aapt2: str, data: Path = UNITY / "Assets" / "Streaming
     if size > MAX_MB:
         print(f"unity quest: FAILED: above the {MAX_MB:.0f} MB budget", file=sys.stderr)
         return TOO_BIG
-    print(f"unity quest: passed ({ABI}, pool and scene inside, {DEVICES})")
+    print(f"unity quest: passed ({version}, {ABI}, pool and scene inside, {DEVICES})")
     return OK
 
 
@@ -200,13 +219,18 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     make = commands.add_parser("prepare", help="make this checkout the Quest project")
     make.add_argument("--mock", action="store_true", help="instead the one for pictures with a mock headset")
+    commands.add_parser("stamp", help="write the version and the commit into this checkout's project")
     check = commands.add_parser("check-apk", help="check a built package")
     check.add_argument("apk", type=Path)
     check.add_argument("--aapt2", required=True, help="aapt2 of the Android SDK")
     args = parser.parse_args(argv)
     try:
-        return prepare(mock=args.mock) if args.command == "prepare" else check_apk(args.apk, args.aapt2)
-    except QuestError as error:
+        if args.command == "stamp":
+            return stamp()
+        if args.command == "prepare":
+            return prepare(mock=args.mock)
+        return check_apk(args.apk, args.aapt2, version=stamped(VERSION, ROOT))
+    except (QuestError, ValueError, subprocess.SubprocessError) as error:
         print(f"unity quest: FAILED: {error}", file=sys.stderr)
         return FAILED
 

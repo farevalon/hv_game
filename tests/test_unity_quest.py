@@ -148,7 +148,7 @@ def test_contents():
 A = "http://schemas.android.com/apk/res/android"
 GOOD_MANIFEST = f"""N: android={A} (line=2)
   E: manifest (line=2)
-    A: {A}:versionName(0x0101021c)="4.1.0" (Raw: "4.1.0")
+    A: {A}:versionName(0x0101021c)="{quest.VERSION}" (Raw: "{quest.VERSION}")
     A: package="{quest.PACKAGE}" (Raw: "{quest.PACKAGE}")
       E: uses-sdk (line=7)
         A: {A}:minSdkVersion(0x0101020c)=32
@@ -177,6 +177,30 @@ def test_manifest():
         "asks for the permission android.permission.INTERNET",
     ]
     assert quest.check_manifest("")[0] == f"package missing, not {quest.PACKAGE}"
+
+
+def test_the_version_and_the_commit_go_into_the_checkout(tmp_path):
+    (tmp_path / "ProjectSettings").mkdir()
+    settings = Path("ProjectSettings/ProjectSettings.asset")
+    before = (UNITY / settings).read_text(encoding="utf-8")
+    (tmp_path / settings).write_text(before, encoding="utf-8")
+    assert quest.stamp(tmp_path) == quest.OK
+    changed = set((tmp_path / settings).read_text(encoding="utf-8").splitlines()) - set(before.splitlines())
+    assert re.fullmatch(rf"  bundleVersion: {re.escape(quest.VERSION)}\+[0-9a-f]{{7}}", changed.pop()) and not changed
+    assert quest.check_manifest(GOOD_MANIFEST, "4.1.0") == [f"version {quest.VERSION}, not 4.1.0"]
+    assert "bundleVersion" not in (EDITOR / "QuestBuild.cs").read_text(encoding="utf-8")  # no second copy
+
+
+@pytest.mark.parametrize("name", ["unity-quest.yml", "unity-mock-hmd.yml"])
+def test_the_version_is_written_after_the_cache_and_before_the_build(name):
+    """The cache's key holds the project's settings: with the commit in them every build would store its own cache."""
+    jobs = yaml.safe_load((WORKFLOW.parent / name).read_text(encoding="utf-8"))["jobs"].values()
+    steps = next(job["steps"] for job in jobs if "unity_quest.py stamp" in str(job))
+    cache, stamp, build = (
+        next(i for i, step in enumerate(steps) if text in str(step))
+        for text in ("unity/Library", "unity_quest.py stamp", "unity-builder")
+    )
+    assert cache < stamp < build
 
 
 def test_exit_codes(tmp_path, monkeypatch):

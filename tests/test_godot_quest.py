@@ -223,6 +223,7 @@ ANDROID = "http://schemas.android.com/apk/res/android"
 MANIFEST = f"""N: android={ANDROID} (line=2)
   E: manifest (line=2)
     A: {ANDROID}:versionCode(0x0101021b)=1
+    A: {ANDROID}:versionName(0x0101021c)="{quest.VERSION}" (Raw: "{quest.VERSION}")
     A: package="hvgame.safetytrainer.vr" (Raw: "hvgame.safetytrainer.vr")
       E: application (line=20)
           E: meta-data (line=30)
@@ -233,6 +234,16 @@ MANIFEST = f"""N: android={ANDROID} (line=2)
 """
 
 
+def test_the_version_and_the_commit_go_into_the_project_and_from_there_into_the_package():
+    (line,) = set(quest.stamp(PROJECT).splitlines()) - set(PROJECT.splitlines())
+    assert re.fullmatch(rf'config/version="{re.escape(quest.VERSION)}\+[0-9a-f]{{7}}"', line)
+    with pytest.raises(ValueError):
+        quest.stamp("")
+    assert 'version/name=""' in (GODOT / "quest" / "preset.cfg").read_text(
+        encoding="utf-8"
+    )  # Godot takes the project's
+
+
 def test_manifest_for_the_quest_3_passes():
     assert quest.check_manifest(MANIFEST) == []
 
@@ -241,7 +252,8 @@ def test_manifest_problems_are_reported():
     text = "\n".join(quest.check_manifest(MANIFEST.replace("quest3|", "quest2|quest3|").replace(quest.IMMERSIVE, "x")))
     assert "supported devices quest2|quest3" in text
     assert "flat window" in text
-    assert len(quest.check_manifest("")) == 3
+    assert quest.check_manifest(MANIFEST, "3.1.0") == [f"version {quest.VERSION}, not 3.1.0"]
+    assert len(quest.check_manifest("")) == 4
 
 
 def test_check_apk_exit_codes(tmp_path, monkeypatch, capsys):
@@ -255,6 +267,7 @@ def test_check_apk_exit_codes(tmp_path, monkeypatch, capsys):
         return run([sys.executable, "-c", f"print({MANIFEST!r}, end='')"], **options)
 
     monkeypatch.setattr(quest.subprocess, "run", aapt2)
+    monkeypatch.setattr(quest, "stamped", lambda version, root: version)  # no git here
     assert quest.check_apk(apk, "aapt2", pool) == quest.OK
     assert "passed" in capsys.readouterr().out
     monkeypatch.setattr(quest, "MAX_MB", 0.0)
