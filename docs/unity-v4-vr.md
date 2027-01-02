@@ -8,7 +8,7 @@ The desktop game 4.0.1 stays as it is.
 
 ## Before anybody tries it: flashing light
 
-The game shows flashing light: an electric arc after an accident, and lightning in a thunderstorm. It is limited to three flashes a second, and *Reduce flashing* is on when the app is new.
+The game shows flashing light: an electric arc after an accident, and lightning in a thunderstorm. The app aims at no more than three flashes a second, but nobody has proven that on a headset yet. *Reduce flashing* is on when the app is new.
 
 - **If you have ever had a seizure, or flashing light has ever made you unwell, do not try the app, not even with *Reduce flashing*.**
 - Leave *Reduce flashing* on.

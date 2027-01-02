@@ -4,7 +4,7 @@ HV SAFETY TRAINER VR (UNITY) - TEST BUILD 1 FOR THE META QUEST 3
 THIS APP HAS NEVER RUN ON A REAL HEADSET YET. It was only tried in a simulated one. If it does not start, that is a useful answer too.
 
 BEFORE ANYTHING ELSE: FLASHING LIGHT
-- The game shows flashing light: an electric arc after an accident, and lightning in a thunderstorm. It is limited to three flashes a second.
+- The game shows flashing light: an electric arc after an accident, and lightning in a thunderstorm. The app aims at no more than three flashes a second, but nobody has proven that on a headset yet.
 - IF YOU HAVE EVER HAD A SEIZURE, OR FLASHING LIGHT HAS EVER MADE YOU UNWELL, DO NOT TRY THE APP, not even with "Reduce flashing".
 - Leave "Reduce flashing" on. It is on when the app is new.
 - Stop at once if you feel dizzy, sick, get a headache or see badly: close your eyes, take the headset off, sit down. Do not go on the same day.

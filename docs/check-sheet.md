@@ -5,7 +5,7 @@ Plan 10 minutes for the Windows game and, on another day if you like, 10 minutes
 
 ## First: flashing light, and how to stop
 
-- **The game shows flashing light**: an electric arc after an accident, and lightning in a thunderstorm. It is limited to three flashes a second. **If you have ever had a seizure, or flashing light has ever made you unwell, do not do this check.**
+- **The game shows flashing light**: an electric arc after an accident, and lightning in a thunderstorm. It aims at no more than three flashes a second, but for the Quest app nobody has proven that on a headset yet. **If you have ever had a seizure, or flashing light has ever made you unwell, do not do this check.**
 - **Keep "Reduce flashing" on.** It makes the flashes weaker and steady. In the Windows game it is **off** at first: tick it on the start screen before you press Start. In the Quest app it is already on.
 - **Stop at once** if you feel dizzy, sick, get a headache or see badly. Do not try to get used to it, and do not go on the same day.
 
