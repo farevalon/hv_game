@@ -395,6 +395,7 @@ namespace HvGame.UnityXr.Tests
             var shown = typeof(FreePlace).GetProperties().Where(p => p.GetMethod!.IsPublic).ToList();
             Assert.That(shown, Is.Not.Empty);
             var (sight, blocked, at) = (Look(XrBoards.View), Array.Empty<Area>(), "");
+            var atOnce = 0;
             for (var i = 0; i < 4000; i++)
             {
                 if (Now(0.03))
@@ -407,8 +408,14 @@ namespace HvGame.UnityXr.Tests
                 }
                 var boxes = i % 500 > 450 ? 0 : i % 500 > 250 ? 1 : 2;
                 var dt = Dt();
-                original.Tick(dt, Boxes.AsSpan(0, boxes), blocked, sight);
-                mine.Tick(dt, ours.AsSpan(0, boxes), blocked.Select(b => Mine<Game.Area>(b)).ToArray(), Mine<Game.Sight>(sight));
+                if (Now(0.02)) // the view jumped: for some frames they are at once where they belong
+                {
+                    atOnce = 7;
+                    original.Reset();
+                    mine.Reset();
+                }
+                original.Tick(dt, Boxes.AsSpan(0, boxes), blocked, sight, atOnce > 0);
+                mine.Tick(dt, ours.AsSpan(0, boxes), blocked.Select(b => Mine<Game.Area>(b)).ToArray(), Mine<Game.Sight>(sight), atOnce-- > 0);
                 foreach (var property in shown)
                 {
                     Twin.Same(typeof(Game.FreePlace).GetProperty(property.Name)!.GetValue(mine), property.GetValue(original), $"{property.Name}, frame {i}");
@@ -436,7 +443,7 @@ namespace HvGame.UnityXr.Tests
                 (yaw, pitch, x) = (yaw + Between(-0.1, 0.11), Math.Clamp(pitch + Between(-0.1, 0.1), -1.5, 1.5), Now(0.01) ? Between(-9, 9) : x + Between(-0.02, 0.02));
                 var dt = Dt();
                 follow.Do("Tick", dt, yaw, pitch, (x, Between(1.55, 1.65), 2 * x));
-                aside.Do("Tick", dt, i % 120 > 60);
+                aside.Do("Tick", dt, i % 120 > 60, Now(0.02));
                 var sight = Look(XrBoards.View);
                 aside.Do("LeftOf", sight.Eye + Near(-0.25f, -0.4f, -0.3f, 0.15), sight.Eye, sight.Right, sight.Ahead, new Area(0, 0, 320, 200));
             }

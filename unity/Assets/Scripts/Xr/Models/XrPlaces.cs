@@ -260,9 +260,10 @@ namespace HvGame.Game
 
         /// <summary>
         /// One frame. <paramref name="boxes"/>: the message and the prompt in their first place; <paramref name="blocked"/>: what must
-        /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board.
+        /// stay free of them, the most important first; <paramref name="sight"/>: how the player sees their board. <paramref name="atOnce"/>: just after a jump of the
+        /// view they do not glide, and look for another place only rarely, so that a small move of a hand does not make them hop (T-566).
         /// </summary>
-        public void Tick(double dt, ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, in Sight sight)
+        public void Tick(double dt, ReadOnlySpan<Area> boxes, ReadOnlySpan<Area> blocked, in Sight sight, bool atOnce = false)
         {
             if (boxes.Length == 0)
             {
@@ -285,7 +286,7 @@ namespace HvGame.Game
                     {
                         Goal = goal; // no better than where they are
                     }
-                    _wait = lost || Kept < blocked.Length ? Again : 0;
+                    _wait = lost || Kept < blocked.Length || atOnce && _shown ? Again : 0;
                 }
                 _free = 0;
             }
@@ -298,6 +299,7 @@ namespace HvGame.Game
                     (Goal, _free) = ((0, 0), 0);
                 }
             }
+            _shown &= !atOnce;
             Glide(Math.Max(0, dt));
             _shown = true;
         }
